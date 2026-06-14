@@ -1,0 +1,314 @@
+"use server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { ActionContext } from "@/lib/types/actions"
+import { awardAnnotationUpvotePoints } from "@/actions/gamification"
+
+// ============== ANNOTATION UPVOTES ==============
+export async function upvoteAnnotation(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { annotationId: string }
+    context: ActionContext
+  }) => {
+    const { error } = await supabaseAdmin
+      .from("annotation_upvotes")
+      .insert({ annotation_id: data.annotationId, user_id: context.userId! })
+    if (error && !error.message.includes("duplicate")) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+
+    if (!error) {
+      const { data: annotation } = await supabaseAdmin
+        .from("annotations")
+        .select("user_id")
+        .eq("id", data.annotationId)
+        .single()
+      if (annotation && annotation.user_id) {
+        await awardAnnotationUpvotePoints(annotation.user_id).catch(
+          console.error
+        )
+      }
+    }
+
+    return { success: true }
+  }
+  return await __handler({
+    data: args?.data as { annotationId: string },
+    context,
+  })
+}
+
+export async function removeUpvote(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { annotationId: string }
+    context: ActionContext
+  }) => {
+    await supabaseAdmin
+      .from("annotation_upvotes")
+      .delete()
+      .eq("annotation_id", data.annotationId)
+      .eq("user_id", context.userId!)
+    return { success: true }
+  }
+  return await __handler({
+    data: args?.data as { annotationId: string },
+    context,
+  })
+}
+
+export async function listAnnotationUpvotes(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  await supabaseAdmin.auth.getUser()
+
+  const __handler = async ({ data }: { data: { annotationIds: string[] } }) => {
+    if (data.annotationIds.length === 0)
+      return { counts: {}, mine: [] as string[] }
+    const { data: rows } = await supabaseAdmin
+      .from("annotation_upvotes")
+      .select("annotation_id, user_id")
+      .in("annotation_id", data.annotationIds)
+    const counts: Record<string, number> = {}
+    for (const r of rows ?? [])
+      counts[r.annotation_id] = (counts[r.annotation_id] ?? 0) + 1
+    return { counts }
+  }
+  return await __handler({
+    data: args?.data as { annotationIds: string[] },
+  })
+}
+
+// ============== COLLECTIONS ==============
+export async function createCollection(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      title: string
+      description?: string | null
+    }
+    context: ActionContext
+  }) => {
+    const { data: row, error } = await supabaseAdmin
+      .from("collections")
+      .insert({
+        curator_id: context.userId,
+        title: data.title,
+        description: data.description ?? null,
+      })
+      .select("id")
+      .single()
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return { id: row.id }
+  }
+  return await __handler({
+    data: args?.data as {
+      title: string
+      description?: string | null
+    },
+    context,
+  })
+}
+
+export async function addToCollection(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { collectionId: string; contentObjectId: string }
+    context: ActionContext
+  }) => {
+    const { data: c } = await supabaseAdmin
+      .from("collections")
+      .select("curator_id")
+      .eq("id", data.collectionId)
+      .single()
+    if (!c || c.curator_id !== context.userId)
+      throw new Error("Not your collection")
+    const { error } = await supabaseAdmin.from("collection_items").insert({
+      collection_id: data.collectionId,
+      content_object_id: data.contentObjectId,
+    })
+    if (error && !error.message.includes("duplicate")) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return { success: true }
+  }
+  return await __handler({
+    data: args?.data as { collectionId: string; contentObjectId: string },
+    context,
+  })
+}
+
+export async function removeFromCollection(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { collectionId: string; contentObjectId: string }
+    context: ActionContext
+  }) => {
+    const { data: c } = await supabaseAdmin
+      .from("collections")
+      .select("curator_id")
+      .eq("id", data.collectionId)
+      .single()
+    if (!c || c.curator_id !== context.userId)
+      throw new Error("Not your collection")
+    await supabaseAdmin
+      .from("collection_items")
+      .delete()
+      .eq("collection_id", data.collectionId)
+      .eq("content_object_id", data.contentObjectId)
+    return { success: true }
+  }
+  return await __handler({
+    data: args?.data as { collectionId: string; contentObjectId: string },
+    context,
+  })
+}
+
+export async function listPublicCollections() {
+  const supabaseAdmin = await createAdminClient()
+  await supabaseAdmin.auth.getUser()
+
+  const __handler = async () => {
+    const { data } = await supabaseAdmin
+      .from("collections")
+      .select("id, title, description, curator_id, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50)
+    if (!data || data.length === 0) return []
+    const curatorIds = [
+      ...new Set(data.map((c: { curator_id: string }) => c.curator_id)),
+    ]
+    const { data: profs } = await supabaseAdmin
+      .from("profiles")
+      .select("id, handle, display_name, avatar_url")
+      .in("id", curatorIds)
+    const map = new Map(
+      (profs ?? []).map(
+        (p: {
+          id: string
+          handle: string | null
+          display_name: string
+          avatar_url: string | null
+        }) => [p.id, p]
+      )
+    )
+    return data.map((c: { curator_id: string }) => ({
+      ...c,
+      curator: map.get(c.curator_id) ?? null,
+    }))
+  }
+  return await __handler()
+}
+
+export async function getCollection(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  await supabaseAdmin.auth.getUser()
+
+  const __handler = async ({ data }: { data: { id: string } }) => {
+    const { data: col } = await supabaseAdmin
+      .from("collections")
+      .select("*")
+      .eq("id", data.id)
+      .single()
+    if (!col || !col.is_public) throw new Error("Not found")
+    const { data: items } = await supabaseAdmin
+      .from("collection_items")
+      .select("content_object_id, position")
+      .eq("collection_id", data.id)
+      .order("position")
+    const ids = (items ?? []).map(
+      (i: { content_object_id: string }) => i.content_object_id
+    )
+    const { data: pieces } = ids.length
+      ? await supabaseAdmin
+          .from("content_objects")
+          .select("id, title, slug, summary, author_id, published_at, tags")
+          .in("id", ids)
+          .eq("status", "published")
+          .eq("visibility", "public")
+      : { data: [] }
+    const { data: curator } = await supabaseAdmin
+      .from("profiles")
+      .select("id, handle, display_name, avatar_url, bio")
+      .eq("id", col.curator_id)
+      .single()
+    return { collection: col, pieces: pieces ?? [], curator }
+  }
+  return await __handler({
+    data: args?.data as { id: string },
+  })
+}
+
+export async function myCollections() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({ context }: { context: ActionContext }) => {
+    const { data } = await supabaseAdmin
+      .from("collections")
+      .select("id, title, description, is_public, price_paise, created_at")
+      .eq("curator_id", context.userId!)
+      .order("created_at", { ascending: false })
+    return data ?? []
+  }
+  return await __handler({ context })
+}

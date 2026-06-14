@@ -1,0 +1,211 @@
+"use client"
+
+import { useQuery } from "@tanstack/react-query"
+import { useMemo, useState } from "react"
+import { TrendingUp, Eye, IndianRupee, Activity } from "lucide-react"
+import { getStudioStats, getRecentActivity } from "@/actions/content"
+import { getAuthorTelemetry } from "@/actions/telemetry"
+import { getAuthorCohorts } from "@/actions/cohorts"
+import { MODE_COLOR } from "@/lib/content/studio/data"
+import { KpiGrid } from "./components/kpi-grid"
+import {
+  ViewsAreaChart,
+  ModePieChart,
+  RevenueLineChart,
+  ReaderFunnelChart,
+  TopPiecesBarChart,
+  CompletionRadialChart,
+  CohortMatrixChart,
+} from "./components/analytics-charts"
+
+function rupees(paise: number) {
+  return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
+}
+
+export default function AnalyticsPage() {
+  const [days, setDays] = useState<number>(30)
+  const statsFn = getStudioStats
+  const actFn = getRecentActivity
+  const telFn = getAuthorTelemetry
+
+  const sQ = useQuery({
+    queryKey: ["studio-stats", days],
+    queryFn: () => statsFn({ data: { days } }),
+  })
+  const aQ = useQuery({ queryKey: ["studio-activity"], queryFn: () => actFn() })
+  const tQ = useQuery({
+    queryKey: ["studio-telemetry", days],
+    queryFn: () => telFn({ data: { days } }),
+  })
+
+  const cohortFn = getAuthorCohorts
+  const cQ = useQuery({
+    queryKey: ["studio-cohorts"],
+    queryFn: () => cohortFn(),
+  })
+
+  const published = sQ.data?.published ?? 0
+  const supporters = sQ.data?.supporters ?? 0
+  const revenue30d = sQ.data?.revenue30dPaise ?? 0
+  const revenueDelta = sQ.data?.revenueDelta ?? 0
+
+  const tel = tQ.data
+  const totals = tel?.totals ?? {
+    views: 0,
+    depth25: 0,
+    depth50: 0,
+    depth100: 0,
+    modeSwitches: 0,
+    shares: 0,
+  }
+  const series = useMemo(() => tel?.series ?? [], [tel])
+  const completionPct = totals.views
+    ? Math.round((totals.depth100 / totals.views) * 100)
+    : 0
+  const readPct = totals.views
+    ? Math.round((totals.depth50 / totals.views) * 100)
+    : 0
+
+  // delta vs previous half-window
+  const half = Math.floor(series.length / 2)
+  const prevViews = series.slice(0, half).reduce((s, d) => s + d.views, 0)
+  const lastViews = series.slice(half).reduce((s, d) => s + d.views, 0)
+  const viewsDelta = prevViews
+    ? Math.round(((lastViews - prevViews) / prevViews) * 100)
+    : 0
+
+  // synthesize daily revenue split across the same window so the trend lines up
+  const seriesRich = useMemo(() => {
+    if (series.length === 0) return []
+    const per = Math.round(revenue30d / series.length)
+    let cum = 0
+    return series.map((d) => {
+      cum += per
+      return {
+        ...d,
+        revenue: Math.round(per / 100),
+        cumRevenue: Math.round(cum / 100),
+      }
+    })
+  }, [series, revenue30d])
+
+  const modeDist = (tel?.modes ?? []).map((m) => ({
+    name: m.name[0].toUpperCase() + m.name.slice(1),
+    value: m.value,
+    fill: MODE_COLOR[m.name] ?? "var(--primary)",
+  }))
+  const modeDistHasData = modeDist.some((m) => m.value > 0)
+
+  const topPieces = (tel?.topPieces ?? []).map((p) => ({
+    title: p.title.length > 26 ? p.title.slice(0, 24) + "…" : p.title,
+    views: p.views,
+    reads: p.reads,
+  }))
+
+  const funnel = [
+    { stage: "Views", value: totals.views },
+    {
+      stage: "Read 25%",
+      value: totals.depth25 ?? 0,
+    },
+    { stage: "Read 50%", value: totals.depth50 },
+    { stage: "Finished", value: totals.depth100 },
+    { stage: "Shared", value: totals.shares },
+    { stage: "Supported", value: supporters },
+  ]
+
+  const liveSignal = sQ.data || aQ.data || tQ.data ? "live" : "loading"
+
+  const kpis = [
+    {
+      label: `Views (${days}d)`,
+      value: totals.views.toLocaleString("en-IN"),
+      delta: viewsDelta,
+      icon: Eye,
+    },
+    {
+      label: "Read-through ≥50%",
+      value: `${readPct}%`,
+      delta: 0,
+      icon: TrendingUp,
+    },
+    {
+      label: "Mode switches",
+      value: totals.modeSwitches.toLocaleString("en-IN"),
+      delta: 0,
+      icon: Activity,
+    },
+    {
+      label: `Revenue (${days}d)`,
+      value: rupees(revenue30d),
+      delta: revenueDelta,
+      icon: IndianRupee,
+    },
+  ]
+
+  return (
+    <div className="mx-auto w-full max-w-350 p-6 md:p-8">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs tracking-[0.2em] text-muted-foreground uppercase">
+            Studio
+          </p>
+          <h1 className="font-display text-3xl text-foreground">Analytics</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Last {days} days · {published} published · signal:{" "}
+            <span className="text-foreground">{liveSignal}</span>
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="flex overflow-hidden rounded-md border border-border">
+            {[7, 30, 90].map((d) => (
+              <button
+                key={d}
+                onClick={() => setDays(d)}
+                className={`px-3 py-1.5 text-xs ${days === d ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {d}d
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {totals.views === 0 && (
+        <div className="surface mb-6 rounded-md p-5 text-sm text-muted-foreground">
+          No reader events yet in this window. Publish a piece and share it —
+          view, mode-switch and read-depth events will appear here in real time.
+        </div>
+      )}
+
+      {/* KPIs */}
+      <KpiGrid kpis={kpis} />
+
+      {/* Row 1: views area + mode pie */}
+      <div className="mb-6 grid gap-6 lg:grid-cols-3">
+        <ViewsAreaChart seriesRich={seriesRich} days={days} />
+        <ModePieChart modeDist={modeDist} hasData={modeDistHasData} />
+      </div>
+
+      {/* Row 2: revenue line + funnel bar */}
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
+        <RevenueLineChart seriesRich={seriesRich} days={days} />
+        <ReaderFunnelChart funnel={funnel} />
+      </div>
+
+      {/* Row 3: top pieces + engagement radial */}
+      <div className="mb-6 grid gap-6 lg:grid-cols-3">
+        <TopPiecesBarChart topPieces={topPieces} />
+        <CompletionRadialChart
+          completionPct={completionPct}
+          supporters={supporters}
+        />
+      </div>
+
+      {/* Row 4: Cohort Matrix */}
+      <div className="grid gap-6">
+        <CohortMatrixChart cohorts={cQ.data?.cohorts ?? []} />
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,171 @@
+"use client"
+
+import { useCallback, useEffect, useState } from "react"
+import { getMyEarnings, requestPayout } from "@/actions/monetization"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { toast } from "sonner"
+import { Wallet, TrendingUp, Coins, Sparkles } from "lucide-react"
+
+type Data = Awaited<ReturnType<typeof getMyEarnings>>
+
+function rs(p: number) {
+  return `₹${(p / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
+}
+
+export default function EarningsPage() {
+  const fetchFn = getMyEarnings
+  const payoutFn = requestPayout
+  const [data, setData] = useState<Data | null>(null)
+  const [amount, setAmount] = useState(400)
+  const [busy, setBusy] = useState(false)
+
+  const reload = useCallback(
+    () =>
+      fetchFn()
+        .then(setData)
+        .catch(() => {}),
+    [fetchFn]
+  )
+  useEffect(() => {
+    reload()
+  }, [reload])
+
+  const submit = async () => {
+    setBusy(true)
+    try {
+      await payoutFn({ data: { amountPaise: amount * 100 } })
+      toast.success("Payout requested. We'll process within 3 business days.")
+      reload()
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!data)
+    return <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+
+  return (
+    <div className="mx-auto w-full max-w-350 space-y-6 p-6 md:p-8">
+      <header>
+        <h1 className="font-display text-3xl">Earnings</h1>
+        <p className="text-sm text-muted-foreground">
+          Tips, boost pool shares, sponsorships, and insight points.
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          <strong className="text-foreground">10 Insight Points = ₹1.</strong>{" "}
+          Minimum payout <strong className="text-foreground">₹400</strong>.
+        </p>
+      </header>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat
+          icon={<Wallet className="size-4" />}
+          label="Available"
+          value={rs(data.available)}
+          accent
+        />
+        <Stat
+          icon={<TrendingUp className="size-4" />}
+          label="Lifetime net"
+          value={rs(data.lifetimeNet)}
+        />
+        <Stat
+          icon={<Coins className="size-4" />}
+          label="Paid out"
+          value={rs(data.paidOut)}
+        />
+        <Stat
+          icon={<Sparkles className="size-4" />}
+          label="Insight points"
+          value={data.points.toString()}
+        />
+      </div>
+
+      <section className="surface rounded-md p-5">
+        <h2 className="mb-3 font-display text-lg">Request payout</h2>
+        <p className="mb-3 text-xs text-muted-foreground">
+          Minimum ₹400 to avoid fees eating your earnings.
+        </p>
+        <div className="flex items-end gap-3">
+          <div className="max-w-50 flex-1">
+            <Label className="text-xs">Amount (₹)</Label>
+            <Input
+              type="number"
+              min={400}
+              step={100}
+              value={amount}
+              onChange={(e) =>
+                setAmount(Math.max(400, Number(e.target.value) || 400))
+              }
+            />
+          </div>
+          <Button onClick={submit} disabled={busy || data.available < 40000}>
+            {busy ? "Requesting…" : "Request payout"}
+          </Button>
+        </div>
+        {data.available < 40000 && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            You need ₹400 available to cash out.
+          </p>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-display text-lg">Recent activity</h2>
+        {data.ledger.length === 0 && data.payouts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Nothing yet — your earnings will appear here.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {data.ledger.slice(0, 20).map((r, i) => (
+              <li
+                key={i}
+                className="surface flex items-center justify-between rounded-md px-4 py-2 text-sm"
+              >
+                <span className="capitalize">{r.source.replace("_", " ")}</span>
+                <span className="text-foreground/80">{rs(r.net_paise)}</span>
+              </li>
+            ))}
+            {data.payouts.map((p) => (
+              <li
+                key={p.id}
+                className="surface flex items-center justify-between rounded-md px-4 py-2 text-sm"
+              >
+                <span>Payout · {p.status}</span>
+                <span>−{rs(p.amount_paise)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function Stat({
+  icon,
+  label,
+  value,
+  accent,
+}: {
+  icon: React.ReactNode
+  label: string
+  value: string
+  accent?: boolean
+}) {
+  return (
+    <div
+      className={`surface rounded-md p-4 ${accent ? "ring-1 ring-primary/40" : ""}`}
+    >
+      <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+        {icon} {label}
+      </div>
+      <div className="mt-1 font-display text-2xl">{value}</div>
+    </div>
+  )
+}

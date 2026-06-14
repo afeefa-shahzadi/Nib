@@ -1,0 +1,224 @@
+"use client"
+import { useEffect, useRef, useState } from "react"
+import { Hand } from "lucide-react"
+import { getMyClaps, getPieceClapStats, setMyClaps } from "@/actions/claps"
+import { cn } from "@/lib/utils"
+import { toast } from "sonner"
+
+interface Props {
+  pieceId: string
+  authed: boolean
+  onSignInRequired?: () => void
+  inline?: boolean
+  disabled?: boolean
+}
+
+export function ClapButton({
+  pieceId,
+  authed,
+  onSignInRequired,
+  inline,
+  disabled,
+}: Props) {
+  const [total, setTotal] = useState(0)
+  const [supporters, setSupporters] = useState(0)
+  const [mine, setMine] = useState(0)
+  const [pulse, setPulse] = useState(0)
+  const [holding, setHolding] = useState(false)
+  const getStats = getPieceClapStats
+  const getMine = getMyClaps
+  const save = setMyClaps
+  const saveRef = useRef<NodeJS.Timeout | null>(null)
+  const holdRef = useRef<NodeJS.Timeout | null>(null)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const lastSaved = useRef(0)
+  // Ref mirrors `mine` for synchronous reads inside interval callbacks
+  const mineRef = useRef(0)
+
+  useEffect(() => {
+    getStats({ data: { piece_id: pieceId } })
+      .then((s) => {
+        setTotal(s.total)
+        setSupporters(s.supporters)
+      })
+      .catch(() => {})
+    if (authed) {
+      getMine({ data: { piece_id: pieceId } })
+        .then((r) => {
+          setMine(r.count)
+          mineRef.current = r.count
+          lastSaved.current = r.count
+        })
+        .catch(() => {})
+    } else {
+      // setMine(0)
+      mineRef.current = 0
+      lastSaved.current = 0
+    }
+  }, [pieceId, authed, getStats, getMine])
+
+  const persist = (n: number) => {
+    if (saveRef.current) clearTimeout(saveRef.current)
+    saveRef.current = setTimeout(async () => {
+      if (n === lastSaved.current) return
+      try {
+        await save({ data: { piece_id: pieceId, count: n } })
+        lastSaved.current = n
+      } catch (e) {
+        toast.error((e as Error).message)
+      }
+    }, 450)
+  }
+
+  const bump = () => {
+    if (disabled) return
+    if (!authed) {
+      onSignInRequired?.()
+      return
+    }
+    const current = mineRef.current
+    const next = Math.min(50, current + 1)
+    if (next === current) return // already at 50
+
+    // All side effects run once here — not inside a setState updater
+    mineRef.current = next
+    setMine(next)
+    setTotal((t) => t + 1)
+    if (current === 0) setSupporters((s) => s + 1)
+    setPulse((p) => p + 1)
+    persist(next)
+  }
+
+  const startHold = () => {
+    bump()
+    setHolding(true)
+    timeoutRef.current = setTimeout(() => {
+      holdRef.current = setInterval(bump, 110)
+    }, 400)
+  }
+  const stopHold = () => {
+    setHolding(false)
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
+    if (holdRef.current) {
+      clearInterval(holdRef.current)
+      holdRef.current = null
+    }
+  }
+
+  useEffect(
+    () => () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+      if (holdRef.current) clearInterval(holdRef.current)
+      if (saveRef.current) clearTimeout(saveRef.current)
+    },
+    []
+  )
+
+  if (inline) {
+    return (
+      <button
+        onMouseDown={startHold}
+        onMouseUp={stopHold}
+        onMouseLeave={stopHold}
+        onTouchStart={(e) => {
+          e.preventDefault()
+          startHold()
+        }}
+        onTouchEnd={stopHold}
+        aria-label={`Clap (you: ${mine}/50)`}
+        aria-disabled={disabled}
+        title={disabled ? "You cannot applaud your own piece!" : `Clap (you: ${mine}/50)`}
+        className={cn(
+          "relative inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs transition-colors select-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
+          mine > 0
+            ? "text-primary"
+            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+          holding && "scale-95",
+          disabled && "opacity-50 cursor-not-allowed"
+        )}
+      >
+        <Hand className="size-3.5" />
+        {total > 0 ? total.toLocaleString() : "Clap"}
+        {pulse > 0 && (
+          <span
+            key={pulse}
+            aria-hidden
+            className="pointer-events-none absolute -top-2 -right-2 animate-out rounded-full bg-primary px-1 font-mono text-[10px] text-primary-foreground fade-out zoom-out"
+          >
+            +{pulse}
+          </span>
+        )}
+      </button>
+    )
+  }
+
+  return (
+    <div className="surface rounded-md p-5">
+      <p className="mb-3 text-xs tracking-wider text-muted-foreground uppercase">
+        Applause
+      </p>
+      <div className="flex items-center gap-4">
+        <button
+          onMouseDown={startHold}
+          onMouseUp={stopHold}
+          onMouseLeave={stopHold}
+          onTouchStart={(e) => {
+            e.preventDefault()
+            startHold()
+          }}
+          onTouchEnd={stopHold}
+          aria-label={`Clap (you: ${mine}/50)`}
+          aria-disabled={disabled}
+          title={disabled ? "You cannot applaud your own piece!" : `Clap (you: ${mine}/50)`}
+          className={cn(
+            "relative size-14 rounded-full border-2 transition-all select-none",
+            "flex items-center justify-center",
+            "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            mine > 0
+              ? "border-primary bg-primary/10 text-primary"
+              : "border-border text-muted-foreground hover:border-primary/60 hover:text-primary",
+            holding && "scale-95",
+            disabled && "opacity-50 cursor-not-allowed hover:border-border hover:text-muted-foreground bg-transparent"
+          )}
+        >
+          <Hand
+            className={cn(
+              "size-6 transition-transform",
+              mine > 0 && "drop-shadow-[0_0_8px_var(--color-primary)]"
+            )}
+          />
+          {pulse > 0 && (
+            <span
+              key={pulse}
+              aria-hidden
+              className="animate-scale-in pointer-events-none absolute -top-2 -right-2 rounded-full bg-primary px-1.5 py-0.5 font-mono text-xs text-primary-foreground"
+            >
+              +1
+            </span>
+          )}
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-2xl text-foreground tabular-nums">
+            {total.toLocaleString()}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {supporters} {supporters === 1 ? "reader" : "readers"}
+            {authed && mine > 0 && (
+              <>
+                {" "}
+                · <span className="text-primary">you: {mine}/50</span>
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+        Hold to clap up to 50 times. Authors see who their most enthusiastic
+        readers are.
+      </p>
+    </div>
+  )
+}

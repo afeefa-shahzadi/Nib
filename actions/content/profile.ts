@@ -1,0 +1,204 @@
+"use server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { ActionContext } from "@/lib/types/actions"
+
+// ---------- AUTH: current user's app role(s) ----------
+export async function getMyRole() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({ context }: { context: ActionContext }) => {
+    if (!context.userId) {
+      return { roles: [], primary: "reader" }
+    }
+    const { data, error } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    const roles = (data ?? []).map((r: { role: string }) => r.role as string)
+    const primary: "reader" | "creator" | "admin" = roles.includes("admin")
+      ? "admin"
+      : roles.includes("creator")
+        ? "creator"
+        : "reader"
+    return { roles, primary }
+  }
+  return await __handler({ context })
+}
+
+export async function getMyProfile() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({ context }: { context: ActionContext }) => {
+    const { data, error } = await context.supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", context.userId)
+      .maybeSingle()
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return data
+  }
+  return await __handler({ context })
+}
+
+export async function updateMyProfile(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      display_name?: string
+      handle?: string
+      bio?: string
+      avatar_url?: string
+      custom_domain?: string
+      byok_api_key?: string
+      byok_provider?: string
+      byok_model?: string
+      nsfw_enabled?: boolean
+    }
+    context: ActionContext
+  }) => {
+    const patch: Record<string, unknown> = {}
+    for (const k of [
+      "display_name",
+      "handle",
+      "bio",
+      "avatar_url",
+      "custom_domain",
+      "byok_api_key",
+      "byok_provider",
+      "byok_model",
+      "nsfw_enabled",
+    ] as const) {
+      if (data[k] !== undefined) patch[k] = data[k]
+    }
+
+    const { error } = await context.supabase
+      .from("profiles")
+      .update(patch)
+      .eq("id", context.userId)
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as {
+      display_name?: string
+      handle?: string
+      bio?: string
+      avatar_url?: string
+      custom_domain?: string
+      byok_api_key?: string
+      byok_provider?: string
+      byok_model?: string
+      nsfw_enabled?: boolean
+    },
+    context,
+  })
+}
+
+// ---------- CREATOR: delete account (full wipe) ----------
+export async function deleteMyAccount() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({ context }: { context: ActionContext }) => {
+    await context.supabase
+      .from("content_objects")
+      .delete()
+      .eq("author_id", context.userId)
+    await context.supabase
+      .from("bundles")
+      .delete()
+      .eq("author_id", context.userId)
+    await context.supabase
+      .from("membership_tiers")
+      .delete()
+      .eq("author_id", context.userId)
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(context.userId!)
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return { ok: true }
+  }
+  return await __handler({ context })
+}
+
+export async function toggleAuthorMode(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { enabled: boolean }
+    context: ActionContext
+  }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+    if (data.enabled) {
+      const { error } = await context.supabase
+        .from("user_roles")
+        .insert({ user_id: context.userId, role: "creator" })
+      if (error && error.code !== "23505") {
+        console.error("[server]", error)
+        throw new Error("Failed to enable author mode")
+      }
+    } else {
+      const { error } = await context.supabase
+        .from("user_roles")
+        .delete()
+        .eq("user_id", context.userId)
+        .eq("role", "creator")
+      if (error) {
+        console.error("[server]", error)
+        throw new Error("Failed to disable author mode")
+      }
+    }
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as { enabled: boolean },
+    context,
+  })
+}

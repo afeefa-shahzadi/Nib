@@ -1,0 +1,328 @@
+"use server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { ActionContext } from "@/lib/types/actions"
+
+// ---------- CREATOR: bundles ----------
+export async function listMyBundles() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({ context }: { context: ActionContext }) => {
+    const { data, error } = await context.supabase
+      .from("bundles")
+      .select("*")
+      .eq("author_id", context.userId!)
+      .order("created_at", { ascending: false })
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return data ?? []
+  }
+  return await __handler({ context })
+}
+
+export async function createBundle(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      title: string
+      description?: string | null
+      outcome?: string | null
+      price_cents: number
+      is_public: boolean
+    }
+    context: ActionContext
+  }) => {
+    const { error } = await context.supabase.from("bundles").insert({
+      author_id: context.userId,
+      title: data.title,
+      description: data.description ?? null,
+      outcome_statement: data.outcome ?? null,
+      price: data.price_cents,
+      visibility: data.is_public ? "public" : "private",
+    })
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as {
+      title: string
+      description?: string | null
+      outcome?: string | null
+      price_cents: number
+      is_public: boolean
+    },
+    context,
+  })
+}
+
+export async function deleteBundle(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { id: string }
+    context: ActionContext
+  }) => {
+    const { error } = await context.supabase
+      .from("bundles")
+      .delete()
+      .eq("id", data.id)
+      .eq("author_id", context.userId!)
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as { id: string },
+    context,
+  })
+}
+
+export async function updateBundle(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      id: string
+      title?: string
+      description?: string | null
+      outcome?: string | null
+      price_cents?: number
+      is_public?: boolean
+    }
+    context: ActionContext
+  }) => {
+    const patch: Record<string, unknown> = {}
+    if (data.title !== undefined) patch.title = data.title
+    if (data.description !== undefined) patch.description = data.description
+    if (data.outcome !== undefined) patch.outcome_statement = data.outcome
+    if (data.price_cents !== undefined) patch.price = data.price_cents
+    if (data.is_public !== undefined) patch.visibility = data.is_public ? "public" : "private"
+
+    const { error } = await context.supabase
+      .from("bundles")
+      .update(patch)
+      .eq("id", data.id)
+      .eq("author_id", context.userId!)
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as {
+      id: string
+      title?: string
+      description?: string | null
+      outcome?: string | null
+      price_cents?: number
+      is_public?: boolean
+    },
+    context,
+  })
+}
+
+// ---------- CREATOR: bundle items ----------
+export async function listBundleItems(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { bundle_id: string }
+    context: ActionContext
+  }) => {
+    const { data: items, error } = await context.supabase
+      .from("bundle_items")
+      .select("*")
+      .eq("bundle_id", data.bundle_id)
+      .order("position", { ascending: true })
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return items ?? []
+  }
+  return await __handler({
+    data: args?.data as { bundle_id: string },
+    context,
+  })
+}
+
+export async function addBundleItem(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      bundle_id: string
+      content_object_id?: string | null
+      branch_id?: string | null
+    }
+    context: ActionContext
+  }) => {
+    const { data: bundle, error: bErr } = await context.supabase
+      .from("bundles")
+      .select("id, author_id")
+      .eq("id", data.bundle_id)
+      .maybeSingle()
+    if (bErr) {
+      console.error("[server]", bErr)
+      throw new Error("Request failed. Please try again.")
+    }
+    if (!bundle || bundle.author_id !== context.userId)
+      throw new Error("Not authorized")
+    const { count } = await context.supabase
+      .from("bundle_items")
+      .select("*", { count: "exact", head: true })
+      .eq("bundle_id", data.bundle_id)
+    const { error } = await context.supabase.from("bundle_items").insert({
+      bundle_id: data.bundle_id,
+      content_object_id: data.content_object_id ?? null,
+      branch_id: data.branch_id ?? null,
+      position: count ?? 0,
+    })
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as {
+      bundle_id: string
+      content_object_id?: string | null
+      branch_id?: string | null
+    },
+    context,
+  })
+}
+
+export async function removeBundleItem(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { id: string }
+    context: ActionContext
+  }) => {
+    const { error } = await context.supabase
+      .from("bundle_items")
+      .delete()
+      .eq("id", data.id)
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as { id: string },
+    context,
+  })
+}
+
+export async function reorderBundleItems(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { bundle_id: string; ordered_ids: string[] }
+    context: ActionContext
+  }) => {
+    const { data: bundle, error: bErr } = await context.supabase
+      .from("bundles")
+      .select("id, author_id")
+      .eq("id", data.bundle_id)
+      .maybeSingle()
+    if (bErr || !bundle || bundle.author_id !== context.userId)
+      throw new Error("Not authorized")
+    for (let i = 0; i < data.ordered_ids.length; i++) {
+      const { error } = await context.supabase
+        .from("bundle_items")
+        .update({ position: i })
+        .eq("id", data.ordered_ids[i])
+        .eq("bundle_id", data.bundle_id)
+      if (error) {
+        console.error("[server]", error)
+        throw new Error("Reorder failed.")
+      }
+    }
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as { bundle_id: string; ordered_ids: string[] },
+    context,
+  })
+}
