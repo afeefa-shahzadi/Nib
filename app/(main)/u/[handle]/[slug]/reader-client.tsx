@@ -1,0 +1,630 @@
+"use client"
+
+import { useRouter, useSearchParams } from "next/navigation"
+import Image from "next/image"
+import { logPieceRead } from "@/actions/gamification"
+import { PublicSponsorCard } from "@/components/reader/public-sponsor-card"
+import {
+  ReaderBody,
+  extractHeadings,
+  estimateReadingMinutes,
+  type ReadingMode,
+  type Block,
+} from "@/components/block-renderer"
+import { DebateRoom } from "@/components/debate-room"
+import { MentionHoverPortal } from "@/components/mention-hover-portal"
+import { HighlightBubble } from "@/components/reader/highlight-bubble"
+import { SponsoredBanner } from "@/components/sponsored-banner"
+import { PlatformBoostAd } from "@/components/reader/platform-boost-ad"
+import { ReaderActions } from "@/components/reader-actions"
+import { EmbeddedRepost } from "@/components/reader/embedded-repost"
+import { ClapButton } from "@/components/clap-button"
+import { SourcesSheet, type SegregatedSources } from "@/components/reader/sources-sheet"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { supabase } from "@/lib/supabase/client"
+import { toast } from "sonner"
+import { ChevronLeft, ChevronRight, Menu, BookOpen } from "lucide-react"
+import { useReaderTelemetry } from "@/hooks/use-telemetry"
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { FollowButton } from "@/components/follow-button"
+import { SourceCitation } from "@/lib/types/content"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
+import {
+  PieceData,
+  AuthorData,
+  PrevNextPiece,
+  BranchData,
+  RelatedPiece,
+  DebateRoomItem,
+} from "@/lib/types/content"
+import { MODES, MODE_HINT } from "@/lib/content/reader/data"
+import { ReaderHeader } from "./components/reader-header"
+import { ReaderAside } from "./components/reader-aside"
+import { FootnotesSection } from "./components/footnotes-section"
+
+export function ReaderClient({
+  piece,
+  blocks,
+  branches,
+  author,
+  prev,
+  next,
+  viewerHasAccess,
+  initialRooms,
+  initialRelated,
+  initialBoosts,
+  initialSaved,
+  isAdult = false,
+  hasDob = false,
+  originalPiece,
+  originalAuthor,
+  originalBlocks,
+  commentSources = [],
+}: {
+  piece: PieceData
+  blocks: unknown[]
+  branches: BranchData[]
+  author: AuthorData | null
+  prev: PrevNextPiece | null
+  next: PrevNextPiece | null
+  viewerHasAccess: boolean
+  initialRooms: DebateRoomItem[]
+  initialRelated: RelatedPiece[]
+  initialBoosts: Record<string, unknown>[]
+  initialSaved: boolean
+  isAdult?: boolean
+  hasDob?: boolean
+  originalPiece?: PieceData | null
+  originalAuthor?: AuthorData | null
+  originalBlocks?: unknown[]
+  commentSources?: SourceCitation[]
+}) {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const [showFollowDialog, setShowFollowDialog] = useState(false)
+  const mode = (searchParams?.get("mode") as ReadingMode) || "standard"
+  const [authed, setAuthed] = useState(false)
+  const [viewerId, setViewerId] = useState<string | null>(null)
+  const [sourcesOpen, setSourcesOpen] = useState(false)
+
+  // One-time follow dialog
+  useEffect(() => {
+    if (!author || viewerId === piece.author_id) return
+    const key = `has_seen_follow_dialog_${piece.author_id}`
+    if (localStorage.getItem(key)) return
+
+    const timer = setTimeout(() => {
+      setShowFollowDialog(true)
+      localStorage.setItem(key, "true")
+    }, 15000)
+
+    return () => clearTimeout(timer)
+  }, [author, piece.author_id, viewerId])
+
+  const [hasAccess] = useState(viewerHasAccess)
+  const [rooms] = useState<DebateRoomItem[]>(initialRooms)
+  const [related] = useState<RelatedPiece[]>(initialRelated)
+  const [boosts] = useState<Record<string, unknown>[]>(initialBoosts)
+
+  const [progress, setProgress] = useState(0)
+  const [moreOpen, setMoreOpen] = useState(false)
+
+  const tipRef = useRef<HTMLDivElement | null>(null)
+  const articleRef = useRef<HTMLElement | null>(null)
+  const asideRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => {
+      setAuthed(!!s?.user)
+      setViewerId(s?.user?.id ?? null)
+    })
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setAuthed(!!session?.user)
+      setViewerId(session?.user?.id ?? null)
+      if (session?.user) {
+        logPieceRead().catch(console.error)
+      }
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  // Reading progress + telemetry (view, mode_switch, read_depth)
+  const { recordShare } = useReaderTelemetry({
+    pieceId: piece.id,
+    mode,
+    articleRef,
+  })
+  useEffect(() => {
+    const onScroll = () => {
+      const el = articleRef.current
+      if (!el) return
+      const rect = el.getBoundingClientRect()
+      const total = el.scrollHeight - window.innerHeight
+      const scrolled = Math.max(0, -rect.top)
+      setProgress((prev) => {
+        const p = total > 0 ? Math.min(100, (scrolled / total) * 100) : 0
+
+        // Synchronize aside scroll with article scroll
+        if (asideRef.current) {
+          const scrollableHeight =
+            asideRef.current.scrollHeight - asideRef.current.clientHeight
+          if (scrollableHeight > 0) {
+            asideRef.current.scrollTop = (p / 100) * scrollableHeight
+          }
+        }
+
+        return Math.abs(prev - p) > 0.5 ? p : prev
+      })
+    }
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+
+  const setMode = useCallback(
+    (m: ReadingMode) => {
+      if (typeof window !== "undefined")
+        window.localStorage.setItem("reader:mode", m)
+      router.push(`/u/${author?.handle ?? ""}/${piece.slug}?mode=${m}`)
+    },
+    [author?.handle, piece.slug, router]
+  )
+
+  // Keyboard shortcuts (1-5 -> modes)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      )
+        return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const idx = Number(e.key) - 1
+      if (idx >= 0 && idx < MODES.length) {
+        e.preventDefault()
+        setMode(MODES[idx])
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [author?.handle, piece.slug, setMode])
+
+  const headings = useMemo(
+    () => extractHeadings(blocks as Block[], mode),
+    [blocks, mode]
+  )
+  const minutes = useMemo(
+    () => estimateReadingMinutes(blocks as Block[], mode),
+    [blocks, mode]
+  )
+  const footnotes = useMemo(
+    () => (blocks as Block[]).filter((b) => b.semantic_role === "footnote"),
+    [blocks]
+  )
+  const bodyBlocks = useMemo(
+    () => (blocks as Block[]).filter((b) => b.semantic_role !== "footnote"),
+    [blocks]
+  )
+
+  const aggregatedSources: SegregatedSources = useMemo(() => ({
+    pieceSources: piece.sources || [],
+    blockSources: bodyBlocks.flatMap((b) => b.sources || []),
+    commentSources: commentSources || [],
+  }), [piece.sources, bodyBlocks, commentSources])
+
+  const hasAnySources =
+    aggregatedSources.pieceSources.length > 0 ||
+    aggregatedSources.blockSources.length > 0 ||
+    aggregatedSources.commentSources.length > 0
+
+  const listenBlocks = useMemo(() => {
+    let arr = [...bodyBlocks]
+    if (originalBlocks && Array.isArray(originalBlocks)) {
+      arr = arr.concat(
+        (originalBlocks as Block[]).filter((b) => b.semantic_role !== "footnote")
+      )
+    }
+    return arr
+  }, [bodyBlocks, originalBlocks])
+
+  const share = async () => {
+    if (typeof window === "undefined") return
+    const url = window.location.href
+    const title = piece.title
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, url })
+        recordShare()
+      } else {
+        await navigator.clipboard.writeText(url)
+        recordShare()
+        toast.success("Link copied")
+      }
+    } catch {
+      try {
+        await navigator.clipboard.writeText(url)
+        recordShare()
+        toast.success("Link copied")
+      } catch {
+        toast.error("Couldn't copy link")
+      }
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      {/* Reading progress bar */}
+      <div
+        aria-hidden
+        className="fixed top-0 right-0 left-0 z-40 h-0.5 bg-primary/80 transition-[width] duration-150"
+        style={{ width: `${progress}%` }}
+      />
+
+      <MentionHoverPortal containerRef={articleRef} />
+      <HighlightBubble
+        containerRef={articleRef}
+        pieceTitle={piece.title}
+        onAnnotate={() =>
+          tipRef.current?.scrollIntoView({ behavior: "smooth" })
+        }
+      />
+
+      <main className="container-wide grid flex-1 gap-16 py-12 lg:grid-cols-[1fr_300px]">
+        <article ref={articleRef} className="w-full min-w-0">
+          <SponsoredBanner contentObjectId={piece.id} />
+
+          {piece.cover_image_url && (
+            <div className="mb-10 w-full overflow-hidden rounded-xl border border-border">
+              <Image
+                src={piece.cover_image_url}
+                alt={piece.title}
+                width={1200}
+                height={600}
+                unoptimized={!piece.cover_image_url.includes("supabase.co")}
+                className="w-full h-auto max-h-[60vh] object-cover"
+              />
+            </div>
+          )}
+
+          <ReaderHeader
+            piece={piece}
+            author={author}
+            minutes={minutes}
+            mode={mode}
+          />
+
+          {/* Sticky mode bar */}
+          <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+            <div className="hairline-b sticky top-16 z-20 -mx-3 mt-10 flex flex-col gap-3 bg-background/85 px-3 py-2 backdrop-blur sm:flex-row sm:items-center sm:gap-4 sm:py-1">
+              <div className="flex items-center justify-between gap-2 px-2 pb-2 sm:flex-1 sm:justify-start sm:pb-0">
+                <div className="flex items-center gap-2">
+                  <span className="shrink-0 text-xs tracking-wider text-muted-foreground uppercase">
+                    Mode
+                  </span>
+                  <div
+                    role="tablist"
+                    aria-label="Reading mode"
+                    className="hidden items-center gap-1 xl:flex"
+                  >
+                    {MODES.map((m, i) => (
+                      <button
+                        key={m}
+                        role="tab"
+                        aria-selected={mode === m}
+                        title={`${MODE_HINT[m]} (press ${i + 1})`}
+                        onClick={() => setMode(m)}
+                        className={`shrink-0 rounded-md px-3 py-1.5 text-xs tracking-wider uppercase transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none ${mode === m
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                          }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="max-w-35 flex-1 xl:hidden">
+                    <Select
+                      value={mode}
+                      onValueChange={(v) => setMode(v as ReadingMode)}
+                    >
+                      <SelectTrigger className="h-8 text-xs tracking-wider uppercase focus:ring-1 focus:ring-ring focus:ring-offset-0">
+                        <SelectValue placeholder="Mode" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {MODES.map((m) => (
+                          <SelectItem
+                            key={m}
+                            value={m}
+                            className="text-xs tracking-wider uppercase"
+                          >
+                            {m}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="flex items-center sm:hidden">
+                  <ClapButton
+                    pieceId={piece.id}
+                    authed={authed}
+                    onSignInRequired={() => router.push("/login")}
+                    inline
+                  />
+                  <button
+                    onClick={() => setMoreOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <Menu className="size-3.5" /> More
+                  </button>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-1">
+                <ReaderActions
+                  pieceId={piece.id}
+                  authed={authed}
+                  articleRef={articleRef}
+                  repostCreditsRequired={!!piece.repost_credits_required}
+                  onShare={share}
+                  blocks={listenBlocks}
+                  initialSaved={initialSaved}
+                />
+                <div className="hidden sm:flex lg:hidden items-center ml-1">
+                  <ClapButton
+                    pieceId={piece.id}
+                    authed={authed}
+                    onSignInRequired={() => router.push("/login")}
+                    inline
+                  />
+                  <button
+                    onClick={() => setMoreOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <Menu className="size-3.5" /> More
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <SheetContent
+              side="bottom"
+              className="max-h-[85vh] overflow-y-auto"
+            >
+              <SheetHeader>
+                <SheetTitle className="sr-only">Reader Information</SheetTitle>
+                <SheetDescription className="sr-only">
+                  Access outline, author details, tip jar, and related pieces.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4">
+                <ReaderAside
+                  piece={piece}
+                  author={author}
+                  headings={headings}
+                  branches={branches}
+                  related={related}
+                  authed={authed}
+                  isAuthor={viewerId === piece.author_id}
+                  tipRef={tipRef}
+                  onSignInRequired={() => router.push("/login")}
+                  variant="mobile-sheet"
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
+
+          <div className="mt-8">
+            <ReaderBody
+              blocks={bodyBlocks}
+              mode={mode}
+              hasAccess={hasAccess}
+              is_adult={isAdult}
+              has_dob={hasDob}
+              onUnlock={() => {
+                if (!authed) {
+                  router.push("/login")
+                  return
+                }
+                tipRef.current?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "center",
+                })
+              }}
+            />
+            {originalPiece && originalBlocks && (
+              <EmbeddedRepost
+                piece={originalPiece}
+                author={originalAuthor ?? null}
+                blocks={originalBlocks}
+              />
+            )}
+
+            {hasAnySources && (
+              <div className="my-8 flex justify-center">
+                <Button variant="outline" size="sm" onClick={() => setSourcesOpen(true)}>
+                  <BookOpen className="mr-2 size-4" />
+                  View Sources & Citations
+                </Button>
+              </div>
+            )}
+
+            {/* End of article newsletter/follow card */}
+            {author && (
+              <div className="my-16 mx-auto max-w-xl rounded-xl border bg-surface-elevated p-8 text-center shadow-sm">
+                <h3 className="mb-2 font-display text-2xl text-foreground">
+                  Enjoying {author.display_name}&apos;s work?
+                </h3>
+                <p className="mb-6 text-muted-foreground">
+                  Follow {author.display_name} to get notified when they publish new pieces.
+                </p>
+                <div className="flex justify-center">
+                  <FollowButton authorId={piece.author_id} authorHandle={author.handle} size="default" />
+                </div>
+              </div>
+            )}
+
+            {boosts.length > 0 && <PlatformBoostAd boosts={boosts} />}
+          </div>
+
+          {rooms.length > 0 && (
+            <div className="mt-12 space-y-6">
+              <h2 className="font-display text-2xl text-foreground">
+                Live debates
+              </h2>
+              {rooms.map((r) => (
+                <DebateRoom
+                  key={r.id}
+                  roomId={r.id}
+                  title={r.title}
+                  prompt={r.prompt}
+                  authed={authed}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Prev / Next */}
+          {(prev || next) && (
+            <nav
+              aria-label="More from this author"
+              className="mt-16 grid gap-3 sm:grid-cols-2"
+            >
+              {prev && author ? (
+                <Link
+                  href={`/u/${author.handle}/${prev.slug}`}
+                  className="surface group rounded-md p-4 transition-colors hover:bg-accent/40"
+                >
+                  <p className="flex items-center gap-1 text-xs tracking-wider text-muted-foreground uppercase">
+                    <ChevronLeft className="size-3" /> Older
+                  </p>
+                  <p className="mt-1 font-display text-base text-foreground group-hover:text-primary">
+                    {prev.title}
+                  </p>
+                </Link>
+              ) : (
+                <span />
+              )}
+              {next && author ? (
+                <Link
+                  href={`/u/${author.handle}/${next.slug}`}
+                  className="surface group rounded-md p-4 transition-colors hover:bg-accent/40 sm:text-right"
+                >
+                  <p className="inline-flex items-center gap-1 text-xs tracking-wider text-muted-foreground uppercase">
+                    Newer <ChevronRight className="size-3" />
+                  </p>
+                  <p className="mt-1 font-display text-base text-foreground group-hover:text-primary">
+                    {next.title}
+                  </p>
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
+
+          {piece.sponsorship_enabled && (
+            <PublicSponsorCard pieceId={piece.id} />
+          )}
+
+          <FootnotesSection footnotes={footnotes} />
+        </article>
+
+        <div className="mt-12 lg:hidden">
+          <ReaderAside
+            piece={piece}
+            author={author}
+            headings={headings}
+            branches={branches}
+            related={related}
+            authed={authed}
+            isAuthor={viewerId === piece.author_id}
+            tipRef={tipRef}
+            onSignInRequired={() => router.push("/login")}
+            variant="mobile-footer"
+          />
+        </div>
+
+        <div
+          ref={asideRef}
+          className="custom-scrollbar sticky top-24 hidden max-h-[calc(100vh-6rem)] self-start overflow-y-auto pb-8 lg:block"
+        >
+          <ReaderAside
+            piece={piece}
+            author={author}
+            headings={headings}
+            branches={branches}
+            related={related}
+            authed={authed}
+            isAuthor={viewerId === piece.author_id}
+            tipRef={tipRef}
+            onSignInRequired={() => router.push("/login")}
+          />
+        </div>
+      </main>
+
+      <SourcesSheet open={sourcesOpen} onOpenChange={setSourcesOpen} sources={aggregatedSources} />
+      
+      {author && (
+        <Dialog open={showFollowDialog} onOpenChange={setShowFollowDialog}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader className="gap-2">
+              <DialogTitle className="font-display text-2xl">
+                Enjoying this piece?
+              </DialogTitle>
+              <div className="mt-2 flex items-center gap-3 rounded-xl border border-border p-3">
+                <Avatar className="size-12">
+                  {author.avatar_url && <AvatarImage src={author.avatar_url} />}
+                  <AvatarFallback className="bg-accent text-lg text-accent-foreground">
+                    {author.display_name.charAt(0).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex flex-col text-left">
+                  <span className="font-medium text-foreground">{author.display_name}</span>
+                  <span className="text-xs text-muted-foreground">@{author.handle}</span>
+                  {author.bio && <span className="mt-1 line-clamp-2 text-xs text-muted-foreground">{author.bio}</span>}
+                </div>
+              </div>
+              <DialogDescription className="mt-2">
+                Subscribe to {author.display_name}&apos;s newsletter to get notified when they publish new pieces.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="mt-4 flex justify-end gap-3">
+              <Button variant="ghost" onClick={() => setShowFollowDialog(false)}>
+                Maybe later
+              </Button>
+              <div onClick={() => setShowFollowDialog(false)}>
+                <FollowButton authorId={piece.author_id} authorHandle={author.handle} />
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  )
+}

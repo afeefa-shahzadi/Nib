@@ -1,0 +1,642 @@
+"use server"
+import { createHmac, timingSafeEqual } from "crypto"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
+import { ActionContext } from "@/lib/types/actions"
+import { tickQuest } from "@/lib/quests.server"
+
+const RZ_BASE = "https://api.razorpay.com/v1"
+function rzAuth() {
+  const id = process.env.RAZORPAY_KEY_ID
+  const secret = process.env.RAZORPAY_KEY_SECRET
+  if (!id || !secret) throw new Error("Razorpay not configured")
+  return "Basic " + Buffer.from(`${id}:${secret}`).toString("base64")
+}
+async function rz(path: string, init: RequestInit = {}) {
+  const res = await fetch(`${RZ_BASE}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: rzAuth(),
+      ...(init.headers ?? {}),
+    },
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const msg =
+      (body as { error?: { description?: string } })?.error?.description ??
+      `Razorpay ${res.status}`
+    throw new Error(msg)
+  }
+  return body
+}
+
+// ============== BOOSTS ==============
+export async function createBoostOrder(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      contentObjectId: string
+      amountPaise: number
+      durationHours: number
+    }
+    context: ActionContext
+  }) => {
+    const { userId } = context
+    const { data: piece } = await supabaseAdmin
+      .from("content_objects")
+      .select("author_id, status")
+      .eq("id", data.contentObjectId)
+      .single()
+    if (!piece) throw new Error("Piece not found")
+    if (piece.author_id !== userId) throw new Error("Only the author can boost")
+    if (piece.status !== "published") throw new Error("Publish before boosting")
+
+    const order = (await rz("/orders", {
+      method: "POST",
+      body: JSON.stringify({
+        amount: data.amountPaise,
+        currency: "INR",
+        notes: { kind: "boost", userId, contentObjectId: data.contentObjectId },
+      }),
+    })) as { id: string; amount: number; currency: string }
+
+    const annotatorPool = Math.floor(data.amountPaise * 0.3)
+    const { error } = await supabaseAdmin.from("boosts").insert({
+      author_id: userId,
+      content_object_id: data.contentObjectId,
+      amount_paise: data.amountPaise,
+      duration_hours: data.durationHours,
+      annotator_pool_paise: annotatorPool,
+      razorpay_order_id: order.id,
+      status: "created",
+    })
+    if (error) {
+      console.error("[boost]", error)
+      throw new Error("Could not create boost")
+    }
+
+    return {
+      orderId: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      keyId: process.env.RAZORPAY_KEY_ID!,
+    }
+  }
+  return await __handler({
+    data: args?.data as {
+      contentObjectId: string
+      amountPaise: number
+      durationHours: number
+    },
+    context,
+  })
+}
+
+export async function verifyBoostPayment(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      razorpay_order_id: string
+      razorpay_payment_id: string
+      razorpay_signature: string
+    }
+    context: ActionContext
+  }) => {
+    const expected = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
+      .update(`${data.razorpay_order_id}|${data.razorpay_payment_id}`)
+      .digest("hex")
+    const a = Buffer.from(expected)
+    const b = Buffer.from(data.razorpay_signature)
+    if (a.length !== b.length || !timingSafeEqual(a, b))
+      throw new Error("Invalid signature")
+
+    const { data: boost } = await supabaseAdmin
+      .from("boosts")
+      .select("*")
+      .eq("razorpay_order_id", data.razorpay_order_id)
+      .single()
+    if (!boost || boost.author_id !== context.userId)
+      throw new Error("Boost not found")
+
+    const starts = new Date()
+    const ends = new Date(starts.getTime() + boost.duration_hours * 3600_000)
+    const { error } = await supabaseAdmin
+      .from("boosts")
+      .update({
+        razorpay_payment_id: data.razorpay_payment_id,
+        status: "active",
+        starts_at: starts.toISOString(),
+        ends_at: ends.toISOString(),
+      })
+      .eq("id", boost.id)
+    if (error) throw new Error("Activation failed")
+    await tickQuest(context.userId!, "boost_1")
+    return { success: true, endsAt: ends.toISOString() }
+  }
+  return await __handler({
+    data: args?.data as {
+      razorpay_order_id: string
+      razorpay_payment_id: string
+      razorpay_signature: string
+    },
+    context,
+  })
+}
+
+export async function listActiveBoosts() {
+  const supabaseAdmin = await createAdminClient()
+
+  const __handler = async () => {
+    const now = new Date().toISOString()
+    const { data } = await supabaseAdmin
+      .from("boosts")
+      .select(
+        `
+        id, 
+        content_object_id, 
+        ends_at, 
+        amount_paise,
+        content_objects (
+          title,
+          slug,
+          profiles (
+            handle,
+            display_name
+          )
+        )
+      `
+      )
+      .eq("status", "active")
+      .gt("ends_at", now)
+      .order("amount_paise", { ascending: false })
+      .limit(20)
+    return data ?? []
+  }
+  return await __handler()
+}
+
+// ============== SPONSORSHIPS ==============
+export async function togglePieceMonetization(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      contentObjectId: string
+      tips_enabled?: boolean
+      sponsorship_enabled?: boolean
+    }
+    context: ActionContext
+  }) => {
+    const { data: piece } = await supabaseAdmin
+      .from("content_objects")
+      .select("author_id")
+      .eq("id", data.contentObjectId)
+      .single()
+    if (!piece || piece.author_id !== context.userId)
+      throw new Error("Not your piece")
+    const updates: Record<string, boolean> = {}
+    if (data.tips_enabled !== undefined)
+      updates.tips_enabled = data.tips_enabled
+    if (data.sponsorship_enabled !== undefined)
+      updates.sponsorship_enabled = data.sponsorship_enabled
+    await supabaseAdmin
+      .from("content_objects")
+      .update(updates as never)
+      .eq("id", data.contentObjectId)
+    return { success: true }
+  }
+  return await __handler({
+    data: args?.data as {
+      contentObjectId: string
+      tips_enabled?: boolean
+      sponsorship_enabled?: boolean
+    },
+    context,
+  })
+}
+
+export async function getActiveSponsorships(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  await supabaseAdmin.auth.getUser()
+
+  const __handler = async ({ data }: { data: { contentObjectId: string } }) => {
+    const now = new Date().toISOString()
+    const { data: s } = await supabaseAdmin
+      .from("sponsorships")
+      .select(
+        "id, sponsor_name, sponsor_url, sponsor_logo_url, disclosure_text, ends_at"
+      )
+      .eq("content_object_id", data.contentObjectId)
+      .eq("status", "active")
+      .or(`ends_at.is.null,ends_at.gt.${now}`)
+    return s || []
+  }
+  return await __handler({
+    data: args?.data as { contentObjectId: string },
+  })
+}
+
+export async function addCreatorSponsorship(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      contentObjectId: string
+      sponsorName: string
+      sponsorUrl?: string
+      sponsorLogoUrl?: string
+      disclosureText?: string
+    }
+    context: ActionContext
+  }) => {
+    // First, verify the user owns the content object
+    const { data: piece, error: pieceError } = await context.supabase
+      .from("content_objects")
+      .select("author_id")
+      .eq("id", data.contentObjectId)
+      .single()
+
+    if (pieceError || piece?.author_id !== context.userId) {
+      throw new Error("Unauthorized to add sponsorship to this piece")
+    }
+
+    // Insert or update active sponsorship (if one already exists, we could just overwrite or create a new one. Let's just insert.)
+    const { error } = await context.supabase.from("sponsorships").insert({
+      content_object_id: data.contentObjectId,
+      sponsor_name: data.sponsorName,
+      sponsor_url: data.sponsorUrl || null,
+      sponsor_logo_url: data.sponsorLogoUrl || null,
+      disclosure_text: data.disclosureText || "Supported by",
+      status: "active",
+      amount_paise: 0, // Creator added manually, no amount tracked
+    })
+
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Failed to save sponsorship")
+    }
+
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as any,
+    context,
+  })
+}
+
+export async function removeCreatorSponsorship(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { sponsorshipId: string; contentObjectId: string }
+    context: ActionContext
+  }) => {
+    // Verify the user owns the content object
+    const { data: piece, error: pieceError } = await context.supabase
+      .from("content_objects")
+      .select("author_id")
+      .eq("id", data.contentObjectId)
+      .single()
+
+    if (pieceError || piece?.author_id !== context.userId) {
+      throw new Error("Unauthorized to remove sponsorship from this piece")
+    }
+
+    const { error } = await context.supabase
+      .from("sponsorships")
+      .delete()
+      .eq("id", data.sponsorshipId)
+      .eq("content_object_id", data.contentObjectId) // extra safety
+
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Failed to remove sponsorship")
+    }
+
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as any,
+    context,
+  })
+}
+
+export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      contentObjectId: string
+      amountPaise: number
+      sponsorName: string
+      sponsorUrl?: string
+      sponsorLogoUrl?: string
+    }
+    context: ActionContext
+  }) => {
+    if (!context.userId) throw new Error("Must be logged in to sponsor")
+    if (data.amountPaise < 100000) throw new Error("Minimum sponsorship is ₹1,000")
+
+    const res = await rz("/orders", {
+      method: "POST",
+      body: JSON.stringify({
+        amount: data.amountPaise,
+        currency: "INR",
+        receipt: `spons_${data.contentObjectId.slice(0, 10)}`,
+      }),
+    })
+    const order = await res.json()
+    if (order.error) throw new Error(order.error.description)
+
+    const supabaseAdmin = await createAdminClient()
+    const { error } = await supabaseAdmin.from("sponsorships").insert({
+      content_object_id: data.contentObjectId,
+      amount_paise: data.amountPaise,
+      sponsor_name: data.sponsorName,
+      sponsor_url: data.sponsorUrl || null,
+      sponsor_logo_url: data.sponsorLogoUrl || null,
+      disclosure_text: "Sponsored by",
+      razorpay_order_id: order.id,
+      status: "pending",
+    })
+    if (error) {
+      console.error("[sponsorship]", error)
+      throw new Error("Could not create sponsorship order")
+    }
+
+    return {
+      orderId: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      keyId: process.env.RAZORPAY_KEY_ID!,
+    }
+  }
+  return await __handler({
+    data: args?.data as any,
+    context,
+  })
+}
+
+export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      razorpay_order_id: string
+      razorpay_payment_id: string
+      razorpay_signature: string
+    }
+    context: ActionContext
+  }) => {
+    const expected = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
+      .update(`${data.razorpay_order_id}|${data.razorpay_payment_id}`)
+      .digest("hex")
+    const a = Buffer.from(expected)
+    const b = Buffer.from(data.razorpay_signature)
+    if (a.length !== b.length || !timingSafeEqual(a, b))
+      throw new Error("Invalid signature")
+
+    const { data: spons } = await supabaseAdmin
+      .from("sponsorships")
+      .select("*, piece:content_objects(author_id)")
+      .eq("razorpay_order_id", data.razorpay_order_id)
+      .single()
+    if (!spons) throw new Error("Sponsorship not found")
+
+    // Active for 7 days
+    const ends = new Date(Date.now() + 7 * 24 * 3600_000)
+    
+    // 80% to author, 20% to platform
+    const gross = spons.amount_paise
+    const net = Math.floor(gross * 0.8)
+    const authorId = Array.isArray(spons.piece) ? spons.piece[0].author_id : spons.piece.author_id
+
+    // Transaction
+    const { error } = await supabaseAdmin.rpc("activate_sponsorship_tx", {
+      p_sponsorship_id: spons.id,
+      p_payment_id: data.razorpay_payment_id,
+      p_ends_at: ends.toISOString(),
+      p_author_id: authorId,
+      p_gross: gross,
+      p_net: net,
+    })
+
+    // If RPC doesn't exist, we do it sequentially
+    if (error && error.code === "42883") {
+      await supabaseAdmin.from("sponsorships").update({
+        razorpay_payment_id: data.razorpay_payment_id,
+        status: "active",
+        ends_at: ends.toISOString(),
+      }).eq("id", spons.id)
+
+      await supabaseAdmin.from("earnings_ledger").insert({
+        user_id: authorId,
+        source: "sponsorship",
+        gross_paise: gross,
+        net_paise: net,
+        status: "available",
+      })
+    } else if (error) {
+      throw new Error("Activation failed")
+    }
+
+    return { success: true, endsAt: ends.toISOString() }
+  }
+  return await __handler({
+    data: args?.data as any,
+    context,
+  })
+}
+
+// ============== EARNINGS + PAYOUTS ==============
+export async function getMyEarnings() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({ context }: { context: ActionContext }) => {
+    const { userId } = context
+    const [
+      { data: ledger },
+      { data: tipsIn },
+      { data: payouts },
+      { data: pts },
+    ] = await Promise.all([
+      supabaseAdmin
+        .from("earnings_ledger")
+        .select("source, gross_paise, net_paise, status, created_at")
+        .eq("user_id", userId!)
+        .order("created_at", { ascending: false })
+        .limit(100),
+      supabaseAdmin
+        .from("tips")
+        .select("amount_paise, status, created_at")
+        .eq("author_id", userId!)
+        .eq("status", "paid"),
+      supabaseAdmin
+        .from("payout_requests")
+        .select("id, amount_paise, status, created_at")
+        .eq("user_id", userId!)
+        .order("created_at", { ascending: false }),
+      supabaseAdmin
+        .from("insight_points")
+        .select("points")
+        .eq("user_id", userId!),
+    ])
+    const lifetimeNet =
+      (ledger ?? []).reduce(
+        (s: number, r: { net_paise: number }) => s + r.net_paise,
+        0
+      ) +
+      (tipsIn ?? []).reduce(
+        (s: number, r: { amount_paise: number }) => s + r.amount_paise,
+        0
+      )
+    const paidOut = (payouts ?? [])
+      .filter((p: { status: string }) => p.status === "paid")
+      .reduce((s: number, r: { amount_paise: number }) => s + r.amount_paise, 0)
+    const available = lifetimeNet - paidOut
+    return {
+      lifetimeNet,
+      available,
+      paidOut,
+      points: (pts ?? []).reduce(
+        (s: number, r: { points: number }) => s + r.points,
+        0
+      ),
+      ledger: ledger ?? [],
+      payouts: payouts ?? [],
+    }
+  }
+  return await __handler({ context })
+}
+
+export async function requestPayout(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { amountPaise: number }
+    context: ActionContext
+  }) => {
+    const { data: tipsIn } = await supabaseAdmin
+      .from("tips")
+      .select("amount_paise")
+      .eq("author_id", context.userId!)
+      .eq("status", "paid")
+    const { data: ledger } = await supabaseAdmin
+      .from("earnings_ledger")
+      .select("net_paise")
+      .eq("user_id", context.userId!)
+    const { data: payouts } = await supabaseAdmin
+      .from("payout_requests")
+      .select("amount_paise, status")
+      .eq("user_id", context.userId!)
+    const lifetime =
+      (tipsIn ?? []).reduce(
+        (s: number, r: { amount_paise: number }) => s + r.amount_paise,
+        0
+      ) +
+      (ledger ?? []).reduce(
+        (s: number, r: { net_paise: number }) => s + r.net_paise,
+        0
+      )
+    const reserved = (payouts ?? [])
+      .filter((p: { status: string }) => p.status !== "failed")
+      .reduce((s: number, r: { amount_paise: number }) => s + r.amount_paise, 0)
+    const available = lifetime - reserved
+    if (data.amountPaise > available)
+      throw new Error(`Only ₹${(available / 100).toFixed(0)} available`)
+    const { error } = await supabaseAdmin.from("payout_requests").insert({
+      user_id: context.userId!,
+      amount_paise: data.amountPaise,
+      status: "requested",
+    })
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return { success: true }
+  }
+  return await __handler({
+    data: args?.data as { amountPaise: number },
+    context,
+  })
+}

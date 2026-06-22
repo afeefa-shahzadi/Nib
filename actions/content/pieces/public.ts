@@ -1,0 +1,253 @@
+"use server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess } from "../helpers"
+
+// ---------- PUBLIC: list latest published pieces ----------
+export async function listPublishedPieces() {
+  const supabaseAdmin = await createAdminClient()
+  await supabaseAdmin.auth.getUser()
+
+  const __handler = async () => {
+    const { data, error } = await supabaseAdmin
+      .from("content_objects")
+      .select("id, title, slug, summary, tags, published_at, author_id")
+      .eq("status", "published")
+      .eq("visibility", "public")
+      .order("published_at", { ascending: false })
+      .limit(24)
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+
+    const authorIds = Array.from(new Set((data ?? []).map((d) => d.author_id)))
+    const { data: authors } = authorIds.length
+      ? await supabaseAdmin
+          .from("profiles")
+          .select("id, handle, display_name")
+          .in("id", authorIds)
+      : { data: [] as { id: string; handle: string; display_name: string }[] }
+    const authorMap = new Map((authors ?? []).map((a) => [a.id, a]))
+    return (data ?? []).map((p) => ({
+      ...p,
+      author: authorMap.get(p.author_id) ?? null,
+    }))
+  }
+  return await __handler()
+}
+
+// ---------- PUBLIC: read a piece by slug ----------
+export async function getPieceBySlug(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  await supabaseAdmin.auth.getUser()
+
+  const __handler = async ({ data }: { data: { slug: string } }) => {
+    const { data: piece, error: error } = await supabaseAdmin
+      .from("content_objects")
+      .select(CO_COLS)
+      .eq("slug", data.slug)
+      .eq("status", "published")
+      .eq("visibility", "public")
+      .maybeSingle()
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    if (!piece) return null
+
+    const [
+      { data: blocks },
+      { data: branches },
+      { data: author },
+      { data: siblings },
+      { data: responses },
+    ] = await Promise.all([
+      supabaseAdmin
+        .from("blocks")
+        .select("*")
+        .eq("content_object_id", piece.id)
+        .then(({ data, error }) => {
+          if (error) return { data, error }
+          return {
+            data: data?.sort(
+              (a: Record<string, unknown>, b: Record<string, unknown>) => ((a.order as number) || 0) - ((b.order as number) || 0)
+            ),
+            error,
+          }
+        }),
+      supabaseAdmin
+        .from("branches")
+        .select("*")
+        .eq("parent_object_id", piece.id)
+        .eq("state", "published")
+        .eq("visibility", "public")
+        .order("created_at", { ascending: false }),
+      supabaseAdmin
+        .from("profiles")
+        .select("id, handle, display_name, bio, avatar_url")
+        .eq("id", piece.author_id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("content_objects")
+        .select("title, slug, published_at")
+        .eq("author_id", piece.author_id)
+        .eq("status", "published")
+        .eq("visibility", "public")
+        .order("published_at", { ascending: false }),
+      supabaseAdmin
+        .from("piece_responses")
+        .select("sources")
+        .eq("piece_id", piece.id)
+        .not("sources", "is", null),
+    ])
+
+    // Gating blocks
+    const viewerId = await tryGetViewerId()
+    const hasAccess = await viewerHasAuthorAccess(viewerId, piece.author_id)
+    const safeBlocks = (blocks ?? []).map(
+      (b: { monetization_eligible: boolean; content: unknown }) => {
+        if (b.monetization_eligible && !hasAccess) {
+          return { ...b, content: {} as typeof b.content }
+        }
+        return b
+      }
+    )
+
+    const list = siblings ?? []
+    const idx = list.findIndex((s) => s.slug === piece.slug)
+    const prev = idx >= 0 ? (list[idx + 1] ?? null) : null
+    const next = idx > 0 ? (list[idx - 1] ?? null) : null
+    let originalPiece = null
+    let originalAuthor = null
+    let originalBlocks = []
+
+    if (piece.reposted_from) {
+      const { data: op } = await supabaseAdmin
+        .from("content_objects")
+        .select(CO_COLS)
+        .eq("id", piece.reposted_from)
+        .maybeSingle()
+
+      if (op) {
+        originalPiece = op
+        const [{ data: oa }, { data: ob }] = await Promise.all([
+          supabaseAdmin
+            .from("profiles")
+            .select("id, handle, display_name, avatar_url, bio")
+            .eq("id", op.author_id)
+            .maybeSingle(),
+          supabaseAdmin
+            .from("blocks")
+            .select("*")
+            .eq("content_object_id", op.id)
+            .order("order", { ascending: true }),
+        ])
+        originalAuthor = oa
+        originalBlocks = ob ?? []
+      }
+    }
+
+    return {
+      piece,
+      blocks: safeBlocks,
+      commentSources: (responses ?? []).flatMap((r: { sources?: import("@/lib/types/content").SourceCitation[] }) => r.sources || []),
+      branches: branches ?? [],
+      author,
+      prev,
+      next,
+      viewerHasAccess: hasAccess,
+      originalPiece,
+      originalAuthor,
+      originalBlocks,
+    }
+  }
+  return await __handler({ data: args?.data as { slug: string } })
+}
+
+// ---------- PUBLIC: author profile + pieces by handle ----------
+export async function getAuthorByHandle(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  await supabaseAdmin.auth.getUser()
+
+  const __handler = async ({ data }: { data: { handle: string } }) => {
+    const { data: author, error } = await supabaseAdmin
+      .from("profiles")
+      .select("id, handle, display_name, bio, avatar_url")
+      .eq("handle", data.handle)
+      .maybeSingle()
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    if (!author) return null
+    const { data: pieces } = await supabaseAdmin
+      .from("content_objects")
+      .select("id, title, slug, summary, tags, published_at")
+      .eq("author_id", author.id)
+      .eq("status", "published")
+      .eq("visibility", "public")
+      .order("published_at", { ascending: false })
+    const { data: tiers } = await supabaseAdmin
+      .from("membership_tiers")
+      .select("id, name, description, price_cents, perks")
+      .eq("author_id", author.id)
+      .order("price_cents", { ascending: true })
+    return { author, pieces: pieces ?? [], tiers: tiers ?? [] }
+  }
+  return await __handler({ data: args?.data as { handle: string } })
+}
+
+// ---------- PUBLIC: related pieces ----------
+export async function getRelatedPieces(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  await supabaseAdmin.auth.getUser()
+
+  const __handler = async ({ data }: { data: { piece_id: string } }) => {
+    const [{ data: out }, { data: inb }] = await Promise.all([
+      supabaseAdmin
+        .from("relationships")
+        .select("type, to_object_id")
+        .eq("from_object_id", data.piece_id),
+      supabaseAdmin
+        .from("relationships")
+        .select("type, from_object_id")
+        .eq("to_object_id", data.piece_id),
+    ])
+    const ids = new Set<string>()
+    const typeById = new Map<string, string>()
+    for (const r of out ?? []) {
+      ids.add(r.to_object_id)
+      typeById.set(r.to_object_id, r.type)
+    }
+    for (const r of inb ?? []) {
+      ids.add(r.from_object_id)
+      if (!typeById.has(r.from_object_id))
+        typeById.set(r.from_object_id, r.type)
+    }
+    if (ids.size === 0) return []
+    const { data: pieces } = await supabaseAdmin
+      .from("content_objects")
+      .select("id, title, slug, summary, author_id")
+      .in("id", Array.from(ids))
+      .eq("status", "published")
+      .eq("visibility", "public")
+      .limit(12)
+    const authorIds = Array.from(
+      new Set((pieces ?? []).map((p) => p.author_id))
+    )
+    const { data: authors } = await supabaseAdmin
+      .from("profiles")
+      .select("id, handle")
+      .in("id", authorIds)
+    const handleById = new Map((authors ?? []).map((a) => [a.id, a.handle]))
+    return (pieces ?? []).map((p) => ({
+      id: p.id,
+      title: p.title,
+      slug: p.slug,
+      summary: p.summary,
+      handle: handleById.get(p.author_id) ?? "_",
+      type: typeById.get(p.id) ?? "related",
+    }))
+  }
+  return await __handler({ data: args?.data as { piece_id: string } })
+}

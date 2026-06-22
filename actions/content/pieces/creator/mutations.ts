@@ -1,0 +1,533 @@
+"use server"
+import { createClient } from "@/lib/supabase/server"
+import { ActionContext } from "@/lib/types/actions"
+import { revalidatePath } from "next/cache"
+import { CO_COLS, slugify, ensureUserWorkspace } from "../../helpers"
+
+// ---------- CREATOR: create a new draft ----------
+export async function createPiece(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      title: string
+      summary?: string | null
+      canonical_thesis?: string | null
+    }
+    context: ActionContext
+  }) => {
+    const base = slugify(data.title) || "untitled"
+    const slug = `${base}-${Math.random().toString(36).slice(2, 7)}`
+    const workspace_id = await ensureUserWorkspace(
+      context.supabase,
+      context.userId!
+    )
+
+    const { data: piece, error } = await context.supabase
+      .from("content_objects")
+      .insert({
+        workspace_id,
+        author_id: context.userId,
+        title: data.title,
+        slug,
+        summary: data.summary ?? null,
+        canonical_thesis: data.canonical_thesis ?? null,
+      })
+      .select(CO_COLS)
+      .single()
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+
+    // seed one paragraph block
+    await context.supabase.from("blocks").insert({
+      content_object_id: piece.id,
+      order: 0,
+      type: "paragraph",
+      content: { text: "" },
+      mode_visibility: ["skim", "standard", "expert", "teach", "debate"],
+    })
+    return piece
+  }
+  return await __handler({
+    data: args?.data as {
+      title: string
+      summary?: string | null
+      canonical_thesis?: string | null
+    },
+    context,
+  })
+}
+
+// ---------- CREATOR: import markdown as a new draft ----------
+export async function importMarkdown(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { title: string; markdown: string }
+    context: ActionContext
+  }) => {
+    const base = slugify(data.title) || "imported"
+    const slug = `${base}-${Math.random().toString(36).slice(2, 7)}`
+    const workspace_id = await ensureUserWorkspace(
+      context.supabase,
+      context.userId!
+    )
+
+    const { data: piece, error } = await context.supabase
+      .from("content_objects")
+      .insert({
+        workspace_id,
+        author_id: context.userId,
+        title: data.title,
+        slug,
+      })
+      .select(CO_COLS)
+      .single()
+    if (error || !piece) {
+      console.error("[server]", error)
+      throw new Error("Could not create draft.")
+    }
+
+    const lines = data.markdown.replace(/\r\n/g, "\n").split("\n")
+    type Row = { type: string; content: Record<string, unknown> }
+    const rows: Row[] = []
+    let buf: string[] = []
+    let inCode = false
+    let codeLang = ""
+    const flushPara = () => {
+      const text = buf.join("\n").trim()
+      buf = []
+      if (!text) return
+      const h = /^(#{1,6})\s+(.*)$/.exec(text)
+      if (h) {
+        rows.push({
+          type: "heading",
+          content: { text: h[2], level: h[1].length },
+        })
+        return
+      }
+      if (text.startsWith("> ")) {
+        rows.push({
+          type: "quote",
+          content: { text: text.replace(/^>\s?/gm, "") },
+        })
+        return
+      }
+      rows.push({ type: "paragraph", content: { text } })
+    }
+    for (const raw of lines) {
+      if (raw.startsWith("```")) {
+        if (inCode) {
+          rows.push({
+            type: "code",
+            content: { text: buf.join("\n"), lang: codeLang },
+          })
+          buf = []
+          inCode = false
+          codeLang = ""
+        } else {
+          flushPara()
+          inCode = true
+          codeLang = raw.slice(3).trim()
+        }
+        continue
+      }
+      if (inCode) {
+        buf.push(raw)
+        continue
+      }
+      if (raw.trim() === "") {
+        flushPara()
+        continue
+      }
+      buf.push(raw)
+    }
+    if (inCode)
+      rows.push({
+        type: "code",
+        content: { text: buf.join("\n"), lang: codeLang },
+      })
+    else flushPara()
+
+    if (rows.length === 0)
+      rows.push({ type: "paragraph", content: { text: "" } })
+
+    const insertRows = rows.slice(0, 500).map((r, idx) => ({
+      content_object_id: piece.id,
+      order: idx,
+      type: r.type,
+      content: r.content,
+    }))
+
+    const { error: bErr } = await context.supabase
+      .from("blocks")
+      .insert(insertRows)
+    if (bErr) {
+      console.error("[server]", bErr)
+      throw new Error("Imported draft created, but blocks failed to save.")
+    }
+    return piece
+  }
+  return await __handler({
+    data: args?.data as { title: string; markdown: string },
+    context,
+  })
+}
+
+// ---------- CREATOR: update piece meta ----------
+export async function updatePiece(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      id: string
+      title?: string
+      summary?: string | null
+      canonical_thesis?: string | null
+      tags?: string[]
+      visibility?: "public" | "member" | "private"
+      status?: "draft" | "scheduled" | "published" | "archived"
+      scheduled_for?: string | null
+      tips_enabled?: boolean
+      sponsorship_enabled?: boolean
+      repost_credits_required?: number
+      cover_image_url?: string | null
+    }
+    context: ActionContext
+  }) => {
+    const patch: Record<string, unknown> = {}
+    for (const k of [
+      "title",
+      "summary",
+      "canonical_thesis",
+      "tags",
+      "visibility",
+      "status",
+      "scheduled_for",
+      "tips_enabled",
+      "sponsorship_enabled",
+      "repost_credits_required",
+      "cover_image_url",
+    ] as const) {
+      if (data[k] !== undefined) patch[k] = data[k]
+    }
+
+    // Check if we are transitioning to published
+    let isNewPublish = false
+    let pieceDetails: {
+      title: string
+      summary: string | null
+      slug: string
+    } | null = null
+    let authorDetails: { display_name: string; handle: string } | null = null
+
+    if (data.status === "published") {
+      // Get current piece to see if it was already published
+      const { data: currentPiece } = await context.supabase
+        .from("content_objects")
+        .select(
+          "status, title, summary, slug, author:profiles(display_name, handle)"
+        )
+        .eq("id", data.id)
+        .single()
+
+      if (currentPiece && currentPiece.status !== "published") {
+        isNewPublish = true
+        patch.published_at = new Date().toISOString()
+        pieceDetails = currentPiece as unknown as {
+          title: string
+          summary: string | null
+          slug: string
+        }
+        authorDetails = (
+          Array.isArray(currentPiece.author)
+            ? currentPiece.author[0]
+            : currentPiece.author
+        ) as { display_name: string; handle: string }
+      }
+    }
+
+    const { error } = await context.supabase
+      .from("content_objects")
+      .update(patch)
+      .eq("id", data.id)
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    if (data.status === "published") {
+      const { tickQuest } = await import("@/lib/quests.server")
+      await tickQuest(context.userId!, "publish_1")
+    }
+
+    if (isNewPublish && pieceDetails && authorDetails) {
+      // Background async process to send emails
+      ;(async () => {
+        try {
+          const { data: follows } = await context.supabase
+            .from("follows")
+            .select("follower_id")
+            .eq("author_id", context.userId)
+
+          const followerIds = (follows ?? []).map(
+            (f: { follower_id: string }) => f.follower_id
+          )
+
+          if (followerIds.length > 0) {
+            // Get emails from auth.users using admin client
+            const { data: users } = await supabase.auth.admin.listUsers()
+            // In a real prod with many users we'd use a better query, but listUsers covers local dev
+            const recipientEmails = (users.users || [])
+              .filter((u) => followerIds.includes(u.id) && u.email)
+              .map((u) => u.email!)
+
+            if (recipientEmails.length > 0) {
+              const { sendPublishEmail } = await import("@/lib/email")
+              await sendPublishEmail({
+                authorName: authorDetails.display_name,
+                authorHandle: authorDetails.handle,
+                pieceTitle: pieceDetails.title,
+                pieceSummary: pieceDetails.summary || "",
+                pieceSlug: pieceDetails.slug,
+                recipientEmails,
+              })
+            }
+          }
+        } catch (err) {
+          console.error("Failed to send notification emails:", err)
+        }
+      })()
+    }
+
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as {
+      id: string
+      title?: string
+      summary?: string | null
+      canonical_thesis?: string | null
+      tags?: string[]
+      visibility?: "public" | "member" | "private"
+      status?: "draft" | "scheduled" | "published" | "archived"
+      scheduled_for?: string | null
+      tips_enabled?: boolean
+      sponsorship_enabled?: boolean
+      repost_credits_required?: number
+    },
+    context,
+  })
+}
+
+// ---------- CREATOR: delete piece ----------
+export async function deletePiece(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { id: string }
+    context: ActionContext
+  }) => {
+    const { error } = await context.supabase
+      .from("content_objects")
+      .delete()
+      .eq("id", data.id)
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    revalidatePath("/", "layout")
+    return { ok: true }
+  }
+  return await __handler({ data: args?.data as { id: string }, context })
+}
+
+// ---------- CREATOR: bulk piece ops ----------
+export async function bulkUpdatePieces(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      ids: string[]
+      patch: {
+        status?: "draft" | "scheduled" | "published" | "archived" | "deleted"
+        visibility?: "public" | "member" | "private"
+        tags?: string[]
+      }
+    }
+    context: ActionContext
+  }) => {
+    const patch: Record<string, unknown> = { ...data.patch }
+    if (data.patch.status === "published")
+      patch.published_at = new Date().toISOString()
+
+    const { error } = await context.supabase
+      .from("content_objects")
+      .update(patch)
+      .in("id", data.ids)
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    revalidatePath("/", "layout")
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as {
+      ids: string[]
+      patch: {
+        status?: "draft" | "scheduled" | "published" | "archived" | "deleted"
+        visibility?: "public" | "member" | "private"
+        tags?: string[]
+      }
+    },
+    context,
+  })
+}
+
+// ---------- CREATOR: bulk delete pieces ----------
+export async function bulkDeletePieces(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { ids: string[] }
+    context: ActionContext
+  }) => {
+    // Manually cascade delete blocks
+    await context.supabase.from("blocks").delete().in("content_object_id", data.ids)
+    
+    const { error } = await context.supabase
+      .from("content_objects")
+      .delete()
+      .in("id", data.ids)
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    revalidatePath("/", "layout")
+    return { ok: true }
+  }
+  return await __handler({ data: args?.data as { ids: string[] }, context })
+}
+
+// ---------- COAUTHORS ----------
+export async function addCoAuthor(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase,
+  }
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { pieceId: string; handle: string }
+    context: ActionContext
+  }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+    const { data: profile } = await context.supabase
+      .from("profiles")
+      .select("id")
+      .eq("handle", data.handle)
+      .single()
+    if (!profile) throw new Error("User not found")
+    const { error } = await context.supabase
+      .from("piece_coauthors")
+      .insert({ piece_id: data.pieceId, user_id: profile.id })
+    if (error) {
+      if (error.code === "23505") throw new Error("Already a co-author")
+      throw new Error("Failed to add co-author")
+    }
+    return true
+  }
+  return await __handler({
+    data: args.data as { pieceId: string; handle: string },
+    context,
+  })
+}
+
+export async function removeCoAuthor(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase,
+  }
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { pieceId: string; userId: string }
+    context: ActionContext
+  }) => {
+    const { error } = await context.supabase
+      .from("piece_coauthors")
+      .delete()
+      .eq("piece_id", data.pieceId)
+      .eq("user_id", data.userId)
+    if (error) throw new Error("Failed to remove co-author")
+    return true
+  }
+  return await __handler({
+    data: args.data as { pieceId: string; userId: string },
+    context,
+  })
+}

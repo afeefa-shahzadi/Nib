@@ -1,0 +1,94 @@
+"use server"
+
+const ALLOWED_LANGUAGES = [
+  "python",
+  "javascript",
+  "typescript",
+  "rust",
+  "go",
+  "c",
+  "cpp",
+  "java",
+  "ruby",
+  "sqlite3",
+]
+
+const PISTON_API_URL = "http://localhost:2000/api/v2/execute"
+
+async function fetchWithRetry(url: string, options: RequestInit, retries = 3, backoffMs = 1000): Promise<Response> {
+  let attempt = 0;
+  while (attempt < retries) {
+    const response = await fetch(url, options);
+    // If rate limited (429), wait and retry
+    if (response.status === 429) {
+      attempt++;
+      if (attempt === retries) throw new Error("Rate limit exceeded. Please try again later.");
+      await new Promise(resolve => setTimeout(resolve, backoffMs * Math.pow(2, attempt - 1)));
+      continue;
+    }
+    if (!response.ok) {
+      throw new Error(`API error: ${response.statusText}`);
+    }
+    return response;
+  }
+  throw new Error("Failed after retries");
+}
+
+export async function executeCode(language: string, codeOrFiles: string | { name?: string; content: string }[]) {
+  try {
+    // Map common languages to Piston API identifiers
+    let mappedLang = language.toLowerCase();
+    if (mappedLang === "js") mappedLang = "javascript";
+    if (mappedLang === "ts") mappedLang = "typescript";
+    if (mappedLang === "py") mappedLang = "python";
+    if (mappedLang === "c++") mappedLang = "cpp";
+    if (mappedLang === "sql") mappedLang = "sqlite3";
+
+    if (!ALLOWED_LANGUAGES.includes(mappedLang)) {
+      return { success: false, error: `Language '${language}' is not supported for execution.` };
+    }
+
+    const filesPayload = typeof codeOrFiles === "string" 
+      ? [{ content: codeOrFiles }]
+      : codeOrFiles.map(f => ({ name: f.name || undefined, content: f.content }));
+
+    // Piston API requires version, but passing "*" usually picks the latest installed
+    const payload = {
+      language: mappedLang,
+      version: "*",
+      files: filesPayload,
+      // We pass an empty string to stdin to avoid hanging programs
+      stdin: "",
+    };
+
+    const response = await fetchWithRetry(PISTON_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+
+    if (data.run) {
+      return {
+        success: true,
+        output: data.run.stdout,
+        error: data.run.stderr,
+        signal: data.run.signal,
+        code: data.run.code,
+      };
+    } else if (data.compile && data.compile.code !== 0) {
+      return {
+        success: true,
+        output: "",
+        error: data.compile.stderr || data.compile.stdout, // Compilation error
+      };
+    } else {
+      return { success: false, error: "Invalid response from execution engine." };
+    }
+  } catch (error: unknown) {
+    console.error("Code execution failed:", error);
+    const msg = error instanceof Error ? error.message : "Execution failed.";
+    return { success: false, error: msg };
+  }
+}

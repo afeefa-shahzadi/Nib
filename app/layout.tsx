@@ -1,15 +1,44 @@
-import { Geist, Geist_Mono, Inter } from "next/font/google"
-
+import type { Metadata } from "next"
+import { Fraunces, Inter, JetBrains_Mono } from "next/font/google"
+import { Toaster } from "@/components/ui/sonner"
+import { Providers } from "./providers"
 import "./globals.css"
-import { ThemeProvider } from "@/components/theme-provider"
-import { cn } from "@/lib/utils";
 
-const inter = Inter({subsets:['latin'],variable:'--font-sans'})
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+})
 
-const fontMono = Geist_Mono({
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+  axes: ["opsz"],
+})
+
+const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
+  display: "swap",
 })
+
+export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+  ),
+  title: "Mycelium — Adaptive publishing for serious creators",
+  description:
+    "Adaptive publishing for serious creators. Write once, publish as article, summary, lesson, debate, or bundle — from one structured source.",
+  authors: [{ name: "Mycelium" }],
+  openGraph: {
+    siteName: "Mycelium",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+  },
+}
 
 export default function RootLayout({
   children,
@@ -20,10 +49,12 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", inter.variable)}
+      data-scroll-behavior="smooth"
+      className={`${inter.variable} ${fraunces.variable} ${jetbrainsMono.variable}`}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <Providers>{children}</Providers>
+        <Toaster richColors closeButton />
       </body>
     </html>
   )

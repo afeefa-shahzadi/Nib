@@ -1,0 +1,178 @@
+"use server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { ActionContext } from "@/lib/types/actions"
+
+// ---------- READER ACTIONS: save to collection ----------
+export async function listMyCollections() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({ context }: { context: ActionContext }) => {
+    const { data, error } = await supabaseAdmin
+      .from("collections")
+      .select("id, title, is_personal, is_public")
+      .eq("curator_id", context.userId)
+      .order("created_at", { ascending: false })
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return data ?? []
+  }
+  return await __handler({ context })
+}
+
+export async function ensurePersonalCollection() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({ context }: { context: ActionContext }) => {
+    const { data: existing } = await supabaseAdmin
+      .from("collections")
+      .select("id")
+      .eq("curator_id", context.userId)
+      .eq("is_personal", true)
+      .limit(1)
+      .maybeSingle()
+    if (existing) return { id: existing.id }
+    const { data, error } = await supabaseAdmin
+      .from("collections")
+      .insert({
+        curator_id: context.userId,
+        title: "Saved",
+        is_personal: true,
+        is_public: false,
+      })
+      .select("id")
+      .single()
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    return { id: data.id }
+  }
+  return await __handler({ context })
+}
+
+export async function savePiece(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { content_object_id: string; collection_id?: string | null }
+    context: ActionContext
+  }) => {
+    // de-dupe: remove existing save for the same piece in the same collection
+    {
+      const del = supabaseAdmin
+        .from("saves")
+        .delete()
+        .eq("user_id", context.userId)
+        .eq("content_object_id", data.content_object_id)
+      await (data.collection_id
+        ? del.eq("collection_id", data.collection_id)
+        : del.is("collection_id", null))
+    }
+
+    const { error } = await supabaseAdmin.from("saves").insert({
+      user_id: context.userId,
+      content_object_id: data.content_object_id,
+      collection_id: data.collection_id ?? null,
+    })
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+    if (data.collection_id) {
+      await supabaseAdmin.from("collection_items").insert({
+        collection_id: data.collection_id,
+        content_object_id: data.content_object_id,
+      })
+    }
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as {
+      content_object_id: string
+      collection_id?: string | null
+    },
+    context,
+  })
+}
+
+export async function unsavePiece(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { content_object_id: string }
+    context: ActionContext
+  }) => {
+    await supabaseAdmin
+      .from("saves")
+      .delete()
+      .eq("user_id", context.userId)
+      .eq("content_object_id", data.content_object_id)
+    return { ok: true }
+  }
+  return await __handler({
+    data: args?.data as { content_object_id: string },
+    context,
+  })
+}
+
+export async function isSaved(args: { data?: unknown } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { content_object_id: string }
+    context: ActionContext
+  }) => {
+    const { data: rows } = await supabaseAdmin
+      .from("saves")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("content_object_id", data.content_object_id)
+      .limit(1)
+    return { saved: (rows?.length ?? 0) > 0 }
+  }
+  return await __handler({
+    data: args?.data as { content_object_id: string },
+    context,
+  })
+}

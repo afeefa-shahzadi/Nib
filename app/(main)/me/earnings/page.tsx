@@ -1,0 +1,246 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { getMyEarnings } from "@/actions/monetization"
+import { supabase } from "@/lib/supabase/client"
+import { Button } from "@/components/ui/button"
+import {
+  useCurrency,
+  formatPaise,
+  IP_PER_RUPEE,
+  PAYOUT_MIN_INR,
+} from "@/lib/currency"
+import {
+  Wallet,
+  Sparkles,
+  Heart,
+  BookOpen,
+  Flame,
+  TrendingUp,
+} from "lucide-react"
+import { LeaderboardRankCard } from "@/components/leaderboard-rank-card"
+import Link from "next/link"
+
+type EData = Awaited<ReturnType<typeof getMyEarnings>>
+
+export default function MyEarnings() {
+  const { code } = useCurrency()
+  const fetchE = getMyEarnings
+  const [data, setData] = useState<EData | null>(null)
+  const [stats, setStats] = useState<{
+    claps: number
+    pieces: number
+    follows: number
+    streak: number
+    longest: number
+  } | null>(null)
+
+  useEffect(() => {
+    fetchE()
+      .then(setData)
+      .catch(() => {})
+    ;(async () => {
+      const { data: u } = await supabase.auth.getUser()
+      if (!u.user) return
+      const uid = u.user.id
+      const [
+        { count: claps },
+        { count: pieces },
+        { count: follows },
+        { data: streak },
+      ] = await Promise.all([
+        supabase
+          .from("piece_claps")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", uid),
+        supabase
+          .from("content_objects")
+          .select("id", { count: "exact", head: true })
+          .eq("author_id", uid)
+          .eq("status", "published"),
+        supabase
+          .from("follows")
+          .select("id", { count: "exact", head: true })
+          .eq("follower_id", uid),
+        supabase
+          .from("reading_streaks")
+          .select("current_streak, longest_streak")
+          .eq("user_id", uid)
+          .maybeSingle(),
+      ])
+      setStats({
+        claps: claps ?? 0,
+        pieces: pieces ?? 0,
+        follows: follows ?? 0,
+        streak: streak?.current_streak ?? 0,
+        longest: streak?.longest_streak ?? 0,
+      })
+    })()
+  }, [fetchE])
+
+  if (!data)
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="container-wide py-20 text-sm text-muted-foreground">
+          Loading…
+        </div>
+      </div>
+    )
+
+  const pointsAsRupees = Math.floor(data.points / IP_PER_RUPEE)
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      <main className="container-wide max-w-5xl flex-1 py-10 md:py-16">
+        <header className="mb-8">
+          <p className="text-xs tracking-[0.22em] text-primary uppercase">
+            My monetization
+          </p>
+          <h1 className="mt-2 font-display text-3xl md:text-5xl">
+            Your earnings, points, and reach.
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
+            Everyone on Mycelium can earn — through tips, annotation rewards,
+            and Insight Points.
+            <strong className="text-foreground">
+              {" "}
+              {IP_PER_RUPEE} Insight Points = ₹1.
+            </strong>{" "}
+            Payouts start at{" "}
+            <strong className="text-foreground">₹{PAYOUT_MIN_INR}</strong>.
+          </p>
+        </header>
+
+        <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat
+            icon={<Wallet className="size-4" />}
+            label="Available"
+            value={formatPaise(data.available, code)}
+            accent
+          />
+          <Stat
+            icon={<TrendingUp className="size-4" />}
+            label="Lifetime net"
+            value={formatPaise(data.lifetimeNet, code)}
+          />
+          <Stat
+            icon={<Sparkles className="size-4" />}
+            label="Insight Points"
+            value={`${data.points} (~${formatPaise(pointsAsRupees * 100, code)})`}
+          />
+          <Stat
+            icon={<Flame className="size-4" />}
+            label="Reading streak"
+            value={`${stats?.streak ?? 0}d`}
+            sub={`best ${stats?.longest ?? 0}d`}
+          />
+        </section>
+
+        <section className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3">
+          <Stat
+            icon={<Heart className="size-4" />}
+            label="Claps given"
+            value={(stats?.claps ?? 0).toLocaleString()}
+          />
+          <Stat
+            icon={<BookOpen className="size-4" />}
+            label="Pieces published"
+            value={(stats?.pieces ?? 0).toLocaleString()}
+          />
+          <Stat
+            icon={<TrendingUp className="size-4" />}
+            label="Following"
+            value={(stats?.follows ?? 0).toLocaleString()}
+          />
+        </section>
+
+        <section className="mt-6">
+          <LeaderboardRankCard audience="reader" />
+        </section>
+
+        <section className="surface mt-10 rounded-md p-5">
+          <h2 className="mb-2 font-display text-lg">Payouts</h2>
+          <p className="mb-4 text-sm text-muted-foreground">
+            Cash out via Razorpay once you&apos;ve earned{" "}
+            <strong className="text-foreground">₹{PAYOUT_MIN_INR}</strong>. This
+            floor prevents processing fees from eating your earnings.
+          </p>
+          <Button
+            asChild
+            size="sm"
+            variant={
+              data.available >= PAYOUT_MIN_INR * 100 ? "default" : "outline"
+            }
+          >
+            <Link href="/studio/earnings">
+              {data.available >= PAYOUT_MIN_INR * 100
+                ? "Request payout"
+                : "Open earnings dashboard"}
+            </Link>
+          </Button>
+        </section>
+
+        <section className="mt-10">
+          <h2 className="mb-3 font-display text-lg">Recent activity</h2>
+          {data.ledger.length === 0 && data.payouts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nothing yet — earnings will appear here as you tip, get tipped, or
+              win annotation rewards.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {data.ledger.slice(0, 20).map((r, i) => (
+                <li
+                  key={i}
+                  className="surface flex items-center justify-between rounded-md px-4 py-2.5 text-sm"
+                >
+                  <span className="capitalize">
+                    {r.source.replace(/_/g, " ")}
+                  </span>
+                  <span className="text-foreground/80">
+                    {formatPaise(r.net_paise, code)}
+                  </span>
+                </li>
+              ))}
+              {data.payouts.map((p) => (
+                <li
+                  key={p.id}
+                  className="surface flex items-center justify-between rounded-md px-4 py-2.5 text-sm"
+                >
+                  <span>Payout · {p.status}</span>
+                  <span>−{formatPaise(p.amount_paise, code)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </main>
+    </div>
+  )
+}
+
+function Stat({
+  icon,
+  label,
+  value,
+  sub,
+  accent,
+}: {
+  icon: React.ReactNode
+  label: string
+  value: string
+  sub?: string
+  accent?: boolean
+}) {
+  return (
+    <div
+      className={`surface rounded-md p-4 ${accent ? "ring-1 ring-primary/40" : ""}`}
+    >
+      <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+        {icon} {label}
+      </div>
+      <div className="mt-1 truncate font-display text-2xl">{value}</div>
+      {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
+    </div>
+  )
+}

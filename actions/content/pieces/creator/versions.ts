@@ -1,0 +1,198 @@
+"use server"
+import { createClient } from "@/lib/supabase/server"
+import { ActionContext } from "@/lib/types/actions"
+
+export async function createPieceVersion(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: {
+      piece_id: string
+      message: string
+      is_auto?: boolean
+      blocks_snapshot: Record<string, unknown>[]
+    }
+    context: ActionContext
+  }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+    
+    // Validate if user has access to piece
+    const { data: piece } = await context.supabase
+      .from("content_objects")
+      .select("id")
+      .eq("id", data.piece_id)
+      .single()
+      
+    if (!piece) throw new Error("Piece not found or unauthorized")
+
+    const { data: version, error } = await context.supabase
+      .from("piece_versions")
+      .insert({
+        piece_id: data.piece_id,
+        author_id: context.userId,
+        message: data.message,
+        is_auto: data.is_auto ?? false,
+        blocks_snapshot: data.blocks_snapshot,
+      })
+      .select()
+      .single()
+
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Failed to create version")
+    }
+
+    return version
+  }
+  return await __handler({
+    data: args?.data as { piece_id: string; message: string; is_auto?: boolean; blocks_snapshot: Record<string, unknown>[] },
+    context,
+  })
+}
+
+export async function listPieceVersions(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { piece_id: string }
+    context: ActionContext
+  }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+
+    const { data: versions, error } = await context.supabase
+      .from("piece_versions")
+      .select(`
+        id,
+        piece_id,
+        author_id,
+        message,
+        is_auto,
+        created_at
+      `)
+      .eq("piece_id", data.piece_id)
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Failed to fetch versions")
+    }
+
+    // Fetch author profiles separately
+    const authorIds = Array.from(new Set(versions.map(v => v.author_id)))
+    const { data: profiles } = authorIds.length > 0 
+      ? await context.supabase
+          .from("profiles")
+          .select("id, display_name, handle")
+          .in("id", authorIds)
+      : { data: [] }
+
+    const profileMap = new Map(profiles?.map(p => [p.id, { display_name: p.display_name, handle: p.handle }]))
+
+    return versions.map(v => ({
+      ...v,
+      author: profileMap.get(v.author_id) ?? null
+    }))
+  }
+  return await __handler({
+    data: args?.data as { piece_id: string },
+    context,
+  })
+}
+
+export async function restorePieceVersion(args: { data?: unknown } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { version_id: string }
+    context: ActionContext
+  }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+
+    // Fetch the version
+    const { data: version, error: vErr } = await context.supabase
+      .from("piece_versions")
+      .select("*")
+      .eq("id", data.version_id)
+      .single()
+
+    if (vErr || !version) {
+      console.error("[server]", vErr)
+      throw new Error("Version not found")
+    }
+
+    // Overwrite the blocks table with the snapshot
+    // First, delete existing blocks
+    await context.supabase
+      .from("blocks")
+      .delete()
+      .eq("content_object_id", version.piece_id)
+
+    // Then insert the snapshot blocks
+    if (version.blocks_snapshot && Array.isArray(version.blocks_snapshot) && version.blocks_snapshot.length > 0) {
+      // Decode or directly insert? The snapshot is the encoded blocks.
+      // `saveBlocks` in `actions/content` expects an array of blocks.
+      const insertRows = version.blocks_snapshot.map((b: Record<string, unknown>, idx: number) => ({
+        content_object_id: version.piece_id,
+        order: idx,
+        type: b.type,
+        semantic_role: b.semantic_role ?? "none",
+        content: b.content,
+        mode_visibility: b.mode_visibility ?? ["skim", "standard", "expert", "teach", "debate"],
+        monetization_eligible: b.monetization_eligible ?? false,
+      }))
+      
+      const { error: bErr } = await context.supabase
+        .from("blocks")
+        .insert(insertRows)
+
+      if (bErr) {
+        console.error("[server]", bErr)
+        throw new Error("Failed to restore blocks")
+      }
+    }
+
+    // Create a new version representing the reversion to preserve history
+    await context.supabase
+      .from("piece_versions")
+      .insert({
+        piece_id: version.piece_id,
+        author_id: context.userId,
+        message: `Reverted to: ${version.message}`,
+        is_auto: false,
+        blocks_snapshot: version.blocks_snapshot,
+      })
+
+    return { ok: true, blocks: version.blocks_snapshot }
+  }
+  return await __handler({
+    data: args?.data as { version_id: string },
+    context,
+  })
+}
