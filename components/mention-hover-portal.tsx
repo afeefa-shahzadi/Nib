@@ -1,3 +1,4 @@
+ 
 "use client"
 
 import { useEffect, useRef, useState } from "react"
@@ -7,6 +8,7 @@ import Image from "next/image"
 import { getProfileCard } from "@/actions/social"
 import { FollowButton } from "@/components/follow-button"
 import { ProfileCard } from "@/lib/types/content"
+import { formatCompactNumber } from "@/lib/utils"
 
 /**
  * Listens for hover on any `a[href^="/u/"]` inside `containerRef`
@@ -140,13 +142,13 @@ export function MentionHoverPortal({
       <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
         <span>
           <span className="font-semibold text-foreground tabular-nums">
-            {card.followers}
+            {formatCompactNumber(card.followers)}
           </span>{" "}
           followers
         </span>
         <span>
           <span className="font-semibold text-foreground tabular-nums">
-            {card.pieces}
+            {formatCompactNumber(card.pieces)}
           </span>{" "}
           pieces
         </span>

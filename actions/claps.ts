@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
-export async function getPieceClapStats(args: { data?: unknown } = {}) {
+export async function getPieceClapStats(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
   const __handler = async ({ data }: { data: { piece_id: string } }) => {
@@ -20,7 +21,7 @@ export async function getPieceClapStats(args: { data?: unknown } = {}) {
   return await __handler({ data: args?.data as { piece_id: string } })
 }
 
-export async function getMyClaps(args: { data?: unknown } = {}) {
+export async function getMyClaps(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -50,7 +51,7 @@ export async function getMyClaps(args: { data?: unknown } = {}) {
   })
 }
 
-export async function setMyClaps(args: { data?: unknown } = {}) {
+export async function setMyClaps(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {

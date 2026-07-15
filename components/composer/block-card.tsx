@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 import {
   GripVertical,
@@ -5,13 +6,17 @@ import {
   Trash2,
   ChevronUp,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Quote as QuoteIcon,
   Wand2,
+  EyeOff,
 } from "lucide-react"
-import { useState } from "react"
+import { useState, memo, useEffect, useMemo } from "react"
 import { RichBlockEditor } from "./rich-block-editor"
 import { ImageBlockEditor } from "./image-block-editor"
 import { CodeBlockEditor } from "./code-block-editor"
+import { sanitize } from "@/components/block-renderer"
 import { ChartBlockEditor } from "./chart-block-editor"
 import { MermaidBlockEditor } from "./mermaid-block-editor"
 import { EmbedBlockEditor } from "./embed-block-editor"
@@ -51,6 +56,7 @@ import {
   type BlockKind,
 } from "./types"
 import { BlockView } from "@/components/block-renderer"
+import { DiffViewer } from "./diff-viewer"
 
 interface Props {
   block: BlockDraft
@@ -60,6 +66,7 @@ interface Props {
   previewMode: ReadingMode | null
   heatmapEnabled?: boolean
   diffMode?: ReadingMode | null
+  focusMode?: { mode: ReadingMode; ts: number }
   onGenerateVariant?: (mode: ReadingMode) => void
   onAcceptDiff?: () => void
   onDiscardDiff?: () => void
@@ -73,6 +80,25 @@ interface Props {
   onDragOver: (e: React.DragEvent) => void
   onDrop: () => void
   onSlashTrigger?: (rect: DOMRect, query: string) => void
+  // Fix #5: citation picker state lifted to CanvasArea
+  citationPickerOpen?: boolean
+  onCitationPickerOpen?: () => void
+  onCitationPickerClose?: () => void
+  ydoc?: any
+  provider?: any
+  currentUser?: any
+}
+
+// Fix #18: lookup map replaces 9-level nested ternary
+const RICH_KIND_CLASS: Partial<Record<BlockKind, string>> = {
+  callout: "border-l-2 border-primary pl-3",
+  quote: "border-l-2 border-border pl-3 italic",
+  thesis: "border-l-2 border-amber-500 pl-3",
+  counter: "border-l-2 border-destructive pl-3",
+  evidence: "border-l-2 border-emerald-500 pl-3",
+  footnote: "border-l-2 border-border pl-3 text-sm text-muted-foreground",
+  gated: "rounded-r border-l-2 border-primary bg-primary/5 pl-3",
+  question: "border-l-2 border-blue-500 pl-3",
 }
 
 const RICH_KINDS = new Set([
@@ -87,13 +113,40 @@ const RICH_KINDS = new Set([
   "gated",
 ])
 
-export function BlockCard({
+const getHeatmapStyle = (modeVisibility: Record<ReadingMode, boolean>) => {
+  const activeModes = Object.entries(modeVisibility)
+    .filter(([, v]) => v)
+    .map(([k]) => k as ReadingMode)
+  
+  if (activeModes.length === 0) {
+    return { backgroundColor: "rgba(156, 163, 175, 0.1)" } // subtle gray
+  }
+  
+  const modeColors: Record<ReadingMode, string> = {
+    skim: "rgba(245, 158, 11, 0.15)", // amber-500
+    standard: "color-mix(in oklab, var(--primary) 15%, transparent)", // primary
+    expert: "rgba(16, 185, 129, 0.15)", // emerald-500
+    teach: "rgba(59, 130, 246, 0.15)", // blue-500
+    debate: "rgba(239, 68, 68, 0.15)", // red-500
+  }
+
+  if (activeModes.length === 1) {
+    return { backgroundColor: modeColors[activeModes[0]] || modeColors.standard }
+  }
+
+  // Gradient for multiple modes
+  const colors = activeModes.map(m => modeColors[m] || modeColors.standard)
+  return { backgroundImage: `linear-gradient(135deg, ${colors.join(', ')})` }
+}
+
+export const BlockCard = memo(function BlockCard({
   block,
   index,
   isActive,
   previewMode,
   heatmapEnabled,
   diffMode,
+  focusMode,
   onGenerateVariant,
   onAcceptDiff,
   onDiscardDiff,
@@ -107,11 +160,89 @@ export function BlockCard({
   onDragOver,
   onDrop,
   onSlashTrigger,
+  citationPickerOpen = false,
+  onCitationPickerOpen,
+  onCitationPickerClose,
+  ydoc,
+  provider,
+  currentUser,
 }: Props) {
   const meta = KIND_META[block.kind]
   const dimmed = previewMode && !block.modeVisibility[previewMode]
-  const [citationPicker, setCitationPicker] = useState(false)
   const [isLocalPreview, setIsLocalPreview] = useState(false)
+  const [localMode, setLocalMode] = useState<ReadingMode>(previewMode || "standard")
+
+  useEffect(() => {
+    setLocalMode(previewMode || "standard")
+  }, [previewMode])
+
+  useEffect(() => {
+    if (diffMode) {
+      setLocalMode(diffMode)
+    }
+  }, [diffMode])
+
+  useEffect(() => {
+    if (focusMode) {
+      setLocalMode(focusMode.mode)
+    }
+  }, [focusMode])
+
+  const switchMode = (dir: -1 | 1) => {
+    const idx = MODES.indexOf(localMode)
+    const newIdx = (idx + dir + MODES.length) % MODES.length
+    setLocalMode(MODES[newIdx])
+  }
+
+  const isVariantMode = localMode !== "standard"
+  const activeContent = useMemo(() => {
+    if (!isVariantMode) return block.content
+    const variant = block.content.aiVariants?.[localMode] || {}
+    const baseFiles = block.content.files?.map(f => ({ ...f, content: "" })) || []
+    
+    if (variant.text && !variant.files && baseFiles.length > 0) {
+      baseFiles[0].content = variant.text
+    }
+
+    return {
+      ...block.content,
+      // Provide blank fallbacks so variants start empty rather than inheriting standard content
+      text: "",
+      html: "",
+      files: baseFiles,
+      imageUrl: "",
+      caption: "",
+      audioUrl: "",
+      transcript: "",
+      embedUrl: "",
+      embedTitle: "",
+      mermaidCode: "",
+      labels: [],
+      series: [],
+      nodes: [],
+      edges: [],
+      source: "",
+      url: "",
+      quote: "",
+      page: "",
+      // Override with whatever the variant actually has defined so far
+      ...variant,
+    }
+  }, [isVariantMode, block.content, localMode])
+
+  const handleUpdateContent = (patch: Partial<BlockDraft["content"]>) => {
+    if (isVariantMode) {
+      onUpdateContent({
+        aiVariants: {
+          ...block.content.aiVariants,
+          [localMode]: { ...block.content.aiVariants?.[localMode], ...patch },
+        },
+      })
+    } else {
+      onUpdateContent(patch)
+    }
+  }
+
 
   return (
     <div
@@ -121,16 +252,18 @@ export function BlockCard({
       onDrop={onDrop}
       className={`group relative rounded-md transition-all ${
         isActive ? "bg-card ring-1 ring-primary/40" : "hover:bg-accent/20"
-      } ${dimmed ? "opacity-30" : ""} ${
-        heatmapEnabled
-          ? block.modeVisibility.skim
-            ? "bg-emerald-500/10"
-            : block.modeVisibility.expert
-              ? "bg-amber-500/10"
-              : "bg-blue-500/10"
-          : ""
-      }`}
+      } ${dimmed ? "opacity-40 grayscale" : ""}`}
+      style={heatmapEnabled && !dimmed ? getHeatmapStyle(block.modeVisibility) : undefined}
     >
+      {dimmed && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+          <div className="flex items-center gap-1.5 rounded-full bg-background/80 px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur-sm border border-border">
+            <EyeOff className="size-3.5" />
+            Hidden in {previewMode}
+          </div>
+        </div>
+      )}
+
       {/* Left rail: handle + plus */}
       <div className="absolute top-1 -left-10 hidden flex-col gap-0.5 opacity-70 group-hover:flex">
         <button
@@ -222,11 +355,9 @@ export function BlockCard({
           >
             {block.isNsfw ? "18+" : "NSFW"}
           </button>
-        </div>
-        <div className="flex shrink-0 items-center gap-1 ml-auto">
-          {/* mode dots */}
+          {/* Mobile mode dots (after NSFW) */}
           <span
-            className="mr-1 flex items-center gap-0.5"
+            className="mr-1 flex sm:hidden items-center gap-0.5"
             title="Mode visibility"
           >
             {MODES.map((m) => (
@@ -239,6 +370,43 @@ export function BlockCard({
               />
             ))}
           </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1 ml-auto">
+          {/* Desktop mode dots */}
+          <span
+            className="mr-1 hidden sm:flex items-center gap-0.5"
+            title="Mode visibility"
+          >
+            {MODES.map((m) => (
+              <span
+                key={m}
+                title={m}
+                className={`size-1.5 rounded-full ${
+                  block.modeVisibility[m] ? "bg-primary" : "bg-border"
+                }`}
+              />
+            ))}
+          </span>
+
+          <div className="flex items-center bg-muted/30 rounded border border-border/50">
+            <button 
+              onClick={(e) => { e.stopPropagation(); switchMode(-1); }}
+              className="p-1 hover:bg-accent rounded-l text-muted-foreground hover:text-foreground transition-colors"
+              title="Previous mode variant"
+            >
+              <ChevronLeft className="size-3" />
+            </button>
+            <span className="text-[10px] uppercase font-medium w-15 text-center tracking-wider text-muted-foreground select-none" title="Currently editing variant">
+              {localMode}
+            </span>
+            <button 
+              onClick={(e) => { e.stopPropagation(); switchMode(1); }}
+              className="p-1 hover:bg-accent rounded-r text-muted-foreground hover:text-foreground transition-colors"
+              title="Next mode variant"
+            >
+              <ChevronRight className="size-3" />
+            </button>
+          </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -306,64 +474,78 @@ export function BlockCard({
           </div>
         ) : diffMode ? (
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="rounded border border-border bg-muted/20 p-3 opacity-60">
-                <p className="mb-2 text-[10px] tracking-widest text-muted-foreground uppercase">
-                  Original
-                </p>
-                <div
-                  dangerouslySetInnerHTML={{
-                    __html: block.content.html || block.content.text || "",
-                  }}
-                  className="prose prose-sm dark:prose-invert"
-                />
-              </div>
-              <div className="rounded border border-primary/30 bg-primary/5 p-3">
-                <p className="mb-2 text-[10px] tracking-widest text-primary uppercase">
-                  AI Variant ({diffMode})
-                </p>
-                <div
-                  dangerouslySetInnerHTML={{
-                    __html:
-                      block.content.aiVariants?.[diffMode]?.html ||
-                      block.content.aiVariants?.[diffMode]?.text ||
-                      "",
-                  }}
-                  className="prose prose-sm dark:prose-invert"
-                />
-              </div>
+            <div className="mt-4 flex flex-col gap-4">
+              {["paragraph", "code", "heading", "quote"].includes(block.kind) ? (
+                <div className="rounded border border-primary/20 bg-background/50 p-3 shadow-inner">
+                  <p className="mb-2 text-[10px] tracking-widest text-primary uppercase">
+                    AI Variant Diff ({diffMode})
+                  </p>
+                  <DiffViewer
+                    originalText={block.content.text || ""}
+                    newText={block.content.aiVariants?.[diffMode]?.text || ""}
+                    type={block.kind === "code" ? "code" : "text"}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="rounded border border-border bg-muted/20 p-3 opacity-60">
+                    <p className="mb-2 text-[10px] tracking-widest text-muted-foreground uppercase">
+                      Original
+                    </p>
+                    <div className="pointer-events-none">
+                      <BlockView block={encodeBlock(block) as Parameters<typeof BlockView>[0]["block"]} />
+                    </div>
+                  </div>
+                  <div className="rounded border border-primary/30 bg-primary/5 p-3">
+                    <p className="mb-2 text-[10px] tracking-widest text-primary uppercase">
+                      AI Variant ({diffMode})
+                    </p>
+                    <div className="pointer-events-none">
+                      <BlockView 
+                        block={encodeBlock({
+                          ...block,
+                          content: { ...block.content, ...block.content.aiVariants?.[diffMode] }
+                        }) as Parameters<typeof BlockView>[0]["block"]} 
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
             <div className="flex items-center justify-end gap-2">
               <Button size="sm" variant="ghost" onClick={onDiscardDiff}>
-                Discard
+                Dismiss
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => onGenerateVariant?.(diffMode)}>
+                <Wand2 className="mr-1 size-3" /> Regenerate
               </Button>
               <Button size="sm" onClick={onAcceptDiff}>
-                Accept Variant
+                Apply
               </Button>
             </div>
           </div>
         ) : block.kind === "heading" ? (
           <Input
-            value={block.content.text}
+            value={activeContent.text}
             onChange={(e) =>
-              onUpdateContent({ text: e.target.value, html: "" })
+              handleUpdateContent({ text: e.target.value, html: "" })
             }
             placeholder="Heading…"
             className="h-auto border-0 px-0 py-1 font-display text-xl shadow-none focus-visible:ring-0"
           />
         ) : block.kind === "code" ? (
           <CodeBlockEditor
-            lang={block.content.lang as string}
-            text={block.content.text as string}
-            files={block.content.files as import("./code-block-editor").CodeFile[]}
-            onChange={(patch) => onUpdateContent({ ...patch, html: "" })}
+            lang={activeContent.lang as string}
+            text={activeContent.text as string}
+            files={activeContent.files as import("./code-block-editor").CodeFile[]}
+            onChange={(patch) => handleUpdateContent({ ...patch, html: "" })}
           />
         ) : block.kind === "image" ? (
           <ImageBlockEditor
-            imageUrl={block.content.imageUrl}
-            alt={block.content.alt}
-            caption={block.content.caption}
-            onChange={(patch) => onUpdateContent(patch)}
+            imageUrl={activeContent.imageUrl}
+            alt={activeContent.alt}
+            caption={activeContent.caption}
+            onChange={(patch) => handleUpdateContent(patch)}
           />
         ) : block.kind === "citation" ? (
           <div className="space-y-2">
@@ -377,23 +559,23 @@ export function BlockCard({
                 className="h-7 text-[11px]"
                 onClick={(e) => {
                   e.stopPropagation()
-                  setCitationPicker(true)
+                  onCitationPickerOpen?.()
                 }}
               >
-                {block.content.source || block.content.url
+                {activeContent.source || activeContent.url
                   ? "Edit details"
                   : "Add details"}
               </Button>
             </div>
-            {block.content.quote || block.content.source ? (
+            {activeContent.quote || activeContent.source ? (
               <blockquote className="border-l-2 border-border pl-3 text-sm italic">
-                {block.content.quote && <p>“{block.content.quote}”</p>}
-                {(block.content.source || block.content.url) && (
+                {activeContent.quote && <p>“{activeContent.quote}”</p>}
+                {(activeContent.source || activeContent.url) && (
                   <footer className="mt-1 text-[11px] text-muted-foreground not-italic">
                     —{" "}
-                    {block.content.source ??
-                      new URL(block.content.url!).hostname}
-                    {block.content.page && `, p. ${block.content.page}`}
+                    {activeContent.source ??
+                      new URL(activeContent.url!).hostname}
+                    {activeContent.page && `, p. ${activeContent.page}`}
                   </footer>
                 )}
               </blockquote>
@@ -403,101 +585,92 @@ export function BlockCard({
                 quote, source, URL, and page.
               </p>
             )}
-            {citationPicker && (
+            {citationPickerOpen && (
               <CitationPicker
                 initial={{
-                  source: block.content.source ?? "",
-                  url: block.content.url ?? "",
-                  page: block.content.page ?? "",
-                  quote: block.content.quote ?? "",
+                  source: activeContent.source ?? "",
+                  url: activeContent.url ?? "",
+                  page: activeContent.page ?? "",
+                  quote: activeContent.quote ?? "",
                 }}
-                onClose={() => setCitationPicker(false)}
+                onClose={() => onCitationPickerClose?.()}
                 onConfirm={(p) => {
-                  onUpdateContent({
+                  handleUpdateContent({
                     source: p.source || "",
                     url: p.url || "",
                     page: p.page || "",
                     quote: p.quote || "",
                     text: p.quote || p.source || "",
                   })
-                  setCitationPicker(false)
+                  onCitationPickerClose?.()
                 }}
               />
             )}
           </div>
         ) : block.kind === "chart" ? (
           <ChartBlockEditor
-            chartType={block.content.chartType ?? "bar"}
-            labels={block.content.labels ?? []}
-            series={block.content.series ?? []}
-            caption={block.content.caption}
-            onChange={(patch) => onUpdateContent(patch)}
+            chartType={activeContent.chartType ?? "bar"}
+            labels={activeContent.labels ?? []}
+            series={activeContent.series ?? []}
+            caption={activeContent.caption}
+            onChange={(patch) => handleUpdateContent(patch)}
           />
         ) : block.kind === "mermaid" ? (
           <MermaidBlockEditor
-            mermaidCode={block.content.mermaidCode ?? ""}
-            caption={block.content.caption}
-            onChange={(patch) => onUpdateContent(patch)}
+            mermaidCode={activeContent.mermaidCode ?? ""}
+            caption={activeContent.caption}
+            onChange={(patch) => handleUpdateContent(patch)}
           />
         ) : block.kind === "flowchart" ? (
           <FlowchartBlockEditor
-            nodes={(block.content.nodes as React.ComponentProps<typeof FlowchartBlockEditor>["nodes"]) ?? []}
-            edges={(block.content.edges as React.ComponentProps<typeof FlowchartBlockEditor>["edges"]) ?? []}
-            caption={block.content.caption}
-            onChange={(patch) => onUpdateContent(patch)}
+            nodes={(activeContent.nodes as React.ComponentProps<typeof FlowchartBlockEditor>["nodes"]) ?? []}
+            edges={(activeContent.edges as React.ComponentProps<typeof FlowchartBlockEditor>["edges"]) ?? []}
+            caption={activeContent.caption}
+            onChange={(patch) => handleUpdateContent(patch)}
           />
         ) : block.kind === "exercise" ? (
           <ExerciseBlockEditor
-            block={block}
-            onUpdateContent={onUpdateContent}
+            block={{ ...block, content: activeContent as BlockDraft["content"] }}
+            onUpdateContent={handleUpdateContent}
           />
         ) : block.kind === "audio_note" ? (
           <AudioBlockEditor
-            audioUrl={block.content.audioUrl}
-            transcript={block.content.transcript}
-            caption={block.content.caption}
-            onChange={(patch) => onUpdateContent(patch)}
+            audioUrl={activeContent.audioUrl}
+            transcript={activeContent.transcript}
+            caption={activeContent.caption}
+            onChange={(patch) => handleUpdateContent(patch)}
           />
         ) : block.kind === "embed" ? (
           <EmbedBlockEditor
-            embedUrl={block.content.embedUrl}
-            embedTitle={block.content.embedTitle}
-            onChange={(patch) => onUpdateContent(patch)}
+            embedUrl={activeContent.embedUrl}
+            embedTitle={activeContent.embedTitle}
+            onChange={(patch) => handleUpdateContent(patch)}
           />
         ) : RICH_KINDS.has(block.kind) ? (
-          <div
-            className={
-              block.kind === "callout"
-                ? "border-l-2 border-primary pl-3"
-                : block.kind === "quote"
-                  ? "border-l-2 border-border pl-3 italic"
-                  : block.kind === "thesis"
-                    ? "border-l-2 border-amber-500 pl-3"
-                    : block.kind === "counter"
-                      ? "border-l-2 border-destructive pl-3"
-                      : block.kind === "evidence"
-                        ? "border-l-2 border-emerald-500 pl-3"
-                        : block.kind === "footnote"
-                          ? "border-l-2 border-border pl-3 text-sm text-muted-foreground"
-                          : block.kind === "gated"
-                            ? "rounded-r border-l-2 border-primary bg-primary/5 pl-3"
-                            : block.kind === "question"
-                              ? "border-l-2 border-blue-500 pl-3"
-                              : ""
-            }
-          >
-            <RichBlockEditor
-              value={
-                block.content.html ||
-                (block.content.text ? `<p>${block.content.text}</p>` : "")
-              }
-              onChange={(html) =>
-                onUpdateContent({ html, text: htmlToText(html) })
-              }
-              placeholder={meta.label + "…"}
-              onFocus={onFocus}
-              onSlashTrigger={onSlashTrigger}
-            />
+          <div className={RICH_KIND_CLASS[block.kind] ?? ""}>
+            {isActive ? (
+              <RichBlockEditor
+                value={activeContent.html || (activeContent.text ? `<p>${activeContent.text}</p>` : "")}
+                onChange={(html) => {
+                  handleUpdateContent({ html, text: htmlToText(html) })
+                }}
+                placeholder={isVariantMode ? `Write manual '${localMode}' variant...` : meta.label + "…"}
+                onFocus={onFocus}
+                onSlashTrigger={onSlashTrigger}
+                ydoc={ydoc}
+                provider={provider}
+                currentUser={currentUser}
+                blockUid={block.uid}
+              />
+            ) : (
+              <div 
+                className="prose prose-sm dark:prose-invert max-w-none text-foreground min-h-[1.75rem] cursor-text focus:outline-none"
+                dangerouslySetInnerHTML={{ 
+                  __html: sanitize(activeContent.html || (activeContent.text ? `<p>${activeContent.text}</p>` : "")) || `<p class="text-muted-foreground">${isVariantMode ? `Empty ${localMode} variant…` : meta.label + "…"}</p>`
+                }}
+                onClick={onFocus}
+              />
+            )}
           </div>
         ) : null}
       </div>
@@ -508,4 +681,15 @@ export function BlockCard({
       </span>
     </div>
   )
-}
+}, (prev, next) => {
+  return (
+    prev.block === next.block &&
+    prev.index === next.index &&
+    prev.isActive === next.isActive &&
+    prev.previewMode === next.previewMode &&
+    prev.heatmapEnabled === next.heatmapEnabled &&
+    prev.diffMode === next.diffMode &&
+    prev.focusMode === next.focusMode &&
+    prev.citationPickerOpen === next.citationPickerOpen
+  )
+})

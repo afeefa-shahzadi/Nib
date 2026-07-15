@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
 import { Wallet, TrendingUp, Coins, Sparkles } from "lucide-react"
+import { formatCompactNumber } from "@/lib/utils"
 
 type Data = Awaited<ReturnType<typeof getMyEarnings>>
 
@@ -81,7 +82,7 @@ export default function EarningsPage() {
         <Stat
           icon={<Sparkles className="size-4" />}
           label="Insight points"
-          value={data.points.toString()}
+          value={formatCompactNumber(data.points)}
         />
       </div>
 

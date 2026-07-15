@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess } from "../helpers"
@@ -37,7 +38,7 @@ export async function listPublishedPieces() {
 }
 
 // ---------- PUBLIC: read a piece by slug ----------
-export async function getPieceBySlug(args: { data?: unknown } = {}) {
+export async function getPieceBySlug(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 
@@ -105,7 +106,7 @@ export async function getPieceBySlug(args: { data?: unknown } = {}) {
     const viewerId = await tryGetViewerId()
     const hasAccess = await viewerHasAuthorAccess(viewerId, piece.author_id)
     const safeBlocks = (blocks ?? []).map(
-      (b: { monetization_eligible: boolean; content: unknown }) => {
+      (b: { monetization_eligible: boolean; content: any }) => {
         if (b.monetization_eligible && !hasAccess) {
           return { ...b, content: {} as typeof b.content }
         }
@@ -165,7 +166,7 @@ export async function getPieceBySlug(args: { data?: unknown } = {}) {
 }
 
 // ---------- PUBLIC: author profile + pieces by handle ----------
-export async function getAuthorByHandle(args: { data?: unknown } = {}) {
+export async function getAuthorByHandle(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 
@@ -198,7 +199,7 @@ export async function getAuthorByHandle(args: { data?: unknown } = {}) {
 }
 
 // ---------- PUBLIC: related pieces ----------
-export async function getRelatedPieces(args: { data?: unknown } = {}) {
+export async function getRelatedPieces(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 
@@ -240,6 +241,18 @@ export async function getRelatedPieces(args: { data?: unknown } = {}) {
       .select("id, handle")
       .in("id", authorIds)
     const handleById = new Map((authors ?? []).map((a) => [a.id, a.handle]))
+    
+    // Fetch claps
+    const { data: claps } = await supabaseAdmin
+      .from("piece_claps")
+      .select("piece_id, count")
+      .in("piece_id", Array.from(ids))
+    const clapsById = new Map<string, number>()
+    for (const c of claps ?? []) {
+      const prev = clapsById.get(c.piece_id) ?? 0
+      clapsById.set(c.piece_id, prev + (c.count ?? 0))
+    }
+
     return (pieces ?? []).map((p) => ({
       id: p.id,
       title: p.title,
@@ -247,6 +260,7 @@ export async function getRelatedPieces(args: { data?: unknown } = {}) {
       summary: p.summary,
       handle: handleById.get(p.author_id) ?? "_",
       type: typeById.get(p.id) ?? "related",
+      claps: clapsById.get(p.id) ?? 0,
     }))
   }
   return await __handler({ data: args?.data as { piece_id: string } })

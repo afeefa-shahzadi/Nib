@@ -1,9 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // PUBLIC: record one telemetry event. Anonymous OK. Cheap, non-blocking on the client side.
-export async function recordTelemetry(args: { data?: unknown } = {}) {
+export async function recordTelemetry(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 
@@ -63,7 +64,7 @@ export async function recordTelemetry(args: { data?: unknown } = {}) {
 }
 
 // AUTHOR: aggregated telemetry across own pieces (last N days)
-export async function getAuthorTelemetry(args: { data?: unknown } = {}) {
+export async function getAuthorTelemetry(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -103,7 +104,7 @@ export async function getAuthorTelemetry(args: { data?: unknown } = {}) {
     }
     const { data: events } = await supabaseAdmin
       .from("telemetry_events")
-      .select("piece_id, event, mode, depth, created_at")
+      .select("piece_id, event, mode, depth, session, created_at")
       .in("piece_id", ids)
       .gte("created_at", since)
       .limit(50_000)
@@ -112,6 +113,7 @@ export async function getAuthorTelemetry(args: { data?: unknown } = {}) {
       event: string
       mode: string | null
       depth: number | null
+      session: string | null
       created_at: string
     }> = events ?? []
 
@@ -121,6 +123,8 @@ export async function getAuthorTelemetry(args: { data?: unknown } = {}) {
       {
         date: string
         views: number
+        uniqueViews: number
+        fullReads: number
         depth25: number
         depth50: number
         depth100: number
@@ -133,6 +137,8 @@ export async function getAuthorTelemetry(args: { data?: unknown } = {}) {
       byDay.set(key, {
         date: d.toLocaleDateString("en-IN", { month: "short", day: "numeric" }),
         views: 0,
+        uniqueViews: 0,
+        fullReads: 0,
         depth25: 0,
         depth50: 0,
         depth100: 0,
@@ -146,29 +152,65 @@ export async function getAuthorTelemetry(args: { data?: unknown } = {}) {
       teach: 0,
       debate: 0,
     }
-    const pieceTotals = new Map<string, { views: number; depth50: number }>()
+    const pieceTotals = new Map<string, { views: number; uniqueViews: number; fullReads: number; depth50: number }>()
     let depth25 = 0,
       depth50 = 0,
       depth100 = 0,
       modeSwitches = 0,
       shares = 0,
-      totalViews = 0
+      totalViews = 0,
+      totalUniqueViews = 0,
+      totalFullReads = 0
+
+    const seenSessions = new Set<string>()
+    const pieceSeenSessions = new Map<string, Set<string>>()
+    const daySeenSessions = new Map<string, Set<string>>()
 
     for (const r of rows) {
       const key = r.created_at.slice(0, 10)
       const bucket = byDay.get(key)
       const pt = pieceTotals.get(r.piece_id) ?? {
         views: 0,
+        uniqueViews: 0,
+        fullReads: 0,
         depth50: 0,
       }
+      
+      const sessionKey = `${r.piece_id}:${r.session ?? 'anon'}`
+      
       if (r.event === "view") {
         totalViews++
         pt.views++
         if (bucket) bucket.views++
+        
+        // Track unique views
+        if (!seenSessions.has(sessionKey)) {
+          seenSessions.add(sessionKey)
+          totalUniqueViews++
+        }
+        
+        let pSet = pieceSeenSessions.get(r.piece_id)
+        if (!pSet) { pSet = new Set(); pieceSeenSessions.set(r.piece_id, pSet); }
+        if (!pSet.has(sessionKey)) {
+          pSet.add(sessionKey)
+          pt.uniqueViews++
+        }
+        
+        let dSet = daySeenSessions.get(key)
+        if (!dSet) { dSet = new Set(); daySeenSessions.set(key, dSet); }
+        if (!dSet.has(sessionKey)) {
+          dSet.add(sessionKey)
+          if (bucket) bucket.uniqueViews++
+        }
+
         // Count initial mode from view events
         if (r.mode && modeCounts[r.mode] !== undefined) {
           modeCounts[r.mode]++
         }
+      } else if (r.event === "full_read") {
+        totalFullReads++
+        pt.fullReads++
+        if (bucket) bucket.fullReads++
       } else if (r.event === "read_depth" && typeof r.depth === "number") {
         if (r.depth >= 25) {
           depth25++
@@ -205,6 +247,8 @@ export async function getAuthorTelemetry(args: { data?: unknown } = {}) {
         title: pieceMap.get(id)?.title ?? "(untitled)",
         slug: pieceMap.get(id)?.slug ?? "",
         views: t.views,
+        uniqueViews: t.uniqueViews,
+        fullReads: t.fullReads,
         reads: t.depth50,
       }))
       .sort((a, b) => b.views - a.views)
@@ -222,6 +266,8 @@ export async function getAuthorTelemetry(args: { data?: unknown } = {}) {
       topPieces,
       totals: {
         views: totalViews,
+        uniqueViews: totalUniqueViews,
+        fullReads: totalFullReads,
         depth25,
         depth50,
         depth100,

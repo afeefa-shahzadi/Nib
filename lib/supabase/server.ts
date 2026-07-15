@@ -28,6 +28,8 @@ export async function createClient() {
   )
 }
 
+import { createClient as createSupabaseClient } from "@supabase/supabase-js"
+
 export async function createAdminClient() {
   let cookieStore: Awaited<ReturnType<typeof cookies>> | undefined
   try {
@@ -55,6 +57,19 @@ export async function createAdminClient() {
           }
         },
       },
+    }
+  )
+}
+
+export async function createServiceRoleClient() {
+  return createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SECRET_KEY!,
+    {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false
+      }
     }
   )
 }

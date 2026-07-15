@@ -21,3 +21,9 @@ export {
   searchMyPiecesForLink,
   getProfileCard,
 } from "./social/queries"
+
+export {
+  subscribeToAuthor,
+  markNewsletterModalSeen,
+  getNewsletterModalSeen,
+} from "./social/subscriptions"

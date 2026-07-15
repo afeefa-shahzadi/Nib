@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
@@ -84,7 +85,7 @@ export async function getFollowingFeed() {
   return await __handler({ context })
 }
 
-export async function getDiscoverFeed(args: { data?: unknown } = {}) {
+export async function getDiscoverFeed(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 

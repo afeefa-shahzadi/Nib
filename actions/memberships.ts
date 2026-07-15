@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
@@ -103,7 +104,7 @@ export async function listMyMemberships() {
 }
 
 // Cancel an active membership (marks status canceled; payment provider remains)
-export async function cancelMyMembership(args: { data?: unknown } = {}) {
+export async function cancelMyMembership(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {

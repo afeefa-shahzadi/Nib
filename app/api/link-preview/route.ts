@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     })
     
     if (!response.ok) {
-      return NextResponse.json({ error: "Failed to fetch URL" }, { status: response.status })
+      return NextResponse.json({ error: "Failed to fetch URL", status: response.status })
     }
 
     const html = await response.text()
@@ -48,11 +48,11 @@ export async function GET(request: NextRequest) {
 
     let resolvedImage = ""
     if (image) {
-      try { resolvedImage = new URL(image, url).href } catch (e) {}
+      try { resolvedImage = new URL(image, url).href } catch {}
     }
     let resolvedFavicon = ""
     if (favicon) {
-      try { resolvedFavicon = new URL(favicon, url).href } catch (e) {}
+      try { resolvedFavicon = new URL(favicon, url).href } catch {}
     }
 
     return NextResponse.json({

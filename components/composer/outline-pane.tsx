@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import {
   KIND_META,
   MODES,
@@ -6,8 +7,10 @@ import {
   htmlToText,
   encodeBlock,
 } from "./types"
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { listPieceVersions, restorePieceVersion, createPieceVersion } from "@/actions/content"
+import { listPieceVersions, restorePieceVersion, createPieceVersion, getPieceVersion } from "@/actions/content"
+import { diffWords } from "diff"
 import { CommitDialog } from "./commit-dialog"
 import { toast } from "sonner"
 import { RotateCcw } from "lucide-react"
@@ -21,9 +24,11 @@ interface Props {
   onJump: (uid: string) => void
   onRestore: (blocksSnapshot: Record<string, unknown>[]) => void
   onCollapse: () => void
+  onUpdateBlock?: (uid: string, patch: Partial<BlockDraft>) => void
 }
 
 function preview(b: BlockDraft): string {
+  if (b.outlineLabel) return b.outlineLabel
   if (b.kind === "citation")
     return b.content.source || b.content.url || "(citation)"
   if (b.kind === "code") return b.content.text.split("\n")[0] || "(code)"
@@ -40,7 +45,15 @@ const MODE_DOT_COLOR: Record<ReadingMode, string> = {
   debate: "#ef4444",
 }
 
-export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, onCollapse }: Props) {
+export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, onCollapse, onUpdateBlock }: Props) {
+  const [editingLabelUid, setEditingLabelUid] = useState<string | null>(null)
+  const [labelInputValue, setLabelInputValue] = useState("")
+  const [comparing, setComparing] = useState<{
+    v1Name: string
+    v2Name: string
+    diffs: import("diff").Change[]
+  } | null>(null)
+
   const { data: versions, refetch } = useQuery({
     queryKey: ["piece-versions", pieceId],
     queryFn: () => listPieceVersions({ data: { piece_id: pieceId } }),
@@ -72,6 +85,46 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, onC
       refetch()
     } catch (e) {
       toast.error((e as Error).message)
+    }
+  }
+
+  const handleCompare = async (v2Index: number) => {
+    if (!versions) return
+    const v2Meta = versions[v2Index]
+    const v1Meta = versions[v2Index + 1]
+    
+    if (!v1Meta) {
+      toast.error("This is the oldest version. Nothing to compare to.")
+      return
+    }
+
+    const loadToast = toast.loading("Loading versions for comparison...")
+    try {
+      const [v2, v1] = await Promise.all([
+        getPieceVersion({ data: { version_id: v2Meta.id } }),
+        getPieceVersion({ data: { version_id: v1Meta.id } })
+      ])
+
+      const extractText = (snap: any[]) => snap.map(b => {
+        const html = b.content?.html || ""
+        const text = b.content?.text || ""
+        return htmlToText(html || text)
+      }).join("\n\n")
+
+      const text1 = extractText(v1.blocks_snapshot || [])
+      const text2 = extractText(v2.blocks_snapshot || [])
+
+      const diffs = diffWords(text1, text2)
+
+      setComparing({
+        v1Name: v1Meta.message || `Version ${versions.length - v2Index - 1}`,
+        v2Name: v2Meta.message || `Version ${versions.length - v2Index}`,
+        diffs
+      })
+      toast.dismiss(loadToast)
+    } catch {
+      toast.dismiss(loadToast)
+      toast.error("Failed to load versions for comparison")
     }
   }
 
@@ -130,30 +183,58 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, onC
               const visibleCount = MODES.filter((m) => b.modeVisibility[m]).length
               const restricted = visibleCount < MODES.length
               return (
-                <button
+                <div
                   key={b.uid}
-                  onClick={() => onJump(b.uid)}
+                  onDoubleClick={() => {
+                    if (onUpdateBlock) {
+                      setEditingLabelUid(b.uid)
+                      setLabelInputValue(b.outlineLabel || "")
+                    }
+                  }}
                   className={`flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-xs ${
                     activeUid === b.uid
                       ? "bg-accent text-accent-foreground"
                       : "text-muted-foreground hover:bg-accent/50"
-                  } ${b.kind === "heading" ? "font-medium text-foreground" : ""}`}
+                  } ${b.kind === "heading" || b.outlineLabel ? "font-medium text-foreground" : ""}`}
                   title={
                     restricted
                       ? `Visible in ${visibleCount}/${MODES.length} modes`
                       : "Visible in every mode"
                   }
                 >
-                  <span className="w-4 pt-0.5 text-right text-[10px] tabular-nums opacity-50">
+                  <button onClick={() => onJump(b.uid)} className="w-4 pt-0.5 text-right text-[10px] tabular-nums opacity-50 hover:opacity-100">
                     {i + 1}
-                  </span>
-                  <span className="inline-flex w-4 items-center justify-center pt-0.5 text-[10px] opacity-70">
+                  </button>
+                  <button onClick={() => onJump(b.uid)} className="inline-flex w-4 items-center justify-center pt-0.5 text-[10px] opacity-70 hover:opacity-100">
                     {KIND_META[b.kind].icon}
-                  </span>
-                  <span className="line-clamp-2 flex-1 leading-snug">
-                    {preview(b)}
-                  </span>
-                  <span
+                  </button>
+                  <div className="line-clamp-2 flex-1 leading-snug cursor-default" onClick={() => onJump(b.uid)}>
+                    {editingLabelUid === b.uid ? (
+                      <input
+                        autoFocus
+                        value={labelInputValue}
+                        onChange={(e) => setLabelInputValue(e.target.value)}
+                        onBlur={() => {
+                          onUpdateBlock?.(b.uid, { outlineLabel: labelInputValue.trim() || null })
+                          setEditingLabelUid(null)
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            onUpdateBlock?.(b.uid, { outlineLabel: labelInputValue.trim() || null })
+                            setEditingLabelUid(null)
+                          }
+                          if (e.key === "Escape") {
+                            setEditingLabelUid(null)
+                          }
+                        }}
+                        className="w-full bg-transparent outline-none ring-1 ring-primary/50 rounded px-1 -mx-1"
+                        placeholder="Block label..."
+                      />
+                    ) : (
+                      preview(b)
+                    )}
+                  </div>
+                  <div
                     className="flex shrink-0 flex-col items-center gap-0.5 pt-0.5"
                     aria-hidden
                   >
@@ -167,65 +248,85 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, onC
                         }}
                       />
                     ))}
-                  </span>
-                </button>
+                  </div>
+                </div>
               )
             })}
           </div>
         </TabsContent>
 
         <TabsContent value="history" className="flex-1 overflow-y-auto p-4 m-0 data-[state=inactive]:hidden flex flex-col gap-4">
-          <CommitDialog onCommit={handleCommit} disabled={blocks.length === 0} />
-          
-          <div className="space-y-3">
-            {!versions ? (
-              <p className="text-xs text-muted-foreground">Loading history...</p>
-            ) : versions.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No versions saved yet.</p>
-            ) : (
-              versions.map((v: {
-                id: string;
-                message?: string;
-                is_auto?: boolean;
-                created_at: string;
-                author?: { display_name?: string } | { display_name?: string }[] | null
-              }) => (
-                <div key={v.id} className="rounded-md border border-border p-3 text-sm relative group">
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <p className="font-medium text-foreground line-clamp-2">
-                      {v.message || "Unnamed version"}
-                    </p>
-                    {v.is_auto && (
-                      <span className="shrink-0 text-[10px] bg-accent text-accent-foreground px-1.5 py-0.5 rounded">
-                        Auto
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>
-                      {new Date(v.created_at).toLocaleDateString()} {new Date(v.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                    <span>{(Array.isArray(v.author) ? v.author[0]?.display_name : v.author?.display_name) || "Unknown"}</span>
-                  </div>
-                  
-                  <div className="mt-3 hidden group-hover:block">
-                    <ConfirmDialog
-                      trigger={
-                        <button className="flex w-full items-center justify-center gap-1.5 rounded bg-muted/50 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
-                          <RotateCcw className="size-3" />
-                          Restore this version
-                        </button>
-                      }
-                      title="Restore version?"
-                      description="This will replace your current draft with the blocks from this version. A new commit will be created to preserve your history."
-                      confirmLabel="Restore"
-                      onConfirm={() => handleRestore(v.id)}
-                    />
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+          {!comparing ? (
+            <>
+              <CommitDialog onCommit={handleCommit} disabled={blocks.length === 0} />
+              
+              <div className="space-y-3">
+                {!versions ? (
+                  <p className="text-xs text-muted-foreground">Loading history...</p>
+                ) : versions.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No versions saved yet.</p>
+                ) : (
+                  versions.map((v: any, i: number) => (
+                    <div key={v.id} className="rounded-md border border-border p-3 text-sm relative group">
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <p className="font-medium text-foreground line-clamp-2">
+                          {v.message || `Version ${versions.length - i}`}
+                        </p>
+                        {v.is_auto && (
+                          <span className="shrink-0 text-[10px] bg-accent text-accent-foreground px-1.5 py-0.5 rounded">
+                            Auto
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span>
+                          {new Date(v.created_at).toLocaleDateString()} {new Date(v.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                        <span>{(Array.isArray(v.author) ? v.author[0]?.display_name : v.author?.display_name) || "Unknown"}</span>
+                      </div>
+                      
+                      <div className="mt-3 hidden group-hover:flex flex-col gap-2">
+                        {i < versions.length - 1 && (
+                          <button 
+                            onClick={() => handleCompare(i)}
+                            className="flex w-full items-center justify-center gap-1.5 rounded bg-primary/10 py-1.5 text-xs text-primary font-medium hover:bg-primary/20"
+                          >
+                            Compare with previous
+                          </button>
+                        )}
+                        <ConfirmDialog
+                          trigger={
+                            <button className="flex w-full items-center justify-center gap-1.5 rounded bg-muted/50 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
+                              <RotateCcw className="size-3" />
+                              Restore this version
+                            </button>
+                          }
+                          title="Restore version?"
+                          description="This will replace your current draft with the blocks from this version. A new commit will be created to preserve your history."
+                          confirmLabel="Restore"
+                          onConfirm={() => handleRestore(v.id)}
+                        />
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-col h-full">
+              <div className="bg-primary/10 text-primary px-3 py-2 rounded-md mb-4 text-xs font-medium flex justify-between items-center border border-primary/20">
+                <span>Comparing {comparing.v2Name} with {comparing.v1Name}</span>
+                <button onClick={() => setComparing(null)} className="hover:underline opacity-80">Close</button>
+              </div>
+              <div className="flex-1 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed p-2 border border-border rounded-md bg-zinc-950/50 font-mono">
+                {comparing.diffs.map((part, i) => {
+                  if (part.added) return <ins key={i} className="bg-green-500/20 text-green-400 no-underline px-0.5 rounded-sm">{part.value}</ins>
+                  if (part.removed) return <del key={i} className="bg-red-500/20 text-red-400 line-through px-0.5 rounded-sm">{part.value}</del>
+                  return <span key={i} className="text-zinc-400">{part.value}</span>
+                })}
+              </div>
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>

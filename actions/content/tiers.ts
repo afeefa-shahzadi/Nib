@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext, MembershipTier } from "@/lib/types/actions"
@@ -38,7 +39,7 @@ export async function listMyTiers() {
   return await __handler({ context })
 }
 
-export async function createTier(args: { data?: unknown } = {}) {
+export async function createTier(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -59,6 +60,11 @@ export async function createTier(args: { data?: unknown } = {}) {
     }
     context: ActionContext
   }) => {
+    const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
+    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+      throw new Error("This feature requires the Studio or Organizations plan.")
+    }
+
     const { error } = await context.supabase.from("membership_tiers").insert({
       author_id: context.userId,
       name: data.name,
@@ -83,7 +89,7 @@ export async function createTier(args: { data?: unknown } = {}) {
   })
 }
 
-export async function updateTier(args: { data?: unknown } = {}) {
+export async function updateTier(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -105,6 +111,11 @@ export async function updateTier(args: { data?: unknown } = {}) {
     }
     context: ActionContext
   }) => {
+    const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
+    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+      throw new Error("This feature requires the Studio or Organizations plan.")
+    }
+
     const patch: Record<string, unknown> = {}
     for (const k of ["name", "description", "price_cents", "perks"] as const) {
       if (data[k] !== undefined) patch[k] = data[k]
@@ -132,7 +143,7 @@ export async function updateTier(args: { data?: unknown } = {}) {
   })
 }
 
-export async function deleteTier(args: { data?: unknown } = {}) {
+export async function deleteTier(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -148,6 +159,11 @@ export async function deleteTier(args: { data?: unknown } = {}) {
     data: { id: string }
     context: ActionContext
   }) => {
+    const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
+    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+      throw new Error("This feature requires the Studio or Organizations plan.")
+    }
+
     const { error } = await context.supabase
       .from("membership_tiers")
       .delete()

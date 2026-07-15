@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
 import { useState, useMemo, useEffect } from "react"
@@ -324,7 +325,7 @@ export function RelationshipGraph({
             pannable 
             nodeColor={(n) => {
                if (n.type === 'pieceNode') {
-                 const p = n.data.piece as { reposted_from?: string; author?: unknown }
+                 const p = n.data.piece as { reposted_from?: string; author?: any }
                  if (p.reposted_from) return '#f59e0b' // amber
                  if (p.author) return '#71717a' // zinc
                  return '#14b8a6' // teal

@@ -1,43 +1,65 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import DOMPurify from "isomorphic-dompurify"
 
-export async function listComments(args: { data?: unknown } = {}) {
+export async function listComments(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
+  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const viewerId = authData?.user?.id ?? null
+
   const __handler = async ({ data }: { data: { piece_id: string } }) => {
     const { data: rows, error } = await supabaseAdmin
       .from("piece_responses")
-      .select("id, body, created_at, user_id, parent_id, sources")
+      .select("id, body, created_at, user_id, parent_id, sources, quoted_text, serialized_range, is_pinned")
       .eq("piece_id", data.piece_id)
+      .order("is_pinned", { ascending: false })
       .order("created_at", { ascending: true })
 
     if (error) {
-      if (error.code !== "42P01") { // ignore missing table
+      if (error.code !== "42P01") {
         console.error(error)
       }
       return []
     }
 
     if (!rows || rows.length === 0) return []
-    
-    // fetch profiles manually
+
+    // Fetch profiles
     const userIds = [...new Set(rows.map((r: { user_id: string }) => r.user_id))]
     const { data: profiles } = await supabaseAdmin
       .from("profiles")
       .select("id, handle, display_name")
       .in("id", userIds)
-      
+
     const pMap = new Map(profiles?.map(p => [p.id, p]))
 
-    return rows.map((r: { user_id: string; [key: string]: unknown }) => ({
+    // Fetch votes for all responses
+    const responseIds = rows.map((r: { id: string }) => r.id)
+    const { data: votes } = await supabaseAdmin
+      .from("piece_response_votes")
+      .select("response_id, user_id, vote_type")
+      .in("response_id", responseIds)
+
+    const votesMap = new Map<string, { upvotes: number; downvotes: number; user_vote: number }>()
+    votes?.forEach((v: { response_id: string; user_id: string; vote_type: number }) => {
+      if (!votesMap.has(v.response_id)) votesMap.set(v.response_id, { upvotes: 0, downvotes: 0, user_vote: 0 })
+      const entry = votesMap.get(v.response_id)!
+      if (v.vote_type === 1) entry.upvotes++
+      else if (v.vote_type === -1) entry.downvotes++
+      if (viewerId && v.user_id === viewerId) entry.user_vote = v.vote_type
+    })
+
+    return rows.map((r: { user_id: string; id: string; [key: string]: any }) => ({
       ...r,
-      author: pMap.get(r.user_id) || null
+      author: pMap.get(r.user_id) || null,
+      ...(votesMap.get(r.id) ?? { upvotes: 0, downvotes: 0, user_vote: 0 }),
     }))
   }
   return await __handler({ data: args?.data as { piece_id: string } })
 }
 
-export async function postComment(args: { data?: unknown } = {}) {
+export async function postComment(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: authData } = await supabaseAdmin.auth.getUser()
 
@@ -45,29 +67,100 @@ export async function postComment(args: { data?: unknown } = {}) {
     data,
     userId,
   }: {
-    data: { piece_id: string; body: string; parent_id?: string }
+    data: { piece_id: string; body: string; parent_id?: string; quoted_text?: string; serialized_range?: any }
     userId: string
   }) => {
     const sanitizedBody = DOMPurify.sanitize(data.body, {
       USE_PROFILES: { html: true },
       FORBID_TAGS: ["style", "iframe", "form", "object", "embed", "link", "meta", "script"],
       FORBID_ATTR: ["style", "srcdoc", "formaction"],
+      ADD_ATTR: ["class", "target"],
     })
-    
-    const { error } = await supabaseAdmin.from("piece_responses").insert({
+
+    const { data: newComment, error } = await supabaseAdmin.from("piece_responses").insert({
       piece_id: data.piece_id,
       user_id: userId,
       body: sanitizedBody,
       ...(data.parent_id ? { parent_id: data.parent_id } : {}),
-    })
+      ...(data.quoted_text ? { quoted_text: data.quoted_text } : {}),
+      ...(data.serialized_range ? { serialized_range: data.serialized_range } : {}),
+    }).select(`
+      *,
+      author:profiles!user_id(handle, display_name, avatar_url)
+    `).single()
     if (error) throw new Error(error.message)
-    return { success: true }
+    return { success: true, data: newComment }
   }
-  
+
   if (!authData?.user) throw new Error("Unauthorized")
-  
+
   return await __handler({
-    data: args?.data as { piece_id: string; body: string; parent_id?: string },
+    data: args?.data as { piece_id: string; body: string; parent_id?: string; quoted_text?: string; serialized_range?: any },
     userId: authData.user.id
   })
 }
+
+export async function deleteComment(commentId: string, pieceAuthorId?: string) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: authData } = await supabaseAdmin.auth.getUser()
+  if (!authData?.user) throw new Error("Unauthorized")
+
+  // Fetch comment to verify ownership
+  const { data: comment } = await supabaseAdmin
+    .from("piece_responses")
+    .select("user_id")
+    .eq("id", commentId)
+    .single()
+
+  if (!comment) throw new Error("Comment not found")
+
+  const isCommentAuthor = comment.user_id === authData.user.id
+  const isPieceAuthor = pieceAuthorId && authData.user.id === pieceAuthorId
+  if (!isCommentAuthor && !isPieceAuthor) throw new Error("Unauthorized")
+
+  const { error } = await supabaseAdmin
+    .from("piece_responses")
+    .delete()
+    .eq("id", commentId)
+
+  if (error) throw new Error(error.message)
+  return { success: true }
+}
+
+export async function toggleCommentVote(commentId: string, voteType: 1 | -1 | 0) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: authData } = await supabaseAdmin.auth.getUser()
+  if (!authData?.user) throw new Error("Unauthorized")
+  const userId = authData.user.id
+
+  if (voteType === 0) {
+    // Remove vote
+    await supabaseAdmin
+      .from("piece_response_votes")
+      .delete()
+      .eq("response_id", commentId)
+      .eq("user_id", userId)
+  } else {
+    // Upsert vote
+    const { error } = await supabaseAdmin
+      .from("piece_response_votes")
+      .upsert({ response_id: commentId, user_id: userId, vote_type: voteType }, { onConflict: "response_id,user_id" })
+    if (error) throw new Error(error.message)
+  }
+  return { success: true }
+}
+
+export async function togglePinComment(commentId: string, isPinned: boolean) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: authData } = await supabaseAdmin.auth.getUser()
+  if (!authData?.user) throw new Error("Unauthorized")
+
+  const { error } = await supabaseAdmin
+    .from("piece_responses")
+    .update({ is_pinned: isPinned })
+    .eq("id", commentId)
+
+  if (error) throw new Error(error.message)
+  return { success: true }
+}
+

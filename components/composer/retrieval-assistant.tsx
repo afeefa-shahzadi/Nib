@@ -1,3 +1,4 @@
+ 
 "use client"
 
 import { useState, useRef, useEffect } from "react"
@@ -30,14 +31,10 @@ export function RetrievalAssistant({
 
   if (q !== prevQ) {
     setPrevQ(q)
-    if (q.trim().length < 2) {
-      setHits([])
-    }
   }
 
   useEffect(() => {
     if (debounce.current) clearTimeout(debounce.current)
-    if (q.trim().length < 2) return
     debounce.current = setTimeout(async () => {
       setLoading(true)
       setTouched(true)
@@ -149,15 +146,17 @@ export function RetrievalAssistant({
               >
                 <BookOpen className="mr-1 size-3" /> Cite
               </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2 text-[11px]"
-                onClick={() => insertAsQuote(h)}
-                title="Insert as a pulled-quote block"
-              >
-                <Quote className="mr-1 size-3" /> Quote
-              </Button>
+              {h.type !== "piece" && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-[11px]"
+                  onClick={() => insertAsQuote(h)}
+                  title="Insert as a pulled-quote block"
+                >
+                  <Quote className="mr-1 size-3" /> Quote
+                </Button>
+              )}
             </div>
           </div>
         ))}

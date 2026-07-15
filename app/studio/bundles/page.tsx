@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
@@ -12,6 +13,7 @@ import {
   removeBundleItem,
   reorderBundleItems,
 } from "@/actions/content"
+import { suggestBundleCuration } from "@/actions/ai"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -27,7 +29,9 @@ import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { BundleItem } from "@/lib/types/content"
-import { Pencil, X, Plus, GripVertical } from "lucide-react"
+import { Pencil, X, Plus, GripVertical, Lock, Sparkles, Loader2 } from "lucide-react"
+import { useMyPlan } from "@/hooks/use-my-plan"
+import Link from "next/link"
 
 export default function BundlesPage() {
   const listFn = listMyBundles
@@ -43,6 +47,12 @@ export default function BundlesPage() {
   const q = useQuery({ queryKey: ["my-bundles"], queryFn: () => listFn() })
   const pq = useQuery({ queryKey: ["my-pieces"], queryFn: () => piecesFn() })
 
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => queueMicrotask(() => setMounted(true)), [])
+
+  const { plan, isStudio, loading: planLoading } = useMyPlan()
+  const hasStudio = isStudio || plan === "org"
+
   const [showCreate, setShowCreate] = useState(false)
   const [title, setTitle] = useState("")
   const [desc, setDesc] = useState("")
@@ -51,10 +61,35 @@ export default function BundlesPage() {
   const [isPublic, setIsPublic] = useState(true)
   const [openId, setOpenId] = useState<string | null>(null)
 
+  const [showAutoCurate, setShowAutoCurate] = useState(false)
+  const [topic, setTopic] = useState("")
+  const [isCurating, setIsCurating] = useState(false)
+  const [pendingPieces, setPendingPieces] = useState<{id: string, title: string}[]>([])
+
+  const handleCurate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!topic) return
+    setIsCurating(true)
+    try {
+      const res = await suggestBundleCuration({ data: { topic } })
+      if (res && res.suggestedTitle) {
+        setTitle(res.suggestedTitle)
+        setPendingPieces(res.suggestedPieces || [])
+        setShowAutoCurate(false)
+        setShowCreate(true)
+        toast.success("AI curating complete! Review the bundle.")
+      }
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setIsCurating(false)
+    }
+  }
+
   const submit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     try {
-      await createFn({
+      const res = await createFn({
         data: {
           title,
           description: desc || undefined,
@@ -63,12 +98,21 @@ export default function BundlesPage() {
           is_public: isPublic,
         },
       })
+      
+      if (res.bundleId && pendingPieces.length > 0) {
+        // Add pending pieces to the new bundle
+        for (const p of pendingPieces) {
+          await addItemFn({ data: { bundleId: res.bundleId, contentObjectId: p.id } })
+        }
+      }
+
       toast.success("Bundle created")
       setShowCreate(false)
       setTitle("")
       setDesc("")
       setOutcome("")
       setPrice("0")
+      setPendingPieces([])
       q.refetch()
     } catch (err) {
       toast.error((err as Error).message)
@@ -83,6 +127,33 @@ export default function BundlesPage() {
     } catch (e) {
       toast.error((e as Error).message)
     }
+  }
+
+  if (!mounted || planLoading) {
+    return (
+      <div className="mx-auto w-full max-w-350 p-6 md:p-8">
+        <div className="h-32 w-full animate-pulse rounded-md bg-muted/20" />
+      </div>
+    )
+  }
+
+  if (!hasStudio) {
+    return (
+      <div className="mx-auto w-full max-w-350 p-6 md:p-8">
+        <div className="surface-elevated mt-12 flex flex-col items-center justify-center gap-4 rounded-md p-12 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+            <Lock className="size-6 text-primary" />
+          </div>
+          <h2 className="font-display text-2xl">Studio plan required</h2>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Bundles and outcome-shaped collections are available on the Studio plan.
+          </p>
+          <Link href="/pricing">
+            <Button className="mt-2">Upgrade to Studio</Button>
+          </Link>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -100,6 +171,22 @@ export default function BundlesPage() {
           <Button
             variant="outline"
             size="sm"
+            onClick={() => setShowAutoCurate(!showAutoCurate)}
+            className="border-primary text-primary hover:bg-primary/10"
+          >
+            {showAutoCurate ? (
+              <>
+                <X className="mr-2 size-4" /> Cancel AI
+              </>
+            ) : (
+              <>
+                <Sparkles className="mr-2 size-4" /> Auto-Curate
+              </>
+            )}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => setShowCreate(!showCreate)}
           >
             {showCreate ? (
@@ -114,6 +201,27 @@ export default function BundlesPage() {
           </Button>
         </div>
       </div>
+
+      {showAutoCurate && (
+        <form
+          onSubmit={handleCurate}
+          className="surface mb-10 flex flex-col items-start gap-4 rounded-md border border-border/60 p-6 md:flex-row md:items-end"
+        >
+          <div className="flex-1 min-w-0 w-full">
+            <Label>Topic</Label>
+            <Input
+              required
+              placeholder="e.g. Creator Economy, Open Source AI"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+            />
+          </div>
+          <Button type="submit" disabled={isCurating}>
+            {isCurating ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Sparkles className="mr-2 size-4" />}
+            Curate Bundle
+          </Button>
+        </form>
+      )}
 
       {showCreate && (
       <form
@@ -164,7 +272,20 @@ export default function BundlesPage() {
             onChange={(e) => setDesc(e.target.value)}
           />
         </div>
-        <div className="min-w-0 md:col-span-2 flex gap-2">
+        {pendingPieces.length > 0 && (
+          <div className="md:col-span-2">
+            <Label>AI Curated Pieces</Label>
+            <div className="mt-2 flex flex-col gap-2 rounded border border-border bg-background p-3">
+              {pendingPieces.map((p, i) => (
+                <div key={i} className="text-sm font-medium flex items-center justify-between">
+                  <span>{p.title}</span>
+                  <button type="button" onClick={() => setPendingPieces(pendingPieces.filter((_, idx) => idx !== i))} className="text-red-500 hover:underline text-xs">Remove</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="flex justify-end gap-2 md:col-span-2">
           <Button type="submit">Create bundle</Button>
           <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
         </div>
@@ -246,10 +367,10 @@ function BundleCard({
   const [editing, setEditing] = useState(false)
   const [t, setT] = useState(bundle.title)
   const [d, setD] = useState(bundle.description ?? "")
-  const [o, setO] = useState((bundle as unknown as Record<string, unknown>).outcome_statement as string ?? "")
-  const [p, setP] = useState(String(((bundle as unknown as Record<string, unknown>).price as number || 0) / 100))
+  const [o, setO] = useState((bundle as any as Record<string, unknown>).outcome_statement as string ?? "")
+  const [p, setP] = useState(String(((bundle as any as Record<string, unknown>).price as number || 0) / 100))
   // The database row returns 'visibility', map it or default to false
-  const [isPub, setIsPub] = useState((bundle as unknown as Record<string, unknown>).visibility === "public")
+  const [isPub, setIsPub] = useState((bundle as any as Record<string, unknown>).visibility === "public")
   const [items, setItems] = useState<
     Array<{
       id: string
@@ -328,11 +449,11 @@ function BundleCard({
               {bundle.title}
             </h3>
             <span className="text-xs text-muted-foreground">
-              ₹{(((bundle as unknown as Record<string, unknown>).price as number) / 100 || 0).toFixed(0)}
+              ₹{(((bundle as any as Record<string, unknown>).price as number) / 100 || 0).toFixed(0)}
             </span>
           </div>
-          {(bundle as unknown as Record<string, unknown>).outcome_statement && (
-            <p className="mt-1 text-sm text-primary">{(bundle as unknown as Record<string, unknown>).outcome_statement as string}</p>
+          {(bundle as any as Record<string, unknown>).outcome_statement && (
+            <p className="mt-1 text-sm text-primary">{(bundle as any as Record<string, unknown>).outcome_statement as string}</p>
           )}
           {bundle.description && (
             <p className="mt-2 text-sm text-muted-foreground">
@@ -340,7 +461,7 @@ function BundleCard({
             </p>
           )}
           <p className="mt-3 text-xs tracking-wider text-muted-foreground uppercase">
-            {(bundle as unknown as Record<string, unknown>).visibility === "public" ? "Public" : "Private"}
+            {(bundle as any as Record<string, unknown>).visibility === "public" ? "Public" : "Private"}
           </p>
           <div className="mt-3 flex gap-1">
             <Button variant="ghost" size="sm" onClick={onToggle}>

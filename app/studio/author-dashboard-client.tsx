@@ -17,6 +17,7 @@ import { LeaderboardRankCard } from "@/components/leaderboard-rank-card"
 import Link from "next/link"
 import { useState } from "react"
 import { AuthorStats, AuthorActivity } from "@/lib/types/content"
+import { formatCompactNumber } from "@/lib/utils"
 
 function rupees(paise: number) {
   return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
@@ -54,37 +55,37 @@ export function AuthorDashboardClient({
     },
     {
       label: "Active supporters",
-      value: stats?.supporters ?? "—",
+      value: stats?.supporters != null ? formatCompactNumber(stats.supporters) : "—",
       icon: Users,
       href: "/studio/tiers",
     },
     {
       label: "Published",
-      value: stats?.published ?? "—",
+      value: stats?.published != null ? formatCompactNumber(stats.published) : "—",
       icon: FileText,
       href: "/studio/drafts",
     },
     {
       label: "Drafts",
-      value: stats?.drafts ?? "—",
+      value: stats?.drafts != null ? formatCompactNumber(stats.drafts) : "—",
       icon: FileText,
       href: "/studio/drafts",
     },
     {
       label: "Branches",
-      value: stats?.branches ?? "—",
+      value: stats?.branches != null ? formatCompactNumber(stats.branches) : "—",
       icon: GitBranch,
       href: "/studio/branches",
     },
     {
       label: "Bundles",
-      value: stats?.bundles ?? "—",
+      value: stats?.bundles != null ? formatCompactNumber(stats.bundles) : "—",
       icon: Package,
       href: "/studio/bundles",
     },
     {
       label: "Debate rooms",
-      value: stats?.debateRooms ?? "—",
+      value: stats?.debateRooms != null ? formatCompactNumber(stats.debateRooms) : "—",
       icon: MessagesSquare,
       href: "/studio/debates",
     },

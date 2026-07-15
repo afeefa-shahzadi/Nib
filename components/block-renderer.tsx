@@ -1,4 +1,5 @@
-import type { ReactNode } from "react"
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { ReactNode, createContext, useContext } from "react"
 import { Lock } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -67,6 +68,7 @@ export function sanitize(html: string): string {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ["style", "iframe", "form", "object", "embed", "link", "meta"],
     FORBID_ATTR: ["style", "srcdoc", "formaction"],
+    ADD_ATTR: ["data-comment-id", "data-highlight-id", "class", "target"],
   })
 }
 
@@ -82,6 +84,9 @@ export function slugifyId(s: string): string {
   )
 }
 
+export const HighlightsContext = createContext<any[]>([])
+export const InlineCommentsContext = createContext<any[]>([])
+
 export function RichOrText({
   content,
   className,
@@ -91,7 +96,39 @@ export function RichOrText({
   className?: string
   as?: "p" | "div" | "span"
 }) {
-  const html = getHtml(content)
+  let html = getHtml(content)
+  let text = getText(content)
+  const highlights = useContext(HighlightsContext)
+  const inlineComments = useContext(InlineCommentsContext)
+
+  // Apply highlights by string replacement (naive but effective for string highlights)
+  if (highlights?.length) {
+    highlights.forEach((hl) => {
+      if (!hl.text_content) return
+      const escaped = hl.text_content.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const rgx = new RegExp(`(${escaped})`, 'gi')
+      const isAnnotation = hl.annotations && hl.annotations.length > 0
+      const colorClass = isAnnotation ? 'bg-green-200/50 dark:bg-green-900/40 border-b-2 border-green-400 dark:border-green-600' : 'bg-amber-200/50 dark:bg-amber-900/40'
+      const mark = `<mark class="${colorClass} text-foreground rounded-sm px-0.5 highlight-marker" data-highlight-id="${hl.id}">${hl.text_content}</mark>`
+      
+      if (html) html = html.replace(rgx, mark)
+      else if (text) text = text.replace(rgx, mark)
+    })
+  }
+
+  // Apply inline comments
+  if (inlineComments?.length) {
+    inlineComments.forEach((c: any) => {
+      if (!c.quoted_text) return
+      const escaped = c.quoted_text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const rgx = new RegExp(`(${escaped})`, 'gi')
+      const mark = `<span class="inline-comment-marker bg-purple-200/50 dark:bg-purple-900/40 border-b-2 border-purple-400 dark:border-purple-600 cursor-pointer text-foreground" data-comment-id="${c.id}">${c.quoted_text}</span>`
+      
+      if (html) html = html.replace(rgx, mark)
+      else if (text) text = text.replace(rgx, mark)
+    })
+  }
+
   if (html)
     return (
       <As
@@ -99,7 +136,15 @@ export function RichOrText({
         dangerouslySetInnerHTML={{ __html: sanitize(html) }}
       />
     )
-  return <As className={className}>{getText(content)}</As>
+  if (text && highlights?.length) {
+    return (
+      <As
+        className={className}
+        dangerouslySetInnerHTML={{ __html: sanitize(text) }}
+      />
+    )
+  }
+  return <As className={className}>{text}</As>
 }
 
 // ---------- block view ----------
@@ -145,6 +190,8 @@ export function ReaderBody({
   hasAccess = true,
   is_adult = false,
   has_dob = false,
+  highlights,
+  inlineComments,
   onUnlock,
 }: {
   blocks: Block[]
@@ -152,6 +199,8 @@ export function ReaderBody({
   hasAccess?: boolean
   is_adult?: boolean
   has_dob?: boolean
+  highlights?: any[]
+  inlineComments?: any[]
   onUnlock?: () => void
 }) {
   const visible = blocks.filter((b) => {
@@ -165,33 +214,11 @@ export function ReaderBody({
     return true
   })
   return (
-    <div>
-      {visible.map((b, i) => {
-        if (b.monetization_eligible && !hasAccess) {
-          return (
-            <aside
-              key={b.id ?? i}
-              className="surface-elevated my-6 rounded-md border border-primary/40 p-6 text-center"
-            >
-              <Lock className="mx-auto mb-2 size-5 text-primary" aria-hidden />
-              <p className="mb-1 text-xs tracking-[0.18em] text-primary uppercase">
-                Members only
-              </p>
-              <p className="mb-3 text-foreground/90">
-                Tip the author or subscribe to unlock this block.
-              </p>
-              {onUnlock && (
-                <button
-                  onClick={onUnlock}
-                  className="rounded text-sm text-primary hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  Unlock →
-                </button>
-              )}
-            </aside>
-          )
-        }
-
+    <HighlightsContext.Provider value={highlights || []}>
+      <InlineCommentsContext.Provider value={inlineComments || []}>
+        <div>
+          {visible.map((b, i) => {
+        const isPremiumBlocked = b.monetization_eligible && !hasAccess
         const isNsfwBlocked = b.is_nsfw && !is_adult
 
         return (
@@ -216,7 +243,13 @@ export function ReaderBody({
                 </div>
               </div>
             )}
-            <div className={isNsfwBlocked ? "pointer-events-none opacity-10" : ""}>
+            <div className={
+              isNsfwBlocked 
+                ? "pointer-events-none opacity-10" 
+                : isPremiumBlocked 
+                  ? "pointer-events-none blur-xs opacity-40 select-none transition-all duration-500" 
+                  : ""
+            }>
               <BlockView block={b} />
               {b.sources && b.sources.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-foreground/60 select-none">
@@ -239,11 +272,13 @@ export function ReaderBody({
         )
       })}
       {visible.length === 0 && (
-        <p className="text-muted-foreground italic">
-          No blocks visible in {mode} mode.
-        </p>
-      )}
-    </div>
+          <p className="text-muted-foreground italic">
+            No blocks visible in {mode} mode.
+          </p>
+        )}
+      </div>
+      </InlineCommentsContext.Provider>
+    </HighlightsContext.Provider>
   )
 }
 

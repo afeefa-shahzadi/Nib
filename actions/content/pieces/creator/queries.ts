@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
@@ -29,7 +30,7 @@ export async function listMyPieces() {
 }
 
 // ---------- CREATOR: get own piece w/ blocks ----------
-export async function getMyPiece(args: { data?: unknown } = {}) {
+export async function getMyPiece(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -108,7 +109,7 @@ export async function getMyPiece(args: { data?: unknown } = {}) {
 }
 
 // ---------- CREATOR: dashboard stats ----------
-export async function getStudioStats(args: { data?: unknown } = {}) {
+export async function getStudioStats(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -124,6 +125,11 @@ export async function getStudioStats(args: { data?: unknown } = {}) {
     data: { days?: number; org_id?: string | null }
     context: ActionContext
   }) => {
+    const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
+    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+      return null
+    }
+
     const days = data.days ?? 30
     const since = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString()
     const sincePrev = new Date(
@@ -215,7 +221,7 @@ export async function getStudioStats(args: { data?: unknown } = {}) {
 }
 
 // ---------- CREATOR: recent activity ----------
-export async function getRecentActivity(args: { data?: unknown } = {}) {
+export async function getRecentActivity(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -272,7 +278,7 @@ export async function getRecentActivity(args: { data?: unknown } = {}) {
 }
 
 // ---------- ARCHIVE RETRIEVAL ----------
-export async function searchMyArchive(args: { data?: unknown } = {}) {
+export async function searchMyArchive(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -292,6 +298,8 @@ export async function searchMyArchive(args: { data?: unknown } = {}) {
     const { data: pieces, error: pErr } = await context.supabase
       .from("content_objects")
       .select("id, title, slug, status, updated_at")
+      .eq("author_id", context.userId!)
+      .in("status", ["draft", "published"])
       .order("updated_at", { ascending: false })
       .limit(80)
     if (pErr) {
@@ -300,6 +308,21 @@ export async function searchMyArchive(args: { data?: unknown } = {}) {
     }
     const pool = (pieces ?? []).filter((p) => p.id !== data.exclude_piece_id)
     if (pool.length === 0) return []
+
+    if (!data.q.trim()) {
+      return pool.slice(0, limit).map((p) => ({
+        block_id: p.id,
+        piece_id: p.id,
+        piece_title: p.title || "Untitled",
+        piece_slug: p.slug,
+        piece_status: p.status as string,
+        type: "piece",
+        snippet: p.status === "published" ? "Published piece" : "Draft piece",
+        text: "",
+        semantic_role: null,
+      }))
+    }
+
     const pieceMap = new Map(pool.map((p) => [p.id, p]))
     const { data: blocks, error: bErr } = await context.supabase
       .from("blocks")
@@ -370,7 +393,7 @@ export async function searchMyArchive(args: { data?: unknown } = {}) {
 }
 
 // ---------- COAUTHORS ----------
-export async function getCoAuthors(args: { data?: unknown } = {}) {
+export async function getCoAuthors(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {

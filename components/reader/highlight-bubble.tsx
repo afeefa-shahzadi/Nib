@@ -1,29 +1,30 @@
 "use client"
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { Highlighter, MessageSquarePlus, Share2 } from "lucide-react"
+import { Highlighter, Share2, PenLine, MessageCircle } from "lucide-react"
 import { toast } from "sonner"
 
 interface Props {
   containerRef: React.RefObject<HTMLElement | null>
-  /** Called when the reader picks "Annotate" — receives selected text. */
-  onAnnotate?: (text: string) => void
-  /** Called when the reader picks "Highlight" — receives selected text. */
-  onHighlight?: (text: string) => void
-  pieceTitle?: string
+  onHighlight?: (text: string, rect: DOMRect) => void
+  onAnnotate?: (text: string, rect: DOMRect) => void
+  onComment?: (text: string, rect: DOMRect) => void
   pieceUrl?: string
+  pieceTitle?: string
 }
 
 /** Medium-style floating bubble on text selection inside the article. */
 export function HighlightBubble({
   containerRef,
   onAnnotate,
+  onComment,
   onHighlight,
   pieceTitle,
   pieceUrl,
 }: Props) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
   const [text, setText] = useState("")
+  const [activeRect, setActiveRect] = useState<DOMRect | null>(null)
 
   useEffect(() => {
     const el = containerRef.current
@@ -47,6 +48,7 @@ export function HighlightBubble({
       }
       const rect = range.getBoundingClientRect()
       setText(s)
+      setActiveRect(rect)
       setPos({
         top: rect.top - 44 + window.scrollY,
         left: rect.left + rect.width / 2 + window.scrollX,
@@ -86,12 +88,12 @@ export function HighlightBubble({
     <div
       role="toolbar"
       style={{ top: pos.top, left: pos.left, transform: "translateX(-50%)" }}
-      className="animate-fade-in absolute z-50 flex items-center gap-0.5 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-xl"
+      className="animate-fade-in absolute z-50 flex items-center gap-0.5 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-xl select-none"
     >
       <button
         onMouseDown={(e) => {
           e.preventDefault()
-          onHighlight?.(text)
+          if (activeRect) onHighlight?.(text, activeRect)
           setPos(null)
           toast.success("Highlighted")
         }}
@@ -103,13 +105,24 @@ export function HighlightBubble({
       <button
         onMouseDown={(e) => {
           e.preventDefault()
-          onAnnotate?.(text)
+          if (activeRect) onAnnotate?.(text, activeRect)
           setPos(null)
         }}
         className="inline-flex h-8 items-center gap-1 rounded px-2 text-xs hover:bg-accent"
         title="Add an annotation"
       >
-        <MessageSquarePlus className="size-3.5 text-primary" /> Annotate
+        <PenLine className="size-3.5 text-blue-400" /> Annotate
+      </button>
+      <button
+        onMouseDown={(e) => {
+          e.preventDefault()
+          if (activeRect) onComment?.(text, activeRect)
+          setPos(null)
+        }}
+        className="inline-flex h-8 items-center gap-1 rounded px-2 text-xs hover:bg-accent"
+        title="Start a discussion"
+      >
+        <MessageCircle className="size-3.5 text-purple-400" /> Comment
       </button>
       <button
         onMouseDown={(e) => {

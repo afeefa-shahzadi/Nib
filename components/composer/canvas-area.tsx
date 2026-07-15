@@ -1,13 +1,15 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
-import { useRef, useMemo, useEffect } from "react"
+import { useRef, useMemo, useEffect, useState, useDeferredValue } from "react"
 import Image from "next/image"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { ArrowUp, ArrowDown } from "lucide-react"
+import { ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { CitationContext } from "./citation-context"
+import { LinkPreview } from "./extensions/inline-citation-node"
 import { BlockCard } from "./block-card"
 import { BlockView, type Block as RBlock } from "@/components/block-renderer"
-import type { BlockDraft, ReadingMode, BlockKind } from "./types"
+import { MODES, type BlockDraft, type ReadingMode, type BlockKind } from "./types"
 
 interface CanvasAreaProps {
   title: string
@@ -20,6 +22,7 @@ interface CanvasAreaProps {
   heatmapEnabled: boolean
   diffingUid: string | null
   diffingMode: ReadingMode | null
+  focusModeForBlock?: { uid: string; mode: ReadingMode; ts: number } | null
   blocks: BlockDraft[]
   activeUid: string | null
   setActiveUid: (uid: string | null) => void
@@ -46,19 +49,25 @@ interface CanvasAreaProps {
   reorderTo: (sourceUid: string, targetUid: string) => void
   handleSlashTrigger: (uid: string, rect: DOMRect, query: string) => void
   repostFooter?: React.ReactNode
+  ydoc?: any
+  provider?: any
+  currentUser?: any
 }
+
+// Fix #16: single source-of-truth for the citation tag pattern
+const CITATION_TAG_RE =
+  /(<(?:a|span|cite)[^>]*data-(?:type="inline-citation"|citation="true")[^>]*>)/g
 
 export function CanvasArea({
   title,
   setTitle,
   coverImageUrl,
-  setCoverImageUrl,
   summary,
   readerPreview,
   previewMode,
-  heatmapEnabled,
   diffingUid,
   diffingMode,
+  focusModeForBlock,
   blocks,
   activeUid,
   setActiveUid,
@@ -74,12 +83,17 @@ export function CanvasArea({
   reorderTo,
   handleSlashTrigger,
   repostFooter,
+  ydoc,
+  provider,
+  currentUser,
 }: CanvasAreaProps) {
+  const deferredBlocks = useDeferredValue(blocks)
+
   const citations = useMemo(() => {
     const map = new Map<string, string>()
-    blocks.forEach((b) => {
+    deferredBlocks.forEach((b) => {
       if (typeof b.content.html === "string") {
-        const matches = b.content.html.matchAll(/<(?:a|span|cite)[^>]*data-(?:type="inline-citation"|citation="true")[^>]*>/g)
+        const matches = b.content.html.matchAll(new RegExp(CITATION_TAG_RE.source, "g"))
         for (const match of matches) {
           const tag = match[0]
           const hrefMatch = tag.match(/href="([^"]+)"/) || tag.match(/url="([^"]+)"/) || tag.match(/data-url="([^"]+)"/)
@@ -91,6 +105,13 @@ export function CanvasArea({
           }
         }
       }
+      if (b.kind === "citation") {
+        const url = typeof b.content.url === "string" ? b.content.url : ""
+        const label = typeof b.content.label === "string" ? b.content.label : ""
+        if (url && label && !map.has(url)) {
+          map.set(url, label)
+        }
+      }
     })
     return Array.from(map.entries())
       .map(([url, label]) => ({ url, label }))
@@ -100,7 +121,7 @@ export function CanvasArea({
         if (!isNaN(na) && !isNaN(nb)) return na - nb
         return a.label.localeCompare(b.label)
       })
-  }, [blocks])
+  }, [deferredBlocks])
 
   const citationContextValue = useMemo(() => {
     const map = new Map<string, string>()
@@ -111,51 +132,99 @@ export function CanvasArea({
     return { map, nextLabel }
   }, [citations])
 
-  useEffect(() => {
-    let changed = false
-    const newMap = new Map<string, string>()
-    let counter = 1
+  // Fix #1: reentrancy guard — this effect calls updateBlockContent which updates blocks
+  // which would re-trigger the effect. The ref prevents oscillation.
+  const isRenumbering = useRef(false)
 
+  useEffect(() => {
+    if (isRenumbering.current) return
+    isRenumbering.current = true
+
+    const urlToLabel = new Map<string, number>()
+    
+    // Pass 1: find all unique URLs and their current label
     blocks.forEach((b) => {
       if (typeof b.content.html === "string") {
-        const matches = b.content.html.matchAll(/<(?:a|span|cite)[^>]*data-(?:type="inline-citation"|citation="true")[^>]*>/g)
+        const matches = b.content.html.matchAll(new RegExp(CITATION_TAG_RE.source, "g"))
         for (const match of matches) {
           const tag = match[0]
           const hrefMatch = tag.match(/href="([^"]+)"/) || tag.match(/url="([^"]+)"/) || tag.match(/data-url="([^"]+)"/)
+          const labelMatch = tag.match(/data-label="([^"]+)"/) || tag.match(/label="([^"]+)"/)
           if (hrefMatch) {
             const url = hrefMatch[1]
-            if (!newMap.has(url)) {
-              newMap.set(url, counter.toString())
-              counter++
+            const parsed = labelMatch ? parseInt(labelMatch[1]) : NaN
+            if (!isNaN(parsed)) {
+              if (!urlToLabel.has(url)) urlToLabel.set(url, parsed)
+              else urlToLabel.set(url, Math.min(urlToLabel.get(url)!, parsed))
+            } else if (!urlToLabel.has(url)) {
+              urlToLabel.set(url, 999999)
             }
+          }
+        }
+      }
+      if (b.kind === "citation") {
+        const url = typeof b.content.url === "string" ? b.content.url : ""
+        const labelStr = typeof b.content.label === "string" ? b.content.label : ""
+        if (url) {
+          const parsed = parseInt(labelStr)
+          if (!isNaN(parsed)) {
+             if (!urlToLabel.has(url)) urlToLabel.set(url, parsed)
+             else urlToLabel.set(url, Math.min(urlToLabel.get(url)!, parsed))
+          } else if (!urlToLabel.has(url)) {
+             urlToLabel.set(url, 999999)
           }
         }
       }
     })
 
+    // Pass 2: Sort by existing labels and compact sequential numbering
+    const sortedUrls = Array.from(urlToLabel.entries()).sort((a, b) => a[1] - b[1])
+    const newMap = new Map<string, string>()
+    sortedUrls.forEach(([url], index) => {
+      newMap.set(url, (index + 1).toString())
+    })
+
+    // Pass 3: Update blocks with the compacted labels
     blocks.forEach((b) => {
+      if (b.kind === "citation") {
+        const url = typeof b.content.url === "string" ? b.content.url : ""
+        const labelStr = typeof b.content.label === "string" ? b.content.label : ""
+        const correctLabel = newMap.get(url)
+        if (url && correctLabel && labelStr !== correctLabel) {
+           updateBlockContent(b.uid, { label: correctLabel })
+        }
+      }
       if (typeof b.content.html === "string") {
         let updatedHtml = b.content.html
-        const matches = Array.from(updatedHtml.matchAll(/<(?:a|span|cite)[^>]*data-(?:type="inline-citation"|citation="true")[^>]*>/g))
-        
-        matches.forEach(match => {
+        const matches = Array.from(
+          updatedHtml.matchAll(new RegExp(CITATION_TAG_RE.source, "g"))
+        )
+
+        matches.forEach((match) => {
           const tag = match[0]
-          const hrefMatch = tag.match(/href="([^"]+)"/) || tag.match(/url="([^"]+)"/) || tag.match(/data-url="([^"]+)"/)
-          const labelMatch = tag.match(/data-label="([^"]+)"/) || tag.match(/label="([^"]+)"/)
-          
+          const hrefMatch =
+            tag.match(/href="([^"]+)"/) ||
+            tag.match(/url="([^"]+)"/) ||
+            tag.match(/data-url="([^"]+)"/)
+          const labelMatch =
+            tag.match(/data-label="([^"]+)"/) || tag.match(/label="([^"]+)"/)
+
           if (hrefMatch && labelMatch) {
             const url = hrefMatch[1]
             const currentLabel = labelMatch[1]
             const expectedLabel = newMap.get(url)
-            
+
             if (expectedLabel && currentLabel !== expectedLabel) {
-              changed = true
+              const escaped = currentLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
               const newTag = tag
-                .replace(new RegExp(`data-label="${currentLabel}"`, 'g'), `data-label="${expectedLabel}"`)
-                .replace(new RegExp(`>${currentLabel}</a>`, 'g'), `>${expectedLabel}</a>`)
-                .replace(new RegExp(`>${currentLabel}</span>`, 'g'), `>${expectedLabel}</span>`)
-                .replace(new RegExp(`>${currentLabel}</cite>`, 'g'), `>${expectedLabel}</cite>`)
-              
+                .replace(
+                  new RegExp(`data-label="${escaped}"`, "g"),
+                  `data-label="${expectedLabel}"`
+                )
+                .replace(
+                  new RegExp(`>${escaped}</(a|span|cite)>`, "g"),
+                  `>${expectedLabel}</$1>`
+                )
               updatedHtml = updatedHtml.replace(tag, newTag)
             }
           }
@@ -166,10 +235,19 @@ export function CanvasArea({
         }
       }
     })
+
+    // Release after a microtask so the state update from updateBlockContent
+    // has been scheduled before we allow the next run.
+    Promise.resolve().then(() => {
+      isRenumbering.current = false
+    })
   }, [blocks, updateBlockContent])
 
   // drag state (encapsulated within the canvas area)
   const dragUid = useRef<string | null>(null)
+
+  // Fix #5: citation picker state lifted here so it survives BlockCard re-renders
+  const [citationPickerUid, setCitationPickerUid] = useState<string | null>(null)
 
   return (
     <CitationContext.Provider value={citationContextValue}>
@@ -190,7 +268,7 @@ export function CanvasArea({
           <article className="pt-2">
             {coverImageUrl && (
               <div className="mb-8 w-full overflow-hidden rounded-lg">
-                <img src={coverImageUrl} alt="Cover" className="w-full object-cover max-h-100" />
+                <Image unoptimized width={1200} height={400} src={coverImageUrl} alt="Cover" className="w-full object-cover max-h-100 h-auto" />
               </div>
             )}
             {title && (
@@ -202,34 +280,14 @@ export function CanvasArea({
             {blocks
               .filter((b) => !previewMode || b.modeVisibility[previewMode])
               .map((b, i) => {
-                const rb: RBlock = {
-                  id: b.uid,
-                  type: ([
-                    "paragraph",
-                    "heading",
-                    "quote",
-                    "callout",
-                    "code",
-                    "citation",
-                    "question",
-                    "image",
-                  ].includes(b.kind)
-                    ? b.kind
-                    : "paragraph") as RBlock["type"],
-                  content: b.content as unknown as Record<string, unknown>,
-                  mode_visibility: b.modeVisibility,
-                  monetization_eligible: b.monetizationEligible,
-                  semantic_role: b.semanticRole,
-                  position: i,
-                }
-                return <BlockView key={b.uid} block={rb} />
+                return <PreviewBlockCarousel key={b.uid} b={b} i={i} previewMode={previewMode} />
               })}
             {blocks.length === 0 && (
               <p className="text-muted-foreground italic">No blocks yet.</p>
             )}
           </article>
         ) : (
-          <>
+          <div id="tour-block-create" className="space-y-2">
             {/* Blocks */}
             {blocks.map((b, i) => {
               const activeCoAuthor = Object.values(presences).find(
@@ -264,8 +322,11 @@ export function CanvasArea({
                     index={i}
                     isActive={activeUid === b.uid}
                     previewMode={previewMode}
-                    heatmapEnabled={heatmapEnabled}
+                    ydoc={ydoc}
+                    provider={provider}
+                    currentUser={currentUser}
                     diffMode={diffingUid === b.uid ? diffingMode : null}
+                    focusMode={focusModeForBlock?.uid === b.uid ? focusModeForBlock : undefined}
                     onGenerateVariant={(mode) => generateVariant(b.uid, mode)}
                     onAcceptDiff={acceptDiff}
                     onDiscardDiff={discardDiff}
@@ -291,6 +352,9 @@ export function CanvasArea({
                     onSlashTrigger={(rect, query) =>
                       handleSlashTrigger(b.uid, rect, query)
                     }
+                    citationPickerOpen={citationPickerUid === b.uid}
+                    onCitationPickerOpen={() => setCitationPickerUid(b.uid)}
+                    onCitationPickerClose={() => setCitationPickerUid(null)}
                   />
                   {activeCoAuthor && (
                     <div
@@ -311,7 +375,7 @@ export function CanvasArea({
               + Add block (or type / inside a block)
             </button>
             {repostFooter && <div className="mt-12">{repostFooter}</div>}
-          </>
+          </div>
         )}
 
         {/* References List */}
@@ -331,29 +395,36 @@ export function CanvasArea({
                         className="h-4 w-4"
                         disabled={idx === 0}
                         onClick={() => {
-                          const newCitations = [...citations]
-                          const temp = newCitations[idx - 1]
-                          newCitations[idx - 1] = newCitations[idx]
-                          newCitations[idx] = temp
-                          
+                          // Fix #12: use a unique per-swap sentinel to avoid collision
+                          const swapId = `__SWAP_${Date.now()}_${Math.random()}__`
+                          const neighbor = citations[idx - 1]
+                          const escA = cit.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+                          const escB = neighbor.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
                           blocks.forEach((b) => {
-                            if (typeof b.content.html === "string") {
-                              let updatedHtml = b.content.html
-                              updatedHtml = updatedHtml.replace(
-                                new RegExp(`data-label="${cit.label}"`, 'g'),
-                                `data-label="___TEMP___"`
-                              )
-                              updatedHtml = updatedHtml.replace(
-                                new RegExp(`data-label="${temp.label}"`, 'g'),
-                                `data-label="${cit.label}"`
-                              )
-                              updatedHtml = updatedHtml.replace(
-                                new RegExp(`data-label="___TEMP___"`, 'g'),
-                                `data-label="${temp.label}"`
-                              )
-                              if (updatedHtml !== b.content.html) {
-                                updateBlockContent(b.uid, { html: updatedHtml })
+                            if (b.kind === "citation") {
+                              const url = typeof b.content.url === "string" ? b.content.url : ""
+                              const label = typeof b.content.label === "string" ? b.content.label : ""
+                              if (url && label) {
+                                if (label === cit.label) updateBlockContent(b.uid, { label: neighbor.label })
+                                else if (label === neighbor.label) updateBlockContent(b.uid, { label: cit.label })
                               }
+                            }
+                            if (typeof b.content.html === "string") {
+                              let html = b.content.html
+                              
+                              // First, temporarily label A as swapId
+                              html = html.replace(new RegExp(`data-label="${escA}"`, "g"), `data-label="${swapId}"`)
+                              html = html.replace(new RegExp(`>${escA}</(a|span|cite)>`, "g"), `>${swapId}</$1>`)
+                              
+                              // Second, change B to A
+                              html = html.replace(new RegExp(`data-label="${escB}"`, "g"), `data-label="${cit.label}"`)
+                              html = html.replace(new RegExp(`>${escB}</(a|span|cite)>`, "g"), `>${cit.label}</$1>`)
+                              
+                              // Finally, change swapId (which was A) to B
+                              html = html.replace(new RegExp(`data-label="${swapId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`, "g"), `data-label="${neighbor.label}"`)
+                              html = html.replace(new RegExp(`>${swapId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</(a|span|cite)>`, "g"), `>${neighbor.label}</$1>`)
+                              
+                              if (html !== b.content.html) updateBlockContent(b.uid, { html })
                             }
                           })
                         }}
@@ -371,29 +442,33 @@ export function CanvasArea({
                         className="h-4 w-4"
                         disabled={idx === citations.length - 1}
                         onClick={() => {
-                          const newCitations = [...citations]
-                          const temp = newCitations[idx + 1]
-                          newCitations[idx + 1] = newCitations[idx]
-                          newCitations[idx] = temp
-
+                          // Fix #12: safe sentinel for down-swap
+                          const swapId = `__SWAP_${Date.now()}_${Math.random()}__`
+                          const neighbor = citations[idx + 1]
+                          const escA = cit.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+                          const escB = neighbor.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
                           blocks.forEach((b) => {
-                            if (typeof b.content.html === "string") {
-                              let updatedHtml = b.content.html
-                              updatedHtml = updatedHtml.replace(
-                                new RegExp(`data-label="${cit.label}"`, 'g'),
-                                `data-label="___TEMP___"`
-                              )
-                              updatedHtml = updatedHtml.replace(
-                                new RegExp(`data-label="${temp.label}"`, 'g'),
-                                `data-label="${cit.label}"`
-                              )
-                              updatedHtml = updatedHtml.replace(
-                                new RegExp(`data-label="___TEMP___"`, 'g'),
-                                `data-label="${temp.label}"`
-                              )
-                              if (updatedHtml !== b.content.html) {
-                                updateBlockContent(b.uid, { html: updatedHtml })
+                            if (b.kind === "citation") {
+                              const url = typeof b.content.url === "string" ? b.content.url : ""
+                              const label = typeof b.content.label === "string" ? b.content.label : ""
+                              if (url && label) {
+                                if (label === cit.label) updateBlockContent(b.uid, { label: neighbor.label })
+                                else if (label === neighbor.label) updateBlockContent(b.uid, { label: cit.label })
                               }
+                            }
+                            if (typeof b.content.html === "string") {
+                              let html = b.content.html
+                              
+                              html = html.replace(new RegExp(`data-label="${escA}"`, "g"), `data-label="${swapId}"`)
+                              html = html.replace(new RegExp(`>${escA}</(a|span|cite)>`, "g"), `>${swapId}</$1>`)
+                              
+                              html = html.replace(new RegExp(`data-label="${escB}"`, "g"), `data-label="${cit.label}"`)
+                              html = html.replace(new RegExp(`>${escB}</(a|span|cite)>`, "g"), `>${cit.label}</$1>`)
+                              
+                              html = html.replace(new RegExp(`data-label="${swapId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`, "g"), `data-label="${neighbor.label}"`)
+                              html = html.replace(new RegExp(`>${swapId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</(a|span|cite)>`, "g"), `>${neighbor.label}</$1>`)
+                              
+                              if (html !== b.content.html) updateBlockContent(b.uid, { html })
                             }
                           })
                         }}
@@ -403,14 +478,23 @@ export function CanvasArea({
                     )}
                   </div>
                   <div className="flex flex-1 flex-col justify-center py-1">
-                    <a
-                      href={cit.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-primary hover:underline break-all"
-                    >
-                      {cit.url}
-                    </a>
+                    <LinkPreview url={cit.url} />
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {blocks
+                        .map((b, i) => {
+                          const hasInline = typeof b.content.html === "string" && b.content.html.includes(cit.url)
+                          const hasStandalone = b.kind === "citation" && typeof b.content.url === "string" && b.content.url.includes(cit.url)
+                          if (hasInline || hasStandalone) {
+                            return (
+                              <span key={b.uid} className="inline-flex items-center rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                Block {(i + 1).toString().padStart(2, "0")}
+                              </span>
+                            )
+                          }
+                          return null
+                        })
+                        .filter(Boolean)}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -422,3 +506,107 @@ export function CanvasArea({
     </CitationContext.Provider>
   )
 }
+
+function PreviewBlockCarousel({ b, i, previewMode }: { b: BlockDraft; i: number; previewMode: ReadingMode | null }) {
+  const [localMode, setLocalMode] = useState<ReadingMode>("standard");
+
+  const validModes = useMemo(() => {
+    if (previewMode !== null) return [previewMode];
+    const vm: ReadingMode[] = [];
+    MODES.forEach(m => {
+       if (m === "standard") {
+          if (b.content.text || b.content.html || (b.content.files && b.content.files.length > 0) || b.content.imageUrl) {
+             vm.push("standard");
+          }
+       } else {
+          if (b.content.aiVariants?.[m]) {
+             vm.push(m);
+          }
+       }
+    });
+    if (vm.length === 0) vm.push("standard");
+    return vm;
+  }, [b.content, previewMode]);
+
+  const actualMode = validModes.includes(localMode) ? localMode : validModes[0];
+
+  const switchMode = (dir: -1 | 1) => {
+    const idx = validModes.indexOf(actualMode);
+    const newIdx = (idx + dir + validModes.length) % validModes.length;
+    setLocalMode(validModes[newIdx]);
+  }
+
+  let mergedContent = b.content;
+  if (actualMode !== "standard") {
+    const variant = b.content.aiVariants?.[actualMode] || {};
+    const baseFiles = b.content.files ? JSON.parse(JSON.stringify(b.content.files)) : [];
+    baseFiles.forEach((f: { content: string }) => f.content = "");
+    
+    if (variant.text && !variant.files && baseFiles.length > 0) {
+      baseFiles[0].content = variant.text;
+    }
+    mergedContent = {
+      ...b.content,
+      text: "",
+      html: "",
+      files: baseFiles.length > 0 ? baseFiles : variant.files,
+      imageUrl: "",
+      caption: "",
+      audioUrl: "",
+      transcript: "",
+      embedUrl: "",
+      embedTitle: "",
+      mermaidCode: "",
+      labels: [],
+      series: [],
+      nodes: [],
+      edges: [],
+      source: "",
+      url: "",
+      quote: "",
+      page: "",
+      ...variant,
+    } as typeof b.content;
+  }
+
+  const rb: RBlock = {
+    id: b.uid,
+    type: ([
+      "paragraph",
+      "heading",
+      "quote",
+      "callout",
+      "code",
+      "citation",
+      "question",
+      "image",
+    ].includes(b.kind)
+      ? b.kind
+      : "paragraph") as RBlock["type"],
+    content: mergedContent as any as Record<string, unknown>,
+    mode_visibility: b.modeVisibility,
+    monetization_eligible: b.monetizationEligible,
+    semantic_role: b.semanticRole,
+    position: i,
+  }
+
+  return (
+    <div className="group relative w-full">
+      {validModes.length > 1 && previewMode === null && (
+        <>
+          <button onClick={() => switchMode(-1)} className="absolute left-[-2rem] top-1/2 -translate-y-1/2 md:opacity-0 group-hover:opacity-100 p-1 hover:bg-accent rounded text-muted-foreground hover:text-foreground transition-all z-10" title="Previous variant">
+            <ChevronLeft className="size-4" />
+          </button>
+          <div className="absolute top-0 right-0 text-[9px] font-bold uppercase tracking-widest text-primary/70 xs:opacity-0 group-hover:opacity-100 transition-all px-1.5 py-0.5 rounded z-10 -translate-y-full">
+            {actualMode} mode
+          </div>
+          <button onClick={() => switchMode(1)} className="absolute right-[-2rem] top-1/2 -translate-y-1/2 md:opacity-0 group-hover:opacity-100 p-1 hover:bg-accent rounded text-muted-foreground hover:text-foreground transition-all z-10" title="Next variant">
+            <ChevronRight className="size-4" />
+          </button>
+        </>
+      )}
+      <BlockView block={rb} />
+    </div>
+  )
+}
+

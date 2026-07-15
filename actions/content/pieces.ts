@@ -19,5 +19,6 @@ export {
   bulkDeletePieces,
   createPieceVersion,
   listPieceVersions,
+  getPieceVersion,
   restorePieceVersion,
 } from "./pieces/creator"

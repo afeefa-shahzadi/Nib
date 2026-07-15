@@ -4,6 +4,15 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS date_of_birth DATE;
 -- Add is_nsfw to blocks for block-level age gating
 ALTER TABLE public.blocks ADD COLUMN IF NOT EXISTS is_nsfw BOOLEAN DEFAULT false;
 
+-- Ensure piece_responses exists before altering
+CREATE TABLE IF NOT EXISTS public.piece_responses (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    piece_id UUID REFERENCES public.content_objects(id) ON DELETE CASCADE NOT NULL,
+    user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+    body TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
 -- Update piece_responses to support nested threaded replies
 ALTER TABLE public.piece_responses ADD COLUMN IF NOT EXISTS parent_id UUID REFERENCES public.piece_responses(id) ON DELETE CASCADE;
 

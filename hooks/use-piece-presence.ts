@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState, useRef } from "react"
 import { supabase } from "@/lib/supabase/client"
 import type { RealtimeChannel } from "@supabase/supabase-js"
@@ -34,7 +35,7 @@ export function usePiecePresence(
       for (const [key, presArr] of Object.entries(state)) {
         if (key === currentUser.id) continue // Skip self
         if (presArr.length > 0) {
-          const p = presArr[0] as unknown as {
+          const p = presArr[0] as any as {
             handle: string
             avatar_url?: string
             activeBlockId: string | null

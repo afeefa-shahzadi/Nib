@@ -64,11 +64,7 @@ export function FollowButton({
   }, [me, authorId, checkFn])
 
   if (me === authorId) {
-    return (
-      <span className="text-xs text-muted-foreground">
-        {followers ?? 0} {followers === 1 ? "follower" : "followers"}
-      </span>
-    )
+    return null
   }
 
   const toggle = async () => {

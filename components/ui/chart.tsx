@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
 import * as React from "react"
@@ -130,16 +131,16 @@ const ChartTooltipContent = React.forwardRef<
     labelKey?: string
     label?: string | number
     labelFormatter?: (
-      label: unknown,
+      label: any,
       payload: TooltipPayloadItem[]
     ) => React.ReactNode
     labelClassName?: string
     formatter?: (
-      value: unknown,
-      name: unknown,
+      value: any,
+      name: any,
       item: TooltipPayloadItem,
       index: number,
-      payload: unknown
+      payload: any
     ) => React.ReactNode
     color?: string
   }
@@ -355,7 +356,7 @@ ChartLegendContent.displayName = "ChartLegend"
 // Helper to extract item config from a payload.
 function getPayloadConfigFromPayload(
   config: ChartConfig,
-  payload: unknown,
+  payload: any,
   key: string
 ) {
   if (typeof payload !== "object" || payload === null) {

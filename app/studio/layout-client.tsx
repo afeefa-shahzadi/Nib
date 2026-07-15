@@ -3,10 +3,12 @@
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useMyRole } from "@/hooks/use-my-role"
+import { useMyRole, type StudioRole } from "@/hooks/use-my-role"
+import { useMyPlan } from "@/hooks/use-my-plan"
 import { getMyProfile } from "@/actions/content"
 import { unreadCount } from "@/actions/social"
 import { listMyOrgs } from "@/actions/orgs"
+import { tickReadingStreak } from "@/actions/monetization"
 import { supabase } from "@/lib/supabase/client"
 import Link from "next/link"
 import Image from "next/image"
@@ -23,6 +25,7 @@ import {
   GitBranch,
   TrendingUp,
   MessagesSquare,
+  Trophy,
   Award,
   Folder,
   Network,
@@ -38,6 +41,7 @@ import {
   Globe,
   Menu,
   UserPlus,
+  Lock,
 } from "lucide-react"
 import {
   Sheet,
@@ -51,13 +55,19 @@ import { Badge } from "@/components/ui/badge"
 
 export default function StudioLayoutClient({
   children,
+  initialRole,
 }: {
   children: React.ReactNode
+  initialRole?: StudioRole | null
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { isAuthor } = useMyRole()
+  const { isAuthor } = useMyRole(initialRole)
+  const { plan, isStudio } = useMyPlan()
   const [mobileOpen, setMobileOpen] = useState(false)
+
+  const hasStudio = isStudio || plan === "org"
+  const hasOrg = plan === "org"
 
   const getProfileFn = getMyProfile
   const profileQuery = useQuery({
@@ -86,6 +96,12 @@ export default function StudioLayoutClient({
     }
   }, [activeOrgId])
 
+  // Auto-tick streak on every studio session open.
+  // The server action is idempotent: it skips if already ticked today.
+  useEffect(() => {
+    tickReadingStreak().catch(() => {})
+  }, [])
+
   const unreadFn = unreadCount
   const unreadQuery = useQuery({
     queryKey: ["unread-notifications-count"],
@@ -106,8 +122,16 @@ export default function StudioLayoutClient({
     return <>{children}</>
   }
 
+  type NavLink = {
+    href: string
+    label: string
+    icon: React.ElementType
+    badge?: number
+    locked?: boolean
+  }
+
   // Build the list of navigation links based on user role
-  const groups = isAuthor
+  const groups: { title: string; links: NavLink[] }[] = isAuthor
     ? [
       {
         title: "Workspace",
@@ -132,17 +156,18 @@ export default function StudioLayoutClient({
             icon: MessagesSquare,
           },
           { href: "/studio/quests", label: "Quests", icon: Compass },
+          { href: "/studio/leaderboard", label: "Leaderboard", icon: Trophy },
           { href: "/studio/collections", label: "Collections", icon: Folder },
         ],
       },
       {
         title: "Monetization",
         links: [
-          { href: "/studio/analytics", label: "Analytics", icon: TrendingUp },
+          { href: "/studio/analytics", label: "Analytics", icon: TrendingUp, locked: !hasStudio },
           { href: "/studio/earnings", label: "Earnings", icon: Coins },
-          { href: "/studio/tiers", label: "Membership Tiers", icon: Award },
-          { href: "/studio/bundles", label: "Bundles", icon: Package },
-          { href: "/studio/org", label: "Organizations", icon: Building2 },
+          { href: "/studio/tiers", label: "Membership Tiers", icon: Award, locked: !hasStudio },
+          { href: "/studio/bundles", label: "Bundles", icon: Package, locked: !hasStudio },
+          { href: "/studio/org", label: "Organizations", icon: Building2, locked: !hasOrg },
         ],
       },
       {
@@ -250,6 +275,9 @@ export default function StudioLayoutClient({
                         {link.badge > 99 ? "99+" : link.badge}
                       </span>
                     )}
+                    {link.locked && (
+                      <Lock className="ml-auto size-3 text-muted-foreground/60" />
+                    )}
                   </Link>
                 )
               })}
@@ -278,12 +306,24 @@ export default function StudioLayoutClient({
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs leading-tight font-semibold text-sidebar-foreground">
-                {profile.display_name}
-              </p>
-              <p className="truncate text-[10px] text-muted-foreground">
-                @{profile.handle}
-              </p>
+              <div className="flex items-center justify-between gap-1">
+                <p className="truncate text-xs leading-tight font-semibold text-sidebar-foreground">
+                  {profile.display_name}
+                </p>
+                <span className="inline-flex shrink-0 items-center rounded-sm bg-primary/10 px-1 text-[9px] font-bold uppercase tracking-widest text-primary">
+                  LVL {profile.level || 1}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-1 mt-1">
+                <p className="truncate text-[10px] text-muted-foreground">
+                  @{profile.handle}
+                </p>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-medium text-amber-500">
+                    {profile.xp || 0} XP
+                  </span>
+                </div>
+              </div>
             </div>
             <button
               onClick={signOut}

@@ -1,6 +1,9 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { CurrencyCode } from "@/lib/currency"
+import { getServerLocalAmount } from "@/lib/currency-server"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
 
@@ -30,15 +33,21 @@ async function rz(path: string, init: RequestInit = {}) {
   return body
 }
 
-async function ensurePlan(name: string, amountPaise: number, envKey: string) {
-  const cached = process.env[envKey]
-  if (cached) return cached
+async function ensurePlan(name: string, amountPaise: number, currency: CurrencyCode) {
+  const localAmount = getServerLocalAmount(amountPaise, currency, true)
+  
+  const plans = (await rz("/plans?count=100")).catch(() => ({ items: [] })) as { items?: any[] }
+  const existing = plans.items?.find(
+    (p) => p.item.name === name && p.item.amount === localAmount && p.item.currency === currency
+  )
+  if (existing) return existing.id
+
   const plan = (await rz("/plans", {
     method: "POST",
     body: JSON.stringify({
       period: "monthly",
       interval: 1,
-      item: { name, amount: amountPaise, currency: "INR" },
+      item: { name, amount: localAmount, currency },
     }),
   })) as { id: string }
   return plan.id
@@ -47,7 +56,7 @@ async function ensurePlan(name: string, amountPaise: number, envKey: string) {
 // ============== Studio (per-author, ₹499/mo) ==============
 const STUDIO_PRICE_PAISE = 49_900
 
-export async function createStudioSubscription() {
+export async function createStudioSubscription(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -56,12 +65,20 @@ export async function createStudioSubscription() {
     supabase: supabaseAdmin,
   }
 
-  const __handler = async ({ context }: { context: ActionContext }) => {
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { currency: CurrencyCode }
+    context: ActionContext
+  }) => {
     const planId = await ensurePlan(
       "Mycelium Studio",
       STUDIO_PRICE_PAISE,
-      "RAZORPAY_STUDIO_PLAN_ID"
+      data.currency || "INR"
     )
+
+    const startAt = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60
 
     const sub = (await rz("/subscriptions", {
       method: "POST",
@@ -69,6 +86,7 @@ export async function createStudioSubscription() {
         plan_id: planId,
         total_count: 12,
         customer_notify: 1,
+        start_at: startAt,
         notes: { kind: "studio", userId: context.userId },
       }),
     })) as { id: string }
@@ -86,7 +104,12 @@ export async function createStudioSubscription() {
 
     return { subscriptionId: sub.id, keyId: process.env.RAZORPAY_KEY_ID! }
   }
-  return await __handler({ context })
+  try {
+    return await __handler({ data: args?.data as any, context })
+  } catch (err: unknown) {
+    console.error("[studio sub]", err)
+    return { error: err instanceof Error ? err.message : "Failed to create subscription" }
+  }
 }
 
 export async function cancelStudioSubscription() {
@@ -115,10 +138,36 @@ export async function cancelStudioSubscription() {
   return await __handler({ context })
 }
 
-// ============== Organizations (per-seat, ₹299/seat/mo, min 3) ==============
-const ORG_SEAT_PRICE_PAISE = 29_900
+export async function cancelReaderSubscription() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
 
-export async function createOrgSubscription(args: { data?: unknown } = {}) {
+  const __handler = async ({ context }: { context: ActionContext }) => {
+    const { data: sub } = await supabaseAdmin
+      .from("reader_subscriptions")
+      .select("razorpay_subscription_id")
+      .eq("user_id", context.userId!)
+      .in("status", ["active", "authenticated"])
+      .maybeSingle()
+    if (!sub) throw new Error("No active subscription")
+    await rz(`/subscriptions/${sub.razorpay_subscription_id}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ cancel_at_cycle_end: 1 }),
+    })
+    return { ok: true }
+  }
+  return await __handler({ context })
+}
+
+// ============== Reader Pass (per-user, ₹199/mo) ==============
+const READER_PRICE_PAISE = 19_900
+
+export async function createReaderPassSubscription(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -131,7 +180,64 @@ export async function createOrgSubscription(args: { data?: unknown } = {}) {
     data,
     context,
   }: {
-    data: { org_id: string; seats: number }
+    data: { currency: CurrencyCode }
+    context: ActionContext
+  }) => {
+    const planId = await ensurePlan(
+      "Mycelium Reader Pass",
+      READER_PRICE_PAISE,
+      data.currency || "INR"
+    )
+
+    // Reader pass doesn't have a 7-day trial in the same way, but let's just charge immediately
+    const sub = (await rz("/subscriptions", {
+      method: "POST",
+      body: JSON.stringify({
+        plan_id: planId,
+        total_count: 12,
+        customer_notify: 1,
+        notes: { kind: "reader", userId: context.userId },
+      }),
+    })) as { id: string }
+
+    const { error } = await supabaseAdmin.from("reader_subscriptions").insert({
+      user_id: context.userId!,
+      razorpay_subscription_id: sub.id,
+      razorpay_plan_id: planId,
+      status: "created",
+    })
+    if (error) {
+      console.error("[reader sub]", error)
+      throw new Error("Could not start subscription")
+    }
+
+    return { subscriptionId: sub.id, keyId: process.env.RAZORPAY_KEY_ID! }
+  }
+  try {
+    return await __handler({ data: args?.data as any, context })
+  } catch (err: unknown) {
+    console.error("[reader sub]", err)
+    return { error: err instanceof Error ? err.message : "Failed to create subscription" }
+  }
+}
+
+// ============== Organizations (per-seat, ₹299/seat/mo, min 3) ==============
+const ORG_SEAT_PRICE_PAISE = 29_900
+
+export async function createOrgSubscription(args: { data?: any } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { org_id: string; seats: number; currency: CurrencyCode }
     context: ActionContext
   }) => {
     const { data: m } = await supabaseAdmin
@@ -147,7 +253,7 @@ export async function createOrgSubscription(args: { data?: unknown } = {}) {
     const planId = await ensurePlan(
       "Mycelium Org Seat",
       ORG_SEAT_PRICE_PAISE,
-      "RAZORPAY_ORG_SEAT_PLAN_ID"
+      data.currency || "INR"
     )
 
     const sub = (await rz("/subscriptions", {
@@ -180,7 +286,7 @@ export async function createOrgSubscription(args: { data?: unknown } = {}) {
     }
   }
   return await __handler({
-    data: args?.data as { org_id: string; seats: number },
+    data: args?.data as { org_id: string; seats: number; currency: CurrencyCode },
     context,
   })
 }
@@ -208,9 +314,16 @@ export async function getMyPlan() {
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle()
+    const { data: readerSub } = await supabaseAdmin
+      .from("reader_subscriptions")
+      .select("status, current_period_end")
+      .eq("user_id", context.userId!)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
     return {
-      plan: (profile?.plan as "free" | "studio") ?? "free",
-      subscription: sub ?? null,
+      plan: (profile?.plan as "free" | "studio" | "org" | "reader") ?? "free",
+      subscription: sub ?? readerSub ?? null,
     }
   }
   return await __handler({ context })

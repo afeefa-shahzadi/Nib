@@ -1,10 +1,11 @@
+ 
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
 import { CurrencySelector } from "@/components/currency-selector"
 import {
   useCurrency,
-  formatINR,
+  formatINRMarket,
   IP_PER_RUPEE,
   PAYOUT_MIN_INR,
 } from "@/lib/currency"
@@ -20,6 +21,7 @@ import {
   Sparkles,
 } from "lucide-react"
 import Link from "next/link"
+import { formatCompactNumber } from "@/lib/utils"
 
 type Stream = {
   icon: React.ReactNode
@@ -141,7 +143,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
 
 export default function EarnPage() {
   const { code } = useCurrency()
-  const fmt = (r: number) => formatINR(r, code)
+  const fmt = (r: number) => formatINRMarket(r, code)
   const leaderboardFn = monthlyLeaderboard
   const { data: lb } = useQuery({
     queryKey: ["earn-leaderboard"],
@@ -270,7 +272,7 @@ export default function EarnPage() {
                         )}
                       </span>
                       <span className="shrink-0 text-foreground tabular-nums">
-                        {e.points.toLocaleString()} IP
+                        {formatCompactNumber(e.points)} IP
                       </span>
                     </li>
                   ))}

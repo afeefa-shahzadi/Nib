@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
-export async function listBlockAnnotations(args: { data?: unknown } = {}) {
+export async function listBlockAnnotations(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
   const __handler = async ({
@@ -47,7 +48,7 @@ export async function listBlockAnnotations(args: { data?: unknown } = {}) {
   return await __handler({ data: args?.data as { content_object_id: string } })
 }
 
-export async function createBlockAnnotation(args: { data?: unknown } = {}) {
+export async function createBlockAnnotation(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -99,7 +100,7 @@ export async function createBlockAnnotation(args: { data?: unknown } = {}) {
   })
 }
 
-export async function deleteBlockAnnotation(args: { data?: unknown } = {}) {
+export async function deleteBlockAnnotation(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {

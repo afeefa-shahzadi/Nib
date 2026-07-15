@@ -1,10 +1,11 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { ensureUserWorkspace } from "./helpers"
 
 // ---------- READER ACTIONS: repost with credits ----------
-export async function repostPiece(args: { data?: unknown } = {}) {
+export async function repostPiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {

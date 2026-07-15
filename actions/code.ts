@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 
 const ALLOWED_LANGUAGES = [
@@ -86,7 +87,7 @@ export async function executeCode(language: string, codeOrFiles: string | { name
     } else {
       return { success: false, error: "Invalid response from execution engine." };
     }
-  } catch (error: unknown) {
+  } catch (error: any) {
     console.error("Code execution failed:", error);
     const msg = error instanceof Error ? error.message : "Execution failed.";
     return { success: false, error: msg };

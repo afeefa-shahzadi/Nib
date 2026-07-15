@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
@@ -5,9 +6,10 @@ import { usePathname } from "next/navigation"
 import { supabase } from "@/lib/supabase/client"
 import { listMessages, postMessage } from "@/actions/debate"
 import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
 import { DebateMessage } from "@/lib/types/content"
+import { CommentEditor, type CommentEditorRef } from "@/components/composer/comment-editor"
+import { sanitize } from "@/components/block-renderer"
 
 interface Props {
   roomId: string
@@ -26,6 +28,7 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
   const fetchMsgs = listMessages
   const send = postMessage
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const editorRef = useRef<CommentEditorRef>(null)
   const pathname = usePathname()
 
   useEffect(() => {
@@ -92,7 +95,7 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
         data: { room_id: roomId, stance: currentStance, body: currentBody },
       })
       // Subscription will automatically trigger fetchMsgs to overwrite this optimistic update
-    } catch (e: unknown) {
+    } catch (e: any) {
       toast.error(e instanceof Error ? e.message : "Failed to post")
       // Revert optimistic update on failure
       setMsgs((prev) => prev.filter((m) => m.id !== tempId))
@@ -139,7 +142,11 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
               {authed && m.author && (
                 <button
                   onClick={() => {
-                    setBody((prev) => prev ? `${prev} @${m.author?.handle} ` : `@${m.author?.handle} `)
+                    const handle = m.author?.handle
+                    const name = m.author?.display_name
+                    if (editorRef.current && handle && name) {
+                      editorRef.current.insertMention(handle, name)
+                    }
                   }}
                   className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
                   title="Reply"
@@ -149,11 +156,10 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
                 </button>
               )}
             </div>
-            <p className="mt-1 whitespace-pre-wrap text-foreground/90">
-              {m.body.split(/(@[a-zA-Z0-9_]+)/g).map((part, i) => 
-                part.startsWith('@') ? <span key={i} className="text-primary font-medium">{part}</span> : part
-              )}
-            </p>
+            <div
+              className="mt-1 whitespace-pre-wrap text-foreground/90 prose prose-sm dark:prose-invert max-w-none prose-p:my-1"
+              dangerouslySetInnerHTML={{ __html: sanitize(m.body) }}
+            />
           </div>
         ))}
       </div>
@@ -165,24 +171,24 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
               <button
                 key={s}
                 onClick={() => setStance(s)}
-                className={`rounded px-2 py-1 text-xs tracking-wider uppercase ${
-                  stance === s
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`rounded px-2 py-1 text-xs tracking-wider uppercase ${stance === s
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 {s}
               </button>
             ))}
           </div>
-          <Textarea
+          <CommentEditor
+            ref={editorRef}
             value={body}
-            onChange={(e) => setBody(e.target.value)}
+            onChange={(html) => setBody(html)}
             placeholder="Add to the debate…"
-            rows={3}
-            maxLength={4000}
+            onSubmit={submit}
+            disabled={posting}
           />
-          <Button size="sm" onClick={submit} disabled={posting || !body.trim()}>
+          <Button size="sm" onClick={submit} disabled={posting || !body.trim() || body === "<p></p>"}>
             {posting ? "Posting…" : "Post"}
           </Button>
         </div>

@@ -1,9 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // PUBLIC (RLS-filtered): list rooms accessible to the caller for a piece
-export async function listRoomsForPiece(args: { data?: unknown } = {}) {
+export async function listRoomsForPiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
 
   const __handler = async ({
@@ -28,7 +29,7 @@ export async function listRoomsForPiece(args: { data?: unknown } = {}) {
   return await __handler({ data: args?.data as { content_object_id: string } })
 }
 
-export async function listMessages(args: { data?: unknown } = {}) {
+export async function listMessages(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
 
   const __handler = async ({ data }: { data: { room_id: string } }) => {
@@ -77,7 +78,7 @@ export async function listMessages(args: { data?: unknown } = {}) {
 }
 
 // AUTHOR: create room (only piece author per RLS)
-export async function createRoom(args: { data?: unknown } = {}) {
+export async function createRoom(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -159,7 +160,7 @@ export async function createRoom(args: { data?: unknown } = {}) {
   })
 }
 
-export async function deleteRoom(args: { data?: unknown } = {}) {
+export async function deleteRoom(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -192,7 +193,7 @@ export async function deleteRoom(args: { data?: unknown } = {}) {
 }
 
 // AUTHENTICATED: post message (RLS gates this further)
-export async function postMessage(args: { data?: unknown } = {}) {
+export async function postMessage(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -227,7 +228,7 @@ export async function postMessage(args: { data?: unknown } = {}) {
 }
 
 // AUTHOR: search own followers/following to invite (handle/display_name match)
-export async function searchInvitableUsers(args: { data?: unknown } = {}) {
+export async function searchInvitableUsers(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -278,7 +279,7 @@ export async function searchInvitableUsers(args: { data?: unknown } = {}) {
 }
 
 // PUBLIC: graph for an author (pieces + branches + relationships)
-export async function getAuthorGraph(args: { data?: unknown } = {}) {
+export async function getAuthorGraph(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
 
   const __handler = async ({ data }: { data: { author_id: string } }) => {

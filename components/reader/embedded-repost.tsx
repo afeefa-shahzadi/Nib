@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from "next/link"
 import { ReaderBody, type Block } from "@/components/block-renderer"
 import { PieceData, AuthorData } from "@/lib/types/content"
@@ -10,7 +11,7 @@ export function EmbeddedRepost({
 }: {
   piece: PieceData
   author: AuthorData | null
-  blocks: unknown[]
+  blocks: any[]
 }) {
   if (!piece) return null
 

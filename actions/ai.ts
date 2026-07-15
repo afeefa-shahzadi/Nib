@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
-import { generateText, type ModelMessage } from "ai"
+import { generateText, embed, type ModelMessage } from "ai"
 import { createOpenAI } from "@ai-sdk/openai"
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
@@ -15,6 +16,7 @@ async function callAI(
     model?: string
     apiKey?: string
     provider?: string
+    system?: string
   }
 ) {
   const provider = options?.provider || "mistral"
@@ -65,9 +67,13 @@ async function callAI(
   }
 
   try {
+    const systemMsg = options?.system || messages.find((m) => m.role === "system")?.content
+    const userMessages = messages.filter((m) => m.role !== "system")
+
     const { text, usage } = await generateText({
       model: aiModel,
-      messages: messages as ModelMessage[],
+      system: systemMsg,
+      messages: userMessages as ModelMessage[],
     })
 
     if (typeof text !== "string") throw new Error("AI returned no content")
@@ -90,7 +96,7 @@ async function callAI(
   }
 }
 
-type Mode = "skim" | "standard" | "expert" | "teach" | "debate"
+type Mode = "skim" | "standard" | "expert" | "teach" | "debate" | "eli5"
 
 const MODE_INSTRUCTION: Record<Mode, string> = {
   skim: "Produce a highly condensed, high-signal summary of the text in 1–2 sentences. Exclude all filler, jargon, and secondary details. Focus strictly on the primary thesis, core claim, and key takeaway to maximize scanning velocity for busy readers.",
@@ -102,9 +108,11 @@ const MODE_INSTRUCTION: Record<Mode, string> = {
     "Structure this block as an engaging pedagogical beat. First, lead with the essential key takeaway in bold. Second, provide a crystal-clear, intuitive explanation of the concept using a relatable analogy or step-by-step logic. Finally, conclude with a single, thought-provoking 'check-for-understanding' question to help solidify learning.",
   debate:
     "Synthesize the source content into a balanced, intellectually stimulating dialectic prompt. Articulate the strongest, steel-manned counter-argument to the text's core claim (2-3 sentences), followed immediately by a robust defense or synthesis that addresses the critique (2-3 sentences). Highlight the fundamental tension.",
+  eli5:
+    "Explain this concept as if I were a 5-year-old. Use extremely simple words, short sentences, and a very relatable everyday analogy. Remove all jargon, complex clauses, and assumed knowledge. The goal is pure, intuitive comprehension.",
 }
 
-export async function generateModeVariant(_args: { data?: unknown } = {}) {
+export async function generateModeVariant(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const {
     data: { user },
@@ -134,7 +142,7 @@ export async function generateModeVariant(_args: { data?: unknown } = {}) {
     data: {
       blockType?: string
       blockId?: string
-      mode: "skim" | "standard" | "expert" | "teach" | "debate"
+      mode: "skim" | "standard" | "expert" | "teach" | "debate" | "eli5"
       source: string
     }
   }) => {
@@ -180,13 +188,13 @@ export async function generateModeVariant(_args: { data?: unknown } = {}) {
     data: _args?.data as {
       blockType?: string
       blockId?: string
-      mode: "skim" | "standard" | "expert" | "teach" | "debate"
+      mode: "skim" | "standard" | "expert" | "teach" | "debate" | "eli5"
       source: string
     },
   })
 }
 
-export async function suggestPieceMeta(_args: { data?: unknown } = {}) {
+export async function suggestPieceMeta(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const {
     data: { user },
@@ -264,7 +272,7 @@ export async function suggestPieceMeta(_args: { data?: unknown } = {}) {
   })
 }
 
-export async function suggestCounterThesis(_args: { data?: unknown } = {}) {
+export async function suggestCounterThesis(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const {
     data: { user },
@@ -322,4 +330,120 @@ export async function suggestCounterThesis(_args: { data?: unknown } = {}) {
       thesis: string
     },
   })
+}
+
+// ---------- GRAPH SYNTHESIS & ADVANCED INTELLIGENCE ----------
+
+export async function calculateGraphCentrality(_args: { data?: any } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: { user } } = await supabaseAdmin.auth.getUser()
+  if (!user) throw new Error("Unauthorized")
+
+  const __handler = async ({ data }: { data: { pieceId: string, blocksText: string } }) => {
+    const { data: blocks } = await supabaseAdmin
+      .from("blocks")
+      .select("id, content")
+      .eq("content_object_id", data.pieceId)
+
+    if (!blocks || blocks.length === 0) return []
+
+    const blockList = blocks.map(b => `Block ID [${b.id}]: ${JSON.stringify(b.content)}`).join("\n\n")
+
+    const { text } = await callAI([
+      { role: "user", content: `Blocks:\n${blockList}` }
+    ], { system: "You are an advanced graph centrality algorithm. Analyze the following document blocks and determine how central/representative each block is to the overall thesis of the piece. Output a valid JSON array of objects, where each object has `blockId` (string - MUST match the provided Block ID exactly), `centralityScore` (number between 0.0 and 1.0), and `keyTheme` (string). Return ONLY the JSON array." })
+
+    try {
+      return JSON.parse(text.replace(/^```(?:json)?/i, "").replace(/```$/g, "").trim())
+    } catch {
+      return []
+    }
+  }
+  return await __handler({ data: _args?.data as { pieceId: string, blocksText: string } })
+}
+
+export async function suggestAutoLinks(_args: { data?: any } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: { user } } = await supabaseAdmin.auth.getUser()
+  if (!user) throw new Error("Unauthorized")
+
+  const __handler = async ({ data }: { data: { pieceId: string, blocksText: string } }) => {
+    const { text } = await callAI([
+      { role: "user", content: data.blocksText }
+    ], { system: "Extract 2-3 key thematic claims from this text as a valid JSON array of strings. ONLY output the JSON array." })
+
+    let claims: string[] = []
+    try {
+      claims = JSON.parse(text.replace(/^```(?:json)?/i, "").replace(/```$/g, "").trim())
+    } catch {
+      return []
+    }
+
+    const key = process.env.MISTRAL_API_KEY
+    if (!key) return []
+
+    const mistral = createMistral({ apiKey: key })
+    const results = []
+
+    for (const claim of claims) {
+      const { embedding } = await embed({ model: mistral.embedding("mistral-embed"), value: claim })
+      const { data: blocks, error } = await supabaseAdmin.rpc("match_blocks", {
+        query_embedding: embedding,
+        match_threshold: 0.5,
+        match_count: 5,
+      })
+
+      if (error) {
+        console.error("Match blocks error:", error)
+      }
+
+      if (blocks) {
+        for (const b of blocks) {
+          // Exclude blocks from the current piece
+          if (b.content_object_id !== data.pieceId) {
+            const { data: piece } = await supabaseAdmin.from("content_objects").select("slug").eq("id", b.content_object_id).single()
+            if (piece) {
+              results.push({
+                sourceText: claim,
+                targetPieceId: b.content_object_id,
+                targetSlug: piece.slug,
+                confidence: b.similarity || 0.8
+              })
+              break
+            }
+          }
+        }
+      }
+    }
+    return results
+  }
+  return await __handler({ data: _args?.data as { pieceId: string, blocksText: string } })
+}
+
+export async function suggestBundleCuration(_args: { data?: any } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: { user } } = await supabaseAdmin.auth.getUser()
+  if (!user) throw new Error("Unauthorized")
+
+  const __handler = async ({ data }: { data: { topic: string } }) => {
+    const { data: pieces } = await supabaseAdmin
+      .from("content_objects")
+      .select("id, title, summary")
+      .eq("author_id", user.id)
+      .eq("status", "published")
+
+    if (!pieces || pieces.length === 0) return { suggestedTitle: data.topic, suggestedPieces: [] }
+
+    const catalog = pieces.map(p => `ID: ${p.id} | Title: ${p.title} | Summary: ${p.summary}`).join("\n")
+    const { text } = await callAI([
+      { role: "user", content: `Topic: ${data.topic}\n\nPieces:\n${catalog}` }
+    ], { system: "You are an expert curator. Given a list of published pieces and a target topic, select the most relevant pieces to form a bundle. Output a valid JSON object with `suggestedTitle` (string) and `suggestedPieces` (array of objects with `id` and `title`). Return ONLY the JSON object." })
+
+    try {
+      return JSON.parse(text.replace(/^```(?:json)?/i, "").replace(/```$/g, "").trim())
+    } catch {
+      return { suggestedTitle: data.topic, suggestedPieces: [] }
+    }
+  }
+  return await __handler({ data: _args?.data as { topic: string } })
 }

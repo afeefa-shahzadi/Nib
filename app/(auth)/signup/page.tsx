@@ -12,6 +12,13 @@ import {
   RoleBadge,
   type AccountRole,
 } from "@/components/auth/role-step"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { toast } from "sonner"
 import Link from "next/link"
 
@@ -19,16 +26,20 @@ function SignupPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const redirect = searchParams?.get("redirect")
-  const [role, setRole] = useState<AccountRole | null>(null)
-  const [displayName, setDisplayName] = useState("")
-  const [handle, setHandle] = useState("")
+  
+  const initialRoleParam = searchParams?.get("role")
+  const validRoles: AccountRole[] = ["reader", "creator", "organization"]
+  const initialRole = validRoles.includes(initialRoleParam as AccountRole) ? (initialRoleParam as AccountRole) : null
+  
+  const [role, setRole] = useState<AccountRole | null>(initialRole)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [dateOfBirth, setDateOfBirth] = useState("")
   const [orgType, setOrgType] = useState("educational_institution")
+  const [otherOrgType, setOtherOrgType] = useState("")
   const [loading, setLoading] = useState(false)
 
-  const destination = redirect || (role === "reader" ? "/feed" : "/studio")
+  const planParam = searchParams?.get("plan")
+  const destination = redirect || (planParam ? `/pricing?checkout=${planParam}` : role === "reader" ? "/feed" : "/studio")
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
@@ -41,14 +52,13 @@ function SignupPageContent() {
     e.preventDefault()
     if (!role) return
     setLoading(true)
-    const cleanHandle = handle.toLowerCase().replace(/[^a-z0-9_]/g, "")
+    const base = email.split("@")[0]
+    const cleanHandle = base.replace(/[^a-z0-9_]/gi, "").toLowerCase() + Math.floor(Math.random() * 10000)
     
-    const metaData: Record<string, string> = { display_name: displayName, handle: cleanHandle, role }
+    const metaData: Record<string, string> = { display_name: base, handle: cleanHandle, role }
     if (role === "organization") {
-      metaData.org_name = displayName
-      metaData.org_type = orgType
-    } else if (dateOfBirth) {
-      metaData.date_of_birth = dateOfBirth
+      metaData.org_name = base
+      metaData.org_type = orgType === "other" ? otherOrgType : orgType
     }
     
     const { error } = await supabase.auth.signUp({
@@ -110,58 +120,42 @@ function SignupPageContent() {
               </div>
 
               <form onSubmit={onSubmit} className="space-y-4">
-                <div>
-                  <Label htmlFor="dn">
-                    {isOrg ? "Organization Name" : isAuthor ? "Display name" : "Your name"}
-                  </Label>
-                  <Input
-                    id="dn"
-                    required
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                  />
-                </div>
                 {isOrg && (
-                  <div>
-                    <Label htmlFor="orgType">Organization Type</Label>
-                    <select
-                      id="orgType"
-                      required
-                      value={orgType}
-                      onChange={(e) => setOrgType(e.target.value)}
-                      className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 mt-1"
-                    >
-                      <option value="educational_institution">Educational Institution</option>
-                      <option value="business">Business</option>
-                      <option value="standard">Standard</option>
-                    </select>
+                  <div className="space-y-4">
+                    <div>
+                      <Label htmlFor="orgType">Organization Type</Label>
+                      <Select
+                        value={orgType}
+                        onValueChange={(val) => setOrgType(val)}
+                      >
+                        <SelectTrigger className="mt-1">
+                          <SelectValue placeholder="Select type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="educational_institution">Educational Institution</SelectItem>
+                          <SelectItem value="business">Business</SelectItem>
+                          <SelectItem value="non_profit">Non-Profit</SelectItem>
+                          <SelectItem value="government">Government</SelectItem>
+                          <SelectItem value="standard">Standard</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {orgType === "other" && (
+                      <div>
+                        <Label htmlFor="otherOrgType">Please specify</Label>
+                        <Input
+                          id="otherOrgType"
+                          required
+                          value={otherOrgType}
+                          onChange={(e) => setOtherOrgType(e.target.value)}
+                          className="mt-1"
+                          placeholder="e.g. Research Lab"
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
-                {!isOrg && (
-                  <div>
-                    <Label htmlFor="dob">Date of Birth</Label>
-                    <Input
-                      id="dob"
-                      type="date"
-                      required
-                      value={dateOfBirth}
-                      onChange={(e) => setDateOfBirth(e.target.value)}
-                      className="mt-1 block w-full"
-                    />
-                  </div>
-                )}
-                <div>
-                  <Label htmlFor="hd">Handle</Label>
-                  <Input
-                    id="hd"
-                    required
-                    placeholder={
-                      isOrg ? "e.g. mit_media_lab" : isAuthor ? "e.g. ada_lovelace" : "Pick a username"
-                    }
-                    value={handle}
-                    onChange={(e) => setHandle(e.target.value)}
-                  />
-                </div>
                 <div>
                   <Label htmlFor="em">Email</Label>
                   <Input

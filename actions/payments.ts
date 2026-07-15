@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createHmac, timingSafeEqual } from "crypto"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -33,7 +34,7 @@ async function rzFetch(path: string, init: RequestInit = {}) {
 }
 
 // ============== Create one-time order (bundle / piece / tip) ==============
-export async function createRazorpayOrder(args: { data?: unknown } = {}) {
+export async function createRazorpayOrder(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -146,7 +147,7 @@ export async function createRazorpayOrder(args: { data?: unknown } = {}) {
 }
 
 // ============== Verify checkout signature & mark paid ==============
-export async function verifyRazorpayPayment(args: { data?: unknown } = {}) {
+export async function verifyRazorpayPayment(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -237,7 +238,7 @@ async function ensureTierPlan(tierId: string) {
 }
 
 export async function createRazorpaySubscription(
-  args: { data?: unknown } = {}
+  args: { data?: any } = {}
 ) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()

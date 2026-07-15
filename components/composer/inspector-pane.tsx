@@ -23,14 +23,14 @@ interface Props {
   onApplyVariant: (mode: ReadingMode) => void
 }
 
-const SEMANTIC_ROLES = [
-  "",
+// Fix #10: sourced from canonical BlockKind to prevent out-of-sync values like "context"/"method"
+// that don't exist in the type system and won't round-trip from the DB correctly.
+const SEMANTIC_ROLES: (string | null)[] = [
+  null,
   "thesis",
   "evidence",
   "counter",
   "footnote",
-  "context",
-  "method",
 ]
 
 export function InspectorPane({
@@ -99,9 +99,9 @@ export function InspectorPane({
           <Tag className="size-3" /> Semantic role
         </p>
         <Select
-          value={block.semanticRole || "empty"}
+          value={block.semanticRole ?? "__none__"}
           onValueChange={(v) =>
-            onUpdate({ semanticRole: v === "empty" ? null : v })
+            onUpdate({ semanticRole: v === "__none__" ? null : v })
           }
         >
           <SelectTrigger className="h-8 w-full rounded border border-border bg-background px-2 text-xs">
@@ -109,8 +109,8 @@ export function InspectorPane({
           </SelectTrigger>
           <SelectContent>
             {SEMANTIC_ROLES.map((r) => (
-              <SelectItem key={r || "empty"} value={r || "empty"}>
-                {r || "— none —"}
+              <SelectItem key={r ?? "__none__"} value={r ?? "__none__"}>
+                {r ?? "— none —"}
               </SelectItem>
             ))}
           </SelectContent>
@@ -127,6 +127,20 @@ export function InspectorPane({
             checked={block.monetizationEligible}
             onChange={(e) =>
               onUpdate({ monetizationEligible: e.target.checked })
+            }
+          />
+        </label>
+      </div>
+      <div>
+        <label className="flex items-center justify-between gap-2 rounded border border-border px-2 py-1.5 mt-2">
+          <span className="flex items-center gap-1.5 text-xs text-destructive">
+            <Eye className="size-3" /> Flag as NSFW
+          </span>
+          <input
+            type="checkbox"
+            checked={block.isNsfw || false}
+            onChange={(e) =>
+              onUpdate({ isNsfw: e.target.checked })
             }
           />
         </label>
@@ -148,10 +162,10 @@ export function InspectorPane({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-6 text-[11px]"
+                        className="h-6 text-[10px]"
                         onClick={() => onApplyVariant(m)}
                       >
-                        Apply
+                        Review
                       </Button>
                     )}
                     <Button

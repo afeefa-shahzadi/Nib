@@ -1,10 +1,11 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { awardAnnotationUpvotePoints } from "@/actions/gamification"
 
 // ============== ANNOTATION UPVOTES ==============
-export async function upvoteAnnotation(args: { data?: unknown } = {}) {
+export async function upvoteAnnotation(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -49,7 +50,7 @@ export async function upvoteAnnotation(args: { data?: unknown } = {}) {
   })
 }
 
-export async function removeUpvote(args: { data?: unknown } = {}) {
+export async function removeUpvote(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -78,7 +79,7 @@ export async function removeUpvote(args: { data?: unknown } = {}) {
   })
 }
 
-export async function listAnnotationUpvotes(args: { data?: unknown } = {}) {
+export async function listAnnotationUpvotes(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 
@@ -100,7 +101,7 @@ export async function listAnnotationUpvotes(args: { data?: unknown } = {}) {
 }
 
 // ============== COLLECTIONS ==============
-export async function createCollection(args: { data?: unknown } = {}) {
+export async function createCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -143,7 +144,7 @@ export async function createCollection(args: { data?: unknown } = {}) {
   })
 }
 
-export async function addToCollection(args: { data?: unknown } = {}) {
+export async function addToCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -182,7 +183,7 @@ export async function addToCollection(args: { data?: unknown } = {}) {
   })
 }
 
-export async function removeFromCollection(args: { data?: unknown } = {}) {
+export async function removeFromCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -254,7 +255,7 @@ export async function listPublicCollections() {
   return await __handler()
 }
 
-export async function getCollection(args: { data?: unknown } = {}) {
+export async function getCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 

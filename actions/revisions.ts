@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
-export async function listRevisionsForPiece(args: { data?: unknown } = {}) {
+export async function listRevisionsForPiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -33,7 +34,7 @@ export async function listRevisionsForPiece(args: { data?: unknown } = {}) {
   })
 }
 
-export async function restoreBlockRevision(args: { data?: unknown } = {}) {
+export async function restoreBlockRevision(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {

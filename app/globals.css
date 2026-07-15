@@ -169,6 +169,15 @@
     color: var(--foreground);
   }
 
+  /* Tiptap Placeholder */
+  .ProseMirror p.is-editor-empty:first-child::before {
+    color: var(--color-muted-foreground);
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+  }
+
   /* Global Scrollbar Styling */
   ::-webkit-scrollbar {
     width: 8px;
@@ -237,3 +246,67 @@
     background: var(--color-muted-foreground);
   }
 }
+/* Driver.js Theme Overrides */
+.theme-driver-popover {
+  --driver-popover-bg: var(--color-background);
+  --driver-popover-text: var(--color-foreground);
+  --driver-popover-border-color: var(--color-border);
+  background: var(--color-background) !important;
+  color: var(--color-foreground) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1) !important;
+}
+.theme-driver-popover .driver-popover-title {
+  font-family: var(--font-display) !important;
+  font-weight: 600 !important;
+}
+.theme-driver-popover .driver-popover-description {
+  color: var(--color-muted-foreground) !important;
+}
+.theme-driver-popover .driver-popover-footer button {
+  font-family: var(--font-sans) !important;
+  border-radius: var(--radius-md) !important;
+  font-weight: 500 !important;
+  text-shadow: none !important;
+}
+.theme-driver-popover .driver-popover-next-btn {
+  background: var(--color-primary) !important;
+  color: var(--color-primary-foreground) !important;
+  border-color: var(--color-primary) !important;
+}
+.theme-driver-popover .driver-popover-prev-btn, .theme-driver-popover .driver-popover-close-btn {
+  color: var(--color-muted-foreground) !important;
+  background: transparent !important;
+  border-color: var(--color-border) !important;
+}
+.theme-driver-popover .driver-popover-progress-text {
+  color: var(--color-muted-foreground) !important;
+}
+
+
+.collaboration-cursor__caret {
+  border-left: 1px solid #0d0d0d;
+  border-right: 1px solid #0d0d0d;
+  margin-left: -1px;
+  margin-right: -1px;
+  pointer-events: none;
+  position: relative;
+  word-break: normal;
+}
+
+.collaboration-cursor__label {
+  border-radius: 3px 3px 3px 0;
+  color: #0d0d0d;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  left: -1px;
+  line-height: normal;
+  padding: 0.1rem 0.3rem;
+  position: absolute;
+  top: -1.4em;
+  user-select: none;
+  white-space: nowrap;
+}
+

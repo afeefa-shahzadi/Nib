@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { sendPublishEmail } from "@/lib/email"
@@ -48,7 +49,7 @@ export async function GET(request: Request) {
 
     // 2. Process each piece
     for (const piece of readyPieces) {
-      const authorDetails = piece.author as unknown as {
+      const authorDetails = piece.author as any as {
         display_name: string
         handle: string
       } | null

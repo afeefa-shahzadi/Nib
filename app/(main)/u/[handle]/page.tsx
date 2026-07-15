@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { getAuthorByHandle } from "@/actions/content"
 import { getProfileRecommendations } from "@/actions/network"
 import AuthorClient from "./author-client"
@@ -19,10 +20,10 @@ export default async function AuthorPage({
   return (
     <AuthorClient
       author={data.author}
-      pieces={data.pieces as unknown as Piece[]}
-      tiers={data.tiers as unknown as TierItem[]}
+      pieces={data.pieces as any as Piece[]}
+      tiers={data.tiers as any as TierItem[]}
       recommendations={
-        recommendations as unknown as Array<{
+        recommendations as any as Array<{
           id: string
           blurb: string | null
           profiles: {

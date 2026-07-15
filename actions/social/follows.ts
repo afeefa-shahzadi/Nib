@@ -1,9 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // ---------- FOLLOW: counts + status ----------
-export async function getFollowStatus(args: { data?: unknown } = {}) {
+export async function getFollowStatus(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 
@@ -17,7 +18,7 @@ export async function getFollowStatus(args: { data?: unknown } = {}) {
   return await __handler({ data: args?.data as { author_id: string } })
 }
 
-export async function isFollowing(args: { data?: unknown } = {}) {
+export async function isFollowing(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -47,7 +48,7 @@ export async function isFollowing(args: { data?: unknown } = {}) {
   })
 }
 
-export async function followAuthor(args: { data?: unknown } = {}) {
+export async function followAuthor(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -129,7 +130,7 @@ export async function followAuthor(args: { data?: unknown } = {}) {
   })
 }
 
-export async function unfollowAuthor(args: { data?: unknown } = {}) {
+export async function unfollowAuthor(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -163,7 +164,7 @@ export async function unfollowAuthor(args: { data?: unknown } = {}) {
 }
 
 // ---------- FOLLOW: list followers / following ----------
-export async function listFollowers(args: { data?: unknown } = {}) {
+export async function listFollowers(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 
@@ -196,7 +197,7 @@ export async function listFollowers(args: { data?: unknown } = {}) {
   return await __handler({ data: args?.data as { author_id: string } })
 }
 
-export async function listFollowing(args: { data?: unknown } = {}) {
+export async function listFollowing(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 

@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 
 import { createAdminClient } from "@/lib/supabase/server"
 
-export async function addRecommendation(_args: { data?: unknown } = {}) {
+export async function addRecommendation(_args: { data?: any } = {}) {
   const data = _args.data as { recommendedId: string; blurb?: string }
   const recommendedId = data.recommendedId
   const blurb = data.blurb
@@ -32,7 +33,7 @@ export async function addRecommendation(_args: { data?: unknown } = {}) {
   return { success: true }
 }
 
-export async function removeRecommendation(_args: { data?: unknown } = {}) {
+export async function removeRecommendation(_args: { data?: any } = {}) {
   const data = _args.data as { recommendedId: string }
   const recommendedId = data.recommendedId
 

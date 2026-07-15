@@ -1,6 +1,6 @@
 "use client"
 
-import { FX, useCurrency, type CurrencyCode } from "@/lib/currency"
+import { FX_PPP, useCurrency, type CurrencyCode } from "@/lib/currency"
 import {
   Select,
   SelectContent,
@@ -21,7 +21,7 @@ export function CurrencySelector({ className = "" }: { className?: string }) {
           <SelectValue placeholder="Currency" />
         </SelectTrigger>
         <SelectContent>
-          {Object.entries(FX).map(([c, info]) => (
+          {Object.entries(FX_PPP).map(([c, info]) => (
             <SelectItem key={c} value={c} className="text-xs">
               {c} · {info.symbol}
             </SelectItem>

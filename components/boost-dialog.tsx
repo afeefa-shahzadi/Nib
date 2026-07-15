@@ -17,6 +17,7 @@ import { createBoostOrder, verifyBoostPayment } from "@/actions/monetization"
 import { useRazorpayCheckout } from "@/hooks/use-razorpay-checkout"
 import { Rocket } from "lucide-react"
 import { toast } from "sonner"
+import { useCurrency } from "@/lib/currency"
 
 const PRESETS = [
   { label: "Spark", rupees: 20, hours: 6 },
@@ -35,6 +36,7 @@ export function BoostDialog({
   const create = createBoostOrder
   const verify = verifyBoostPayment
   const { openCheckout } = useRazorpayCheckout()
+  const { code } = useCurrency()
   const [open, setOpen] = useState(false)
   const [rupees, setRupees] = useState(50)
   const [hours, setHours] = useState(12)
@@ -50,6 +52,7 @@ export function BoostDialog({
           contentObjectId,
           amountPaise: rupees * 100,
           durationHours: hours,
+          currency: code,
         },
       })
       await openCheckout({

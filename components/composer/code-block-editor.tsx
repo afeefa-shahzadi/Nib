@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
 import { useState } from "react"
@@ -19,6 +20,16 @@ interface CodeBlockEditorProps {
   text?: string
   files?: CodeFile[]
   onChange: (patch: { lang?: string; text?: string; files?: CodeFile[] }) => void
+}
+
+const langFullNames: Record<string, string> = {
+  typescript: "TypeScript", javascript: "JavaScript", python: "Python", rust: "Rust", go: "Go",
+  c: "C", cpp: "C++", java: "Java", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", bash: "Bash"
+}
+
+const langShortNames: Record<string, string> = {
+  typescript: "TS", javascript: "JS", python: "Py", rust: "Rs", go: "Go",
+  c: "C", cpp: "C++", java: "Java", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", bash: "Bash"
 }
 
 export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: CodeBlockEditorProps) {
@@ -173,7 +184,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
         setOutput({ stdout: "", stderr: res.error || "Failed to execute." })
         setOutputTab("console")
       }
-    } catch (e: unknown) {
+    } catch (e: any) {
       setOutput({ stdout: "", stderr: e instanceof Error ? e.message : "Execution error" })
       setOutputTab("console")
     } finally {
@@ -256,8 +267,8 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
   return (
     <div className="space-y-0 overflow-y-auto max-h-125 relative rounded-md border border-border">
       {/* Header Tabs */}
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted/90 backdrop-blur-md px-2 py-1.5">
-        <div className="flex items-center gap-1 overflow-x-auto">
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-muted/90 backdrop-blur-md px-1 sm:px-2 py-1.5 overflow-hidden">
+        <div className="flex flex-1 min-w-0 items-center gap-1 overflow-x-auto no-scrollbar">
           {files.map((f, i) => (
             <div
               key={i}
@@ -269,7 +280,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
                 <input 
                   value={f.name}
                   onChange={(e) => updateActiveFile({ name: e.target.value })}
-                  className="bg-transparent focus:outline-none w-20 text-[11px]"
+                  className="bg-transparent focus:outline-none w-16 sm:w-20 text-[11px]"
                   placeholder="filename"
                   onClick={(e) => e.stopPropagation()}
                 />
@@ -278,7 +289,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
               )}
               {files.length > 1 && (
                 <button
-                  className="opacity-0 group-hover:opacity-100 p-0.5 hover:bg-accent rounded"
+                  className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-0.5 hover:bg-accent rounded transition-opacity"
                   onClick={(e) => { e.stopPropagation(); removeFile(i); }}
                 >
                   <X className="size-3" />
@@ -292,13 +303,16 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
         </div>
 
         {/* Action Right */}
-        <div className="flex shrink-0 items-center gap-2 pl-2 border-l border-border/50 ml-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2 pl-1 sm:pl-2 border-l border-border/50 ml-1 sm:ml-2">
           <Select
             value={activeFile?.lang || "typescript"}
             onValueChange={(val) => updateActiveFile({ lang: val })}
           >
-            <SelectTrigger className="h-6 w-25 border bg-transparent text-[11px] shadow-none focus:ring-1">
-              <SelectValue placeholder="Language" />
+            <SelectTrigger className="h-6 w-14 sm:w-24 px-1.5 sm:px-3 border bg-transparent text-[11px] shadow-none focus:ring-1 overflow-hidden text-ellipsis whitespace-nowrap">
+              <SelectValue placeholder="Language">
+                <span className="sm:hidden">{langShortNames[(activeFile?.lang || "typescript").toLowerCase()] || activeFile?.lang || "TS"}</span>
+                <span className="hidden sm:inline">{langFullNames[(activeFile?.lang || "typescript").toLowerCase()] || activeFile?.lang || "TypeScript"}</span>
+              </SelectValue>
             </SelectTrigger>
             <SelectContent className="h-60" sideOffset={2} align="start">
               <SelectItem value="typescript">TypeScript</SelectItem>
@@ -331,12 +345,12 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             <Button
               size="sm"
               variant="secondary"
-              className="h-6 px-2 text-[10px]"
+              className="h-6 px-1.5 sm:px-2 text-[10px]"
               onClick={handleRun}
               disabled={isRunning || !activeFile?.content.trim()}
             >
-              {isRunning ? <Loader2 className="mr-1 size-3 animate-spin" /> : <Play className="mr-1 size-3" />}
-              {isRunning ? "Running" : "Run"}
+              {isRunning ? <Loader2 className="sm:mr-1 size-3 animate-spin" /> : <Play className="sm:mr-1 size-3" />}
+              <span className="hidden sm:inline">{isRunning ? "Running" : "Run"}</span>
             </Button>
           )}
         </div>

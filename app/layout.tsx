@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { Fraunces, Inter, JetBrains_Mono } from "next/font/google"
 import { Toaster } from "@/components/ui/sonner"
 import { Providers } from "./providers"
+import { CookieConsent } from "@/components/cookie-consent"
 import "./globals.css"
 
 const inter = Inter({
@@ -54,6 +55,7 @@ export default function RootLayout({
     >
       <body>
         <Providers>{children}</Providers>
+        <CookieConsent />
         <Toaster richColors closeButton />
       </body>
     </html>

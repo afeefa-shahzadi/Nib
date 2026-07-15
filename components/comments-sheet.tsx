@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import {
   Sheet,
   SheetContent,
@@ -13,28 +14,26 @@ import { supabase } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import Link from "next/link"
 import { sanitize } from "./block-renderer"
-import { CommentEditor } from "./composer/comment-editor"
+import { CommentEditor, type CommentEditorRef } from "./composer/comment-editor"
 import { BookOpen } from "lucide-react"
+import { formatRelativeTime } from "@/lib/utils"
 
-type CommentData = {
-  id: string
-  body: string
-  created_at: string
-  parent_id?: string | null
-  author?: { handle: string; display_name: string } | null
-  sources?: { title: string; url: string }[] | null
-}
+import { CommentActions, type CommentData } from "./comment-actions"
 
 export function CommentsSheet({
   pieceId,
   open,
   onOpenChange,
   authed,
+  viewerId,
+  pieceAuthorId,
 }: {
   pieceId: string
   open: boolean
   onOpenChange: (open: boolean) => void
   authed: boolean
+  viewerId?: string | null
+  pieceAuthorId?: string | null
 }) {
   const [comments, setComments] = useState<CommentData[]>([])
   const [loading, setLoading] = useState(false)
@@ -42,6 +41,9 @@ export function CommentsSheet({
   const [body, setBody] = useState("")
   const [posting, setPosting] = useState(false)
   const [replyingTo, setReplyingTo] = useState<string | null>(null)
+  const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({})
+  
+  const editorRef = useRef<CommentEditorRef>(null)
 
   if (open !== prevOpen) {
     setPrevOpen(open)
@@ -55,7 +57,7 @@ export function CommentsSheet({
     if (open) {
       listComments({ data: { piece_id: pieceId } })
         .then((data) => {
-          if (active) setComments(data as unknown as CommentData[])
+          if (active) setComments(data as any as CommentData[])
         })
         .catch(() => {})
         .finally(() => {
@@ -74,7 +76,7 @@ export function CommentsSheet({
           },
           () => {
             listComments({ data: { piece_id: pieceId } }).then((data) => {
-              if (active) setComments(data as unknown as CommentData[])
+              if (active) setComments(data as any as CommentData[])
             })
           }
         )
@@ -87,24 +89,32 @@ export function CommentsSheet({
     }
   }, [open, pieceId])
 
-  async function submit(parentId?: string) {
+  async function submit() {
     if (!body.trim()) return
     setPosting(true)
     const val = body.trim()
     try {
-      await postComment({ data: { piece_id: pieceId, body: val, parent_id: parentId } })
+      await postComment({ data: { piece_id: pieceId, body: val, parent_id: replyingTo ?? undefined } })
       setBody("")
       setReplyingTo(null)
-      const refreshed = await listComments({ data: { piece_id: pieceId } }) as unknown as CommentData[]
+      const refreshed = await listComments({ data: { piece_id: pieceId } }) as any as CommentData[]
       setComments(refreshed)
-    } catch (e: unknown) {
+    } catch (e: any) {
       toast.error(e instanceof Error ? e.message : "Error posting comment")
     } finally {
       setPosting(false)
     }
   }
 
-  const rootComments = comments.filter(c => !c.parent_id)
+  // Sort root comments by upvotes, then by newest
+  const rootComments = comments.filter(c => !c.parent_id).sort((a, b) => {
+    const upA = a.upvotes ?? 0
+    const upB = b.upvotes ?? 0
+    if (upB !== upA) return upB - upA
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  })
+
+  // Group children and sort them by oldest first (like Instagram replies)
   const childrenMap = new Map<string, CommentData[]>()
   for (const c of comments) {
     if (c.parent_id) {
@@ -112,9 +122,14 @@ export function CommentsSheet({
       childrenMap.get(c.parent_id)!.push(c)
     }
   }
+  for (const list of childrenMap.values()) {
+    list.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+  }
 
   function renderComment(c: CommentData, depth: number = 0) {
     const children = childrenMap.get(c.id) || []
+    const isExpanded = expandedReplies[c.id]
+    
     return (
       <div key={c.id} className={`space-y-1 ${depth > 0 ? "ml-4 pl-4 border-l border-border" : ""}`}>
         <div className="flex items-center justify-between gap-2">
@@ -129,17 +144,9 @@ export function CommentsSheet({
               )}
             </span>
             <span className="text-xs text-muted-foreground">
-              {new Date(c.created_at).toLocaleDateString()}
+              {formatRelativeTime(c.created_at)}
             </span>
           </div>
-          {authed && (
-            <Button variant="ghost" size="sm" className="h-6 text-xs px-2" onClick={() => {
-                setReplyingTo(replyingTo === c.id ? null : c.id)
-                setBody("")
-            }}>
-                {replyingTo === c.id ? "Cancel" : "Reply"}
-            </Button>
-          )}
         </div>
         <div 
           className="text-sm text-foreground/90 whitespace-pre-wrap prose prose-sm dark:prose-invert max-w-none prose-p:my-1" 
@@ -163,28 +170,53 @@ export function CommentsSheet({
             ))}
           </div>
         )}
+
+        <CommentActions
+          comment={c}
+          viewerId={viewerId}
+          pieceAuthorId={pieceAuthorId}
+          onDeleted={() => {
+            setComments(comments.filter(x => x.id !== c.id))
+          }}
+          onRefresh={() => {
+            listComments({ data: { piece_id: pieceId } }).then((data) => {
+              setComments(data as any as CommentData[])
+            })
+          }}
+          onReply={authed ? () => {
+            setReplyingTo(replyingTo === c.id ? null : c.id)
+            if (replyingTo !== c.id && c.author?.handle) {
+              setTimeout(() => {
+                editorRef.current?.insertMention(c.author!.handle, c.author!.handle)
+              }, 50)
+            }
+          } : undefined}
+        />
         
-        {replyingTo === c.id && (
-           <div className="pt-2">
-              <CommentEditor
-                placeholder="Write a reply..."
-                value={body}
-                onChange={(html) => setBody(html)}
-                onSubmit={() => submit(c.id)}
-                disabled={posting}
-              />
-              <div className="flex justify-end gap-2 mt-2">
-                <Button variant="ghost" size="sm" onClick={() => { setReplyingTo(null); setBody("") }}>Cancel</Button>
-                <Button size="sm" disabled={!body.trim() || posting} onClick={() => submit(c.id)}>
-                  {posting ? "Posting..." : "Reply"}
-                </Button>
-              </div>
-           </div>
-        )}
+
         
         {children.length > 0 && (
-          <div className="mt-3 space-y-4">
-             {children.map(child => renderComment(child, depth + 1))}
+          <div className="mt-2 space-y-3">
+            {!isExpanded ? (
+              <button 
+                onClick={() => setExpandedReplies(prev => ({ ...prev, [c.id]: true }))}
+                className="text-xs font-semibold text-muted-foreground flex items-center gap-2 hover:text-foreground transition-colors ml-4"
+              >
+                <div className="w-6 h-px bg-border" />
+                View replies ({children.length})
+              </button>
+            ) : (
+              <>
+                {children.map(child => renderComment(child, depth + 1))}
+                <button 
+                  onClick={() => setExpandedReplies(prev => ({ ...prev, [c.id]: false }))}
+                  className="text-xs font-semibold text-muted-foreground flex items-center gap-2 mt-2 hover:text-foreground transition-colors ml-4"
+                >
+                  <div className="w-6 h-px bg-border" />
+                  Hide replies
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -210,17 +242,23 @@ export function CommentsSheet({
 
         <div className="pt-4 border-t border-border mt-auto">
           {authed ? (
-            <div className="space-y-3">
+            <div className="space-y-3 sheet-comment-editor">
               <CommentEditor
-                placeholder={replyingTo ? "Write a reply above..." : "What are your thoughts?"}
-                value={!replyingTo ? body : ""}
-                onChange={(html) => { if (!replyingTo) setBody(html) }}
+                ref={editorRef}
+                placeholder={replyingTo ? "Write a reply..." : "What are your thoughts?"}
+                value={body}
+                onChange={(html) => setBody(html)}
                 onSubmit={() => submit()}
-                disabled={!!replyingTo || posting}
+                disabled={posting}
               />
-              <div className="flex justify-end">
-                <Button size="sm" disabled={!!replyingTo || !body.trim() || posting} onClick={() => submit()}>
-                  {posting && !replyingTo ? "Posting..." : "Respond"}
+              <div className="flex justify-end gap-2">
+                {replyingTo && (
+                  <Button variant="ghost" size="sm" onClick={() => { setReplyingTo(null); setBody("") }}>
+                    Cancel
+                  </Button>
+                )}
+                <Button size="sm" disabled={!body.trim() || posting} onClick={() => submit()}>
+                  {posting ? "Posting..." : (replyingTo ? "Reply" : "Respond")}
                 </Button>
               </div>
             </div>

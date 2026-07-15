@@ -18,5 +18,6 @@ export {
 export {
   createPieceVersion,
   listPieceVersions,
+  getPieceVersion,
   restorePieceVersion,
 } from "./creator/versions"

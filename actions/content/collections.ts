@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
@@ -64,7 +65,7 @@ export async function ensurePersonalCollection() {
   return await __handler({ context })
 }
 
-export async function savePiece(args: { data?: unknown } = {}) {
+export async function savePiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -118,7 +119,7 @@ export async function savePiece(args: { data?: unknown } = {}) {
   })
 }
 
-export async function unsavePiece(args: { data?: unknown } = {}) {
+export async function unsavePiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -147,7 +148,7 @@ export async function unsavePiece(args: { data?: unknown } = {}) {
   })
 }
 
-export async function isSaved(args: { data?: unknown } = {}) {
+export async function isSaved(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {

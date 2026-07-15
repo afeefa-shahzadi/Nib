@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 import { getStudioStats, getRecentActivity, getMyRole } from "@/actions/content"
 import { getFollowingFeed, listFollowing } from "@/actions/social"
+import { getAllMyHighlights } from "@/actions/highlights"
 import { createClient } from "@/lib/supabase/server"
 import { AuthorDashboardClient } from "./author-dashboard-client"
 import { ReaderDashboardClient } from "./reader-dashboard-client"
@@ -21,14 +22,16 @@ async function ReaderDashboardServer() {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const [feed, follows] = await Promise.all([
+  const [feed, follows, highlights] = await Promise.all([
     getFollowingFeed(),
-    listFollowing({ data: { follower_id: user?.id } })
+    listFollowing({ data: { follower_id: user?.id } }),
+    getAllMyHighlights()
   ])
   return (
     <ReaderDashboardClient
       feed={feed}
       follows={follows}
+      highlights={highlights}
     />
   )
 }

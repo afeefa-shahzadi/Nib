@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Suspense } from "react"
 import { notFound } from "next/navigation"
 import { getPieceBySlug } from "@/actions/content"
@@ -7,7 +8,11 @@ import { listActiveBoosts } from "@/actions/monetization/payments"
 import { getMyAccess } from "@/actions/payments"
 import { tryGetViewerId } from "@/actions/content/helpers"
 import { getMyProfile } from "@/actions/content"
+import { getMyHighlights } from "@/actions/highlights"
+import { listComments } from "@/actions/comments"
 import { ReaderClient } from "./reader-client"
+import { Button } from "@/components/ui/button"
+import Link from "next/link"
 
 export default async function ReaderPage({
   params,
@@ -26,7 +31,7 @@ export default async function ReaderPage({
   const isFree = !res.blocks.some((b: Record<string, unknown>) => b.monetization_eligible === true)
   const shouldFetchBoosts = isFree && !res.piece.sponsorship_enabled
 
-  const [rooms, related, boosts, accessData, savedData, profileData] = await Promise.all([
+  const [rooms, related, boosts, accessData, savedData, profileData, highlights, allComments] = await Promise.all([
     listRoomsForPiece({ data: { content_object_id: res.piece.id } }).catch(
       () => []
     ),
@@ -45,6 +50,10 @@ export default async function ReaderPage({
     viewerId
       ? getMyProfile().catch(() => null)
       : Promise.resolve(null),
+    viewerId
+      ? getMyHighlights(res.piece.id).catch(() => [])
+      : Promise.resolve([]),
+    listComments({ data: { piece_id: res.piece.id } }).catch(() => [])
   ])
 
   let isAdult = false
@@ -82,6 +91,26 @@ export default async function ReaderPage({
     datePublished: res.piece.published_at || res.piece.created_at,
   }
 
+  if (res.piece.is_nsfw && !isAdult) {
+    return (
+      <div className="flex min-h-[80vh] flex-col items-center justify-center p-4">
+        <div className="text-center">
+          <span className="text-6xl mb-4 block">🔞</span>
+          <h1 className="font-display text-3xl mb-2 text-foreground">Content Restricted</h1>
+          <p className="text-muted-foreground mb-6 max-w-md mx-auto">
+            This piece has been marked as containing explicit content. 
+            {hasDob 
+              ? " You must be 18 or older to view this." 
+              : " Please set your Date of Birth in your profile settings to confirm your age."}
+          </p>
+          <Button asChild variant="default">
+            <Link href="/settings">Update Settings</Link>
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <>
       <script
@@ -99,10 +128,12 @@ export default async function ReaderPage({
           viewerHasAccess={hasAccess}
           isAdult={isAdult}
           hasDob={hasDob}
-          initialRooms={rooms as unknown as Parameters<typeof ReaderClient>[0]["initialRooms"]}
-          initialRelated={related as unknown as Parameters<typeof ReaderClient>[0]["initialRelated"]}
+          initialRooms={rooms as any as Parameters<typeof ReaderClient>[0]["initialRooms"]}
+          initialRelated={related as any as Parameters<typeof ReaderClient>[0]["initialRelated"]}
           initialBoosts={boosts as Record<string, unknown>[]}
           initialSaved={savedData.saved}
+          initialHighlights={highlights}
+          initialComments={allComments as any[]}
           originalPiece={res.originalPiece}
           originalAuthor={res.originalAuthor}
           originalBlocks={res.originalBlocks}

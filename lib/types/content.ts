@@ -307,6 +307,7 @@ export interface RelatedPiece {
   summary: string | null
   handle: string
   type: string
+  claps?: number
 }
 
 // Debate room structure subset used in reader

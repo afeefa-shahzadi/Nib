@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import nodemailer from "nodemailer"
 import { createAdminClient } from "@/lib/supabase/server"
 
@@ -54,7 +55,7 @@ export async function dispatchPieceToSubscribers(
 
   const emails = follows
     .map((f) => {
-      const follower = f.follower as unknown as
+      const follower = f.follower as any as
         | { email?: string }
         | { email?: string }[]
         | null

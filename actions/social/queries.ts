@@ -1,9 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // ---------- INLINE AUTOCOMPLETE ----------
-export async function searchProfilesForMention(args: { data?: unknown } = {}) {
+export async function searchProfilesForMention(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -38,7 +39,7 @@ export async function searchProfilesForMention(args: { data?: unknown } = {}) {
   })
 }
 
-export async function searchMyPiecesForLink(args: { data?: unknown } = {}) {
+export async function searchMyPiecesForLink(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -87,7 +88,7 @@ export async function searchMyPiecesForLink(args: { data?: unknown } = {}) {
 }
 
 // ---------- PROFILE HOVER CARD ----------
-export async function getProfileCard(args: { data?: unknown } = {}) {
+export async function getProfileCard(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 

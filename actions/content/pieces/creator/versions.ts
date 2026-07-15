@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
-export async function createPieceVersion(args: { data?: unknown } = {}) {
+export async function createPieceVersion(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -59,7 +60,7 @@ export async function createPieceVersion(args: { data?: unknown } = {}) {
   })
 }
 
-export async function listPieceVersions(args: { data?: unknown } = {}) {
+export async function listPieceVersions(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -117,7 +118,44 @@ export async function listPieceVersions(args: { data?: unknown } = {}) {
   })
 }
 
-export async function restorePieceVersion(args: { data?: unknown } = {}) {
+export async function getPieceVersion(args: { data?: any } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabase,
+  }
+
+  const __handler = async ({
+    data,
+    context,
+  }: {
+    data: { version_id: string }
+    context: ActionContext
+  }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+
+    const { data: version, error } = await context.supabase
+      .from("piece_versions")
+      .select("*")
+      .eq("id", data.version_id)
+      .single()
+
+    if (error || !version) {
+      console.error("[server]", error)
+      throw new Error("Failed to fetch version details")
+    }
+
+    return version
+  }
+  return await __handler({
+    data: args?.data as { version_id: string },
+    context,
+  })
+}
+
+export async function restorePieceVersion(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
@@ -27,7 +28,7 @@ export async function listMyBundles() {
   return await __handler({ context })
 }
 
-export async function createBundle(args: { data?: unknown } = {}) {
+export async function createBundle(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -49,19 +50,24 @@ export async function createBundle(args: { data?: unknown } = {}) {
     }
     context: ActionContext
   }) => {
-    const { error } = await context.supabase.from("bundles").insert({
-      author_id: context.userId,
+    const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
+    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+      throw new Error("This feature requires the Studio or Organizations plan.")
+    }
+
+    const { data: b, error } = await context.supabase.from("bundles").insert({
+      owner_id: context.userId,
       title: data.title,
       description: data.description ?? null,
       outcome_statement: data.outcome ?? null,
       price: data.price_cents,
       visibility: data.is_public ? "public" : "private",
-    })
+    }).select("id").single()
     if (error) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
     }
-    return { ok: true }
+    return { ok: true, bundleId: b?.id }
   }
   return await __handler({
     data: args?.data as {
@@ -75,7 +81,7 @@ export async function createBundle(args: { data?: unknown } = {}) {
   })
 }
 
-export async function deleteBundle(args: { data?: unknown } = {}) {
+export async function deleteBundle(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -91,6 +97,11 @@ export async function deleteBundle(args: { data?: unknown } = {}) {
     data: { id: string }
     context: ActionContext
   }) => {
+    const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
+    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+      throw new Error("This feature requires the Studio or Organizations plan.")
+    }
+
     const { error } = await context.supabase
       .from("bundles")
       .delete()
@@ -108,7 +119,7 @@ export async function deleteBundle(args: { data?: unknown } = {}) {
   })
 }
 
-export async function updateBundle(args: { data?: unknown } = {}) {
+export async function updateBundle(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -131,6 +142,11 @@ export async function updateBundle(args: { data?: unknown } = {}) {
     }
     context: ActionContext
   }) => {
+    const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
+    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+      throw new Error("This feature requires the Studio or Organizations plan.")
+    }
+
     const patch: Record<string, unknown> = {}
     if (data.title !== undefined) patch.title = data.title
     if (data.description !== undefined) patch.description = data.description
@@ -163,7 +179,7 @@ export async function updateBundle(args: { data?: unknown } = {}) {
 }
 
 // ---------- CREATOR: bundle items ----------
-export async function listBundleItems(args: { data?: unknown } = {}) {
+export async function listBundleItems(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -196,7 +212,7 @@ export async function listBundleItems(args: { data?: unknown } = {}) {
   })
 }
 
-export async function addBundleItem(args: { data?: unknown } = {}) {
+export async function addBundleItem(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -253,7 +269,7 @@ export async function addBundleItem(args: { data?: unknown } = {}) {
   })
 }
 
-export async function removeBundleItem(args: { data?: unknown } = {}) {
+export async function removeBundleItem(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -285,7 +301,7 @@ export async function removeBundleItem(args: { data?: unknown } = {}) {
   })
 }
 
-export async function reorderBundleItems(args: { data?: unknown } = {}) {
+export async function reorderBundleItems(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {

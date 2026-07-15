@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 import { useState, useRef, useEffect, useCallback } from "react"
-import { Wand2, ImageIcon, X, Save, Trash2, Plus, Loader2 } from "lucide-react"
+import { Wand2, ImageIcon, X, Trash2, Plus, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -38,8 +39,17 @@ interface MetaDialogProps {
   setRepostCreditsRequired: (value: boolean) => void
   isNsfw: boolean
   setIsNsfw: (value: boolean) => void
+  allowInlineComments: boolean
+  setAllowInlineComments: (value: boolean) => void
   onSuggestMeta: () => Promise<void>
   aiMetaBusy: boolean
+}
+
+type Sponsor = {
+  id: string
+  sponsor_name: string
+  disclosure_text: string
+  sponsor_logo_url: string
 }
 
 export function MetaDialog({
@@ -60,10 +70,12 @@ export function MetaDialog({
   setRepostCreditsRequired,
   isNsfw,
   setIsNsfw,
+  allowInlineComments,
+  setAllowInlineComments,
   onSuggestMeta,
   aiMetaBusy,
 }: MetaDialogProps) {
-  const [sponsorsList, setSponsorsList] = useState<any[]>([])
+  const [sponsorsList, setSponsorsList] = useState<Sponsor[]>([])
   const [sponsorName, setSponsorName] = useState("")
   const [sponsorUrl, setSponsorUrl] = useState("")
   const [sponsorLogoUrl, setSponsorLogoUrl] = useState("")
@@ -72,24 +84,30 @@ export function MetaDialog({
   const [isRemovingSponsor, setIsRemovingSponsor] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Fetch existing sponsorship if any
+  useEffect(() => {
+    if (!open || !pieceId) return
+    let isMounted = true
+    getActiveSponsorships({ data: { contentObjectId: pieceId } }).then((s) => {
+      if (isMounted) setSponsorsList((s || []) as Sponsor[])
+    })
+    return () => {
+      isMounted = false
+    }
+  }, [open, pieceId])
+
   const fetchSponsors = useCallback(async () => {
     if (!pieceId) return
     const s = await getActiveSponsorships({ data: { contentObjectId: pieceId } })
-    setSponsorsList(s || [])
+    setSponsorsList((s || []) as Sponsor[])
   }, [pieceId])
-
-  // Fetch existing sponsorship if any
-  useEffect(() => {
-    if (!open) return
-    fetchSponsors()
-  }, [open, fetchSponsors])
 
   const handleUrlBlur = () => {
     if (sponsorUrl && !sponsorLogoUrl) {
       try {
-        const url = new URL(sponsorUrl.startsWith('http') ? sponsorUrl : `https://${sponsorUrl}`)
+        const url = new URL(sponsorUrl.startsWith("http") ? sponsorUrl : `https://${sponsorUrl}`)
         setSponsorLogoUrl(`https://icon.horse/icon/${url.hostname}`)
-      } catch (e) {
+      } catch {
         // invalid URL
       }
     }
@@ -107,7 +125,7 @@ export function MetaDialog({
       setSponsorLogoUrl(pub.publicUrl)
       toast.success("Logo uploaded", { id: toastId })
     } catch (err: any) {
-      toast.error(err.message || "Failed to upload logo", { id: toastId })
+      toast.error((err as Error).message || "Failed to upload logo", { id: toastId })
     }
   }
 
@@ -134,7 +152,7 @@ export function MetaDialog({
       setDisclosureText("Supported by")
       fetchSponsors()
     } catch (err: any) {
-      toast.error(err.message || "Failed to add sponsor")
+      toast.error((err as Error).message || "Failed to add sponsor")
     } finally {
       setIsSavingSponsor(false)
     }
@@ -149,7 +167,7 @@ export function MetaDialog({
       toast.success("Sponsor removed!")
       fetchSponsors()
     } catch (err: any) {
-      toast.error(err.message || "Failed to remove sponsor")
+      toast.error((err as Error).message || "Failed to remove sponsor")
     } finally {
       setIsRemovingSponsor(null)
     }
@@ -259,6 +277,19 @@ export function MetaDialog({
                   id="nsfw"
                   checked={isNsfw}
                   onCheckedChange={setIsNsfw}
+                />
+              </div>
+              <div className="flex items-center justify-between mt-4">
+                <div>
+                  <Label htmlFor="inline-comments">Allow Inline Comments</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Readers can select text and start public comment threads.
+                  </p>
+                </div>
+                <Switch
+                  id="inline-comments"
+                  checked={allowInlineComments}
+                  onCheckedChange={setAllowInlineComments}
                 />
               </div>
             </div>

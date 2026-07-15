@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { List, Link2, ArrowUpRight } from "lucide-react"
+import { List, Link2, ArrowUpRight, ThumbsUp, ThumbsDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { TipJar } from "@/components/tip-jar"
 import { ClapButton } from "@/components/clap-button"
@@ -11,6 +11,9 @@ import {
   RelatedPiece,
 } from "@/lib/types/content"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { submitRecommendationFeedback } from "@/actions/recommendations"
+import { useState } from "react"
+import { toast } from "sonner"
 
 interface ReaderAsideProps {
   piece: PieceData
@@ -53,6 +56,30 @@ export function ReaderAside({
   const showTipText =
     effectiveVariant === "desktop" || effectiveVariant === "mobile-footer"
   const showClap = effectiveVariant === "desktop"
+
+  const [feedbackState, setFeedbackState] = useState<Record<string, boolean>>({})
+  const [feedbackLoading, setFeedbackLoading] = useState<Record<string, boolean>>({})
+
+  const handleFeedback = async (pieceId: string, isLike: boolean) => {
+    if (!authed) {
+      onSignInRequired()
+      return
+    }
+    setFeedbackLoading((prev) => ({ ...prev, [pieceId]: true }))
+    try {
+      const res = await submitRecommendationFeedback(pieceId, isLike)
+      if (res.success) {
+        setFeedbackState((prev) => ({ ...prev, [pieceId]: isLike }))
+        toast.success(isLike ? "Show more like this" : "Show less like this")
+      } else {
+        toast.error(res.error || "Failed to submit feedback")
+      }
+    } catch {
+      toast.error("An error occurred")
+    } finally {
+      setFeedbackLoading((prev) => ({ ...prev, [pieceId]: false }))
+    }
+  }
 
   return (
     <aside className="space-y-6">
@@ -192,6 +219,39 @@ export function ReaderAside({
                     {r.summary}
                   </p>
                 )}
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  {(r.claps ?? 0) > 0 && (
+                    <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted-foreground" title={`${r.claps} claps`}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-hand">
+                        <path d="M18 11V6a2 2 0 0 0-4 0v4" />
+                        <path d="M14 10V4a2 2 0 0 0-4 0v6" />
+                        <path d="M10 10.5V3a2 2 0 0 0-4 0v9" />
+                        <path d="m7 15-1.76-1.76a2 2 0 0 0-2.83 2.82l3.6 3.6C7.5 21.14 9.2 22 12 22h2a8 8 0 0 0 8-8V7a2 2 0 1 0-4 0v5" />
+                      </svg>
+                      {r.claps}
+                    </span>
+                  )}
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handleFeedback(r.id, true)}
+                      disabled={feedbackLoading[r.id]}
+                      className={`inline-flex items-center justify-center rounded p-1 transition-colors hover:bg-accent/60 ${feedbackState[r.id] === true ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      title="Show more like this"
+                    >
+                      <ThumbsUp className="size-3" />
+                    </button>
+                    <button
+                      onClick={() => handleFeedback(r.id, false)}
+                      disabled={feedbackLoading[r.id]}
+                      className={`inline-flex items-center justify-center rounded p-1 transition-colors hover:bg-accent/60 ${feedbackState[r.id] === false ? "text-destructive bg-destructive/10" : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      title="Show less like this"
+                    >
+                      <ThumbsDown className="size-3" />
+                    </button>
+                  </div>
+                </div>
               </li>
             ))}
           </ul>

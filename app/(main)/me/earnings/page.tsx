@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import {
   useCurrency,
-  formatPaise,
+  formatPaiseMarket,
   IP_PER_RUPEE,
   PAYOUT_MIN_INR,
 } from "@/lib/currency"
@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { LeaderboardRankCard } from "@/components/leaderboard-rank-card"
 import Link from "next/link"
+import { formatCompactNumber } from "@/lib/utils"
 
 type EData = Awaited<ReturnType<typeof getMyEarnings>>
 
@@ -115,18 +116,18 @@ export default function MyEarnings() {
           <Stat
             icon={<Wallet className="size-4" />}
             label="Available"
-            value={formatPaise(data.available, code)}
+            value={formatPaiseMarket(data.available, code)}
             accent
           />
           <Stat
             icon={<TrendingUp className="size-4" />}
             label="Lifetime net"
-            value={formatPaise(data.lifetimeNet, code)}
+            value={formatPaiseMarket(data.lifetimeNet, code)}
           />
           <Stat
             icon={<Sparkles className="size-4" />}
             label="Insight Points"
-            value={`${data.points} (~${formatPaise(pointsAsRupees * 100, code)})`}
+            value={`${formatCompactNumber(data.points)} (~${formatPaiseMarket(pointsAsRupees * 100, code)})`}
           />
           <Stat
             icon={<Flame className="size-4" />}
@@ -140,17 +141,17 @@ export default function MyEarnings() {
           <Stat
             icon={<Heart className="size-4" />}
             label="Claps given"
-            value={(stats?.claps ?? 0).toLocaleString()}
+            value={formatCompactNumber(stats?.claps ?? 0)}
           />
           <Stat
             icon={<BookOpen className="size-4" />}
             label="Pieces published"
-            value={(stats?.pieces ?? 0).toLocaleString()}
+            value={formatCompactNumber(stats?.pieces ?? 0)}
           />
           <Stat
             icon={<TrendingUp className="size-4" />}
             label="Following"
-            value={(stats?.follows ?? 0).toLocaleString()}
+            value={formatCompactNumber(stats?.follows ?? 0)}
           />
         </section>
 
@@ -198,7 +199,7 @@ export default function MyEarnings() {
                     {r.source.replace(/_/g, " ")}
                   </span>
                   <span className="text-foreground/80">
-                    {formatPaise(r.net_paise, code)}
+                    {formatPaiseMarket(r.net_paise, code)}
                   </span>
                 </li>
               ))}
@@ -208,7 +209,7 @@ export default function MyEarnings() {
                   className="surface flex items-center justify-between rounded-md px-4 py-2.5 text-sm"
                 >
                   <span>Payout · {p.status}</span>
-                  <span>−{formatPaise(p.amount_paise, code)}</span>
+                  <span>−{formatPaiseMarket(p.amount_paise, code)}</span>
                 </li>
               ))}
             </ul>

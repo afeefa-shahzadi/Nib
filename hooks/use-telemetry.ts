@@ -70,7 +70,7 @@ export function useReaderTelemetry({
 
   const fire = useCallback(
     (
-      event: "view" | "mode_switch" | "read_depth" | "share",
+      event: "view" | "mode_switch" | "read_depth" | "share" | "full_read",
       extra: { mode?: string | null; depth?: number | null; timeSpentSeconds?: number } = {}
     ) => {
       try {
@@ -122,6 +122,16 @@ export function useReaderTelemetry({
   }, [mode, pieceId])
 
   useEffect(() => {
+    let activeTimeMs = 0
+    let lastTick = Date.now()
+    
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        activeTimeMs += (Date.now() - lastTick)
+      }
+      lastTick = Date.now()
+    }, 1000)
+
     const onScroll = () => {
       const el = articleRef.current
       if (!el) return
@@ -131,18 +141,32 @@ export function useReaderTelemetry({
       const pct =
         total > 0 ? Math.min(100, Math.round((scrolled / total) * 100)) : 0
       
-      const timeSpentSeconds = Math.round((Date.now() - mountTimeRef.current) / 1000)
+      const timeSpentSeconds = Math.round(activeTimeMs / 1000)
 
       for (const milestone of [25, 50, 75, 100]) {
         if (pct >= milestone && !sentDepthRef.current.has(milestone)) {
           sentDepthRef.current.add(milestone)
           fire("read_depth", { depth: milestone, mode, timeSpentSeconds } as Record<string, unknown>)
+          
+          if (milestone === 100) {
+            // Estimate based on text content if passed, or default approx reading speed of 200WPM.
+            // 200 WPM = ~3 words per sec. We'll use a conservative 2 words/sec.
+            const wordCount = el.innerText.split(/\s+/).length
+            const estimatedTimeSeconds = Math.max(10, Math.round(wordCount / 3.3)) // 200 WPM
+            
+            if (timeSpentSeconds >= estimatedTimeSeconds * 0.8) {
+              fire("full_read", { mode, timeSpentSeconds })
+            }
+          }
         }
       }
     }
     onScroll()
     window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      clearInterval(interval)
+    }
   }, [articleRef, pieceId, fire, mode])
 
   return {

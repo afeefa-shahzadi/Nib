@@ -1,5 +1,5 @@
-import { Button } from "@/components/ui/button"
-import Link from "next/link"
+import { ContactForm } from "./contact-form"
+import { Suspense } from "react"
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
@@ -24,49 +24,11 @@ export default function Contact() {
               up your studio, or just want to chat about the future of
               publishing, we&apos;re here for it.
             </p>
-            <p>
-              Reach out to us via email and we&apos;ll get back to you as soon as
-              possible.
-            </p>
-            <div className="mt-8">
-              <Button asChild size="lg">
-                <Link href="mailto:hello@mycelium.app">Email Us</Link>
-              </Button>
-            </div>
+            
+            <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-muted" />}>
+              <ContactForm />
+            </Suspense>
 
-            <h2 className="mt-16 mb-4 font-display text-3xl">
-              Follow our journey
-            </h2>
-            <p>
-              We&apos;re building in public. Follow us on social media to see behind
-              the scenes and get the latest updates.
-            </p>
-            <ul className="mt-4 list-disc space-y-2 pl-5">
-              <li>
-                <Link
-                  href="https://twitter.com/mycelium"
-                  className="text-primary hover:underline"
-                >
-                  Twitter / X
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="https://github.com/mycelium"
-                  className="text-primary hover:underline"
-                >
-                  GitHub
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="https://linkedin.com/company/mycelium"
-                  className="text-primary hover:underline"
-                >
-                  LinkedIn
-                </Link>
-              </li>
-            </ul>
           </div>
         </section>
       </main>

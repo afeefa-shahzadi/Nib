@@ -8,55 +8,9 @@ import {
   type ReactNode,
 } from "react"
 
-// Actual approximate conversion rates.
-// 1 INR = X foreign units.
-export const FX: Record<
-  string,
-  { symbol: string; rate: number; label: string; locale: string }
-> = {
-  INR: { symbol: "₹", rate: 1, label: "Indian Rupee", locale: "en-IN" },
-  USD: { symbol: "$", rate: 0.012, label: "US Dollar", locale: "en-US" },
-  EUR: { symbol: "€", rate: 0.011, label: "Euro", locale: "de-DE" },
-  GBP: { symbol: "£", rate: 0.0094, label: "British Pound", locale: "en-GB" },
-  AED: { symbol: "د.إ", rate: 0.044, label: "UAE Dirham", locale: "ar-AE" },
-  SGD: {
-    symbol: "S$",
-    rate: 0.016,
-    label: "Singapore Dollar",
-    locale: "en-SG",
-  },
-  AUD: {
-    symbol: "A$",
-    rate: 0.018,
-    label: "Australian Dollar",
-    locale: "en-AU",
-  },
-  CAD: { symbol: "C$", rate: 0.016, label: "Canadian Dollar", locale: "en-CA" },
-  JPY: { symbol: "¥", rate: 1.88, label: "Japanese Yen", locale: "ja-JP" },
-  CHF: { symbol: "CHF", rate: 0.0108, label: "Swiss Franc", locale: "de-CH" },
-  NZD: {
-    symbol: "NZ$",
-    rate: 0.0195,
-    label: "New Zealand Dollar",
-    locale: "en-NZ",
-  },
-  SEK: { symbol: "kr", rate: 0.125, label: "Swedish Krona", locale: "sv-SE" },
-  NOK: { symbol: "kr", rate: 0.126, label: "Norwegian Krone", locale: "nb-NO" },
-  MXN: { symbol: "$", rate: 0.2, label: "Mexican Peso", locale: "es-MX" },
-  BRL: { symbol: "R$", rate: 0.063, label: "Brazilian Real", locale: "pt-BR" },
-  ZAR: {
-    symbol: "R",
-    rate: 0.225,
-    label: "South African Rand",
-    locale: "en-ZA",
-  },
-}
+import { FX_PPP, FX_MARKET, type CurrencyCode } from "./currency-data"
 
-export type CurrencyCode = keyof typeof FX
-
-// Insight Points → INR conversion. 100 IP = ₹10 (10 paise per point).
-export const IP_PER_RUPEE = 10 // 10 IP = ₹1
-export const PAYOUT_MIN_INR = 400 // ₹400 minimum payout
+export * from "./currency-data"
 
 function detectFromTimezone(): CurrencyCode {
   try {
@@ -93,7 +47,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
     const frame = requestAnimationFrame(() => {
       const saved = (typeof window !== "undefined" &&
         localStorage.getItem("currency")) as CurrencyCode | null
-      setCode(saved && FX[saved] ? saved : detectFromTimezone())
+      setCode(saved && FX_PPP[saved] ? saved : detectFromTimezone())
     })
     return () => cancelAnimationFrame(frame)
   }, [])
@@ -111,11 +65,14 @@ export function useCurrency() {
   return useContext(CurrencyCtx)
 }
 
-// Format a price given in INR (rupees, not paise) into the active currency.
-export function formatINR(rupees: number, code: CurrencyCode = "INR"): string {
-  const fx = FX[code] ?? FX.INR
-  const amount = rupees * fx.rate
-  const fraction = code === "JPY" ? 0 : 2
+function formatBase(rupees: number, code: CurrencyCode, fxTable: typeof FX_PPP, rounding: "ceil" | "round" | "none" = "none"): string {
+  const fx = fxTable[code] ?? fxTable.INR
+  let amount = rupees * fx.rate
+  
+  if (rounding === "ceil") amount = Math.ceil(amount)
+  else if (rounding === "round") amount = Math.round(amount)
+
+  const fraction = (code === "JPY" || rounding !== "none") ? 0 : 2
   try {
     return new Intl.NumberFormat(fx.locale, {
       style: "currency",
@@ -128,6 +85,17 @@ export function formatINR(rupees: number, code: CurrencyCode = "INR"): string {
   }
 }
 
-export function formatPaise(paise: number, code: CurrencyCode = "INR"): string {
-  return formatINR(paise / 100, code)
+// Used ONLY for pricing pages, subscription checkouts, and platform purchases.
+export function formatINRPPP(rupees: number, code: CurrencyCode = "INR"): string {
+  return formatBase(rupees, code, FX_PPP, "ceil")
+}
+
+// Used for earnings, tips, leaderboards, and real money movement.
+export function formatINRMarket(rupees: number, code: CurrencyCode = "INR"): string {
+  return formatBase(rupees, code, FX_MARKET)
+}
+
+// Paise represents user earnings, which MUST be market exchange rates.
+export function formatPaiseMarket(paise: number, code: CurrencyCode = "INR"): string {
+  return formatINRMarket(paise / 100, code)
 }

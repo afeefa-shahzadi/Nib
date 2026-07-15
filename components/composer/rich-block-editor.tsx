@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
 import { EditorContent, useEditor } from "@tiptap/react"
@@ -7,6 +8,8 @@ import Placeholder from "@tiptap/extension-placeholder"
 import Link from "@tiptap/extension-link"
 import Highlight from "@tiptap/extension-highlight"
 import Typography from "@tiptap/extension-typography"
+import Collaboration from "@tiptap/extension-collaboration"
+import CollaborationCursor from "@tiptap/extension-collaboration-cursor"
 import { useEffect, useRef, useState, useMemo } from "react"
 import { Bold, Italic, Strikethrough, Link2, Link2Off, Highlighter } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -27,6 +30,10 @@ interface Props {
   onFocus?: () => void
   /** Detect "/" at start of empty block to open slash menu. */
   onSlashTrigger?: (rect: DOMRect, query: string) => void
+  ydoc?: any
+  provider?: any
+  currentUser?: any
+  blockUid?: string
 }
 
 export function RichBlockEditor({
@@ -37,6 +44,10 @@ export function RichBlockEditor({
   autoFocus,
   onFocus,
   onSlashTrigger,
+  ydoc,
+  provider,
+  currentUser,
+  blockUid,
 }: Props) {
   const { map: citationMap, nextLabel } = useCitationContext()
   const [linkOpen, setLinkOpen] = useState(false)
@@ -63,6 +74,8 @@ export function RichBlockEditor({
         heading: { levels: [2, 3] },
         codeBlock: false,
         link: false,
+        blockquote: false,
+        horizontalRule: false,
       }),
       Placeholder.configure({
         placeholder: placeholder ?? "Write, or press / for blocks…",
@@ -83,8 +96,21 @@ export function RichBlockEditor({
       Typography,
       MentionNode,
       InlineCitationNode,
+      ...(ydoc && blockUid ? [
+        Collaboration.configure({
+          document: ydoc,
+          field: blockUid,
+        }),
+        CollaborationCursor.configure({
+          provider,
+          user: {
+            name: currentUser?.handle || "Anonymous",
+            color: "#f783ac",
+          }
+        })
+      ] : [])
     ],
-    [placeholder]
+    [placeholder, ydoc, blockUid, provider, currentUser]
   )
 
   const editor = useEditor({
@@ -162,8 +188,11 @@ export function RichBlockEditor({
 
   useEffect(() => {
     if (!editor) return
-    if (editor.getHTML() !== value)
-      editor.commands.setContent(value || "", { emitUpdate: false })
+    if (editor.getHTML() !== value) {
+      setTimeout(() => {
+        editor?.commands.setContent(value || "", { emitUpdate: false })
+      }, 0)
+    }
   }, [value, editor])
 
   const openLink = () => {

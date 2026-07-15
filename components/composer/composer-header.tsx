@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 import { useRouter } from "next/navigation"
 import { ChevronLeft, Eye, Save, MoreHorizontal, Trash2 } from "lucide-react"
@@ -38,17 +39,21 @@ interface ComposerHeaderProps {
   setShowSchedule: (value: boolean) => void
   setInspectorCollapsed: (value: boolean) => void
   setInspectorTab: (tab: "inspector" | "archive") => void
+  onShowMinimap: () => void
   onSave: () => void
   onPublish: () => void
   onDelete: () => Promise<void>
   titleText: string
   pieceId: string
   authorHandle: string
+  onStartTour?: () => void
+  onUndo?: () => void
+  onRedo?: () => void
 }
 
 import { dispatchNewsletter } from "@/actions/newsletter"
 import { toast } from "sonner"
-import { Mail } from "lucide-react"
+import { Mail, HelpCircle } from "lucide-react"
 
 export function ComposerHeader({
   status,
@@ -65,12 +70,16 @@ export function ComposerHeader({
   setShowSchedule,
   setInspectorCollapsed,
   setInspectorTab,
+  onShowMinimap,
   onSave,
   onPublish,
   onDelete,
   titleText,
   pieceId,
   authorHandle,
+  onStartTour,
+  onUndo,
+  onRedo,
 }: ComposerHeaderProps) {
   const router = useRouter()
 
@@ -79,7 +88,7 @@ export function ComposerHeader({
       toast.info("Sending newsletter...")
       const res = await dispatchNewsletter({ data: { pieceId } })
       toast.success(`Newsletter sent to ${res?.recipientsCount} followers!`)
-    } catch (e: unknown) {
+    } catch (e: any) {
       if (e instanceof Error) {
         toast.error(e.message || "Failed to send newsletter")
       } else {
@@ -98,7 +107,29 @@ export function ComposerHeader({
         >
           <ChevronLeft className="mr-1 size-4" /> Drafts
         </Button>
-        <span className="max-w-lg truncate text-xs tracking-[0.2em] text-muted-foreground uppercase">
+
+        <div className="flex items-center gap-1 border-l border-border pl-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground"
+            onClick={onUndo}
+            title="Undo structural change"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground"
+            onClick={onRedo}
+            title="Redo structural change"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+          </Button>
+        </div>
+
+        <span className="ml-1 text-[10px] uppercase tracking-widest text-muted-foreground/50 truncate">
           {status} · /{slug}
         </span>
       </div>
@@ -138,7 +169,7 @@ export function ComposerHeader({
         >
           {readerPreview ? "Edit" : "Preview"}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setShowMeta(true)} className="hidden md:inline-flex">
+        <Button id="tour-meta" size="sm" variant="ghost" onClick={() => setShowMeta(true)} className="hidden md:inline-flex">
           Meta
         </Button>
         <Button
@@ -149,6 +180,15 @@ export function ComposerHeader({
           className="hidden lg:inline-flex"
         >
           Heatmap
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={onShowMinimap}
+          title="View document minimap"
+          className="hidden md:inline-flex"
+        >
+          Minimap
         </Button>
         <Button
           size="sm"
@@ -184,16 +224,23 @@ export function ComposerHeader({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onSelect={() =>
-                window.open(`/u/${authorHandle || "_"}/${slug}`, "_blank")
-              }
-            >
-              Open reader page
-            </DropdownMenuItem>
+            {status === "published" && (
+              <DropdownMenuItem
+                onSelect={() =>
+                  window.open(`/u/${authorHandle || "_"}/${slug}`, "_blank")
+                }
+              >
+                Open reader page
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={handleSendNewsletter}>
               <Mail className="mr-2 size-4" /> Send via Email
             </DropdownMenuItem>
+            {onStartTour && (
+                <DropdownMenuItem onSelect={onStartTour}>
+                  <HelpCircle className="mr-2 size-4" /> Restart Tour
+                </DropdownMenuItem>
+              )}
             
             {/* Mobile Actions */}
             <DropdownMenuSeparator className="md:hidden" />
@@ -227,6 +274,12 @@ export function ComposerHeader({
               onSelect={() => setShowMeta(true)}
             >
               Meta
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="md:hidden"
+              onSelect={onShowMinimap}
+            >
+              Minimap
             </DropdownMenuItem>
             <DropdownMenuItem
               className="lg:hidden"

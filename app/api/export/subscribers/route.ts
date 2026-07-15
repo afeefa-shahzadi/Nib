@@ -28,6 +28,21 @@ export async function GET() {
     )
   }
 
+  // Fetch Profile to check plan
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("plan")
+    .eq("id", profileId)
+    .single()
+
+  const hasStudio = profile?.plan === "studio" || profile?.plan === "org"
+  if (!hasStudio) {
+    return NextResponse.json(
+      { error: "Forbidden. Studio or Organizations plan required." },
+      { status: 403 }
+    )
+  }
+
   // Fetch followers/subscribers
   const { data: follows, error } = await supabase
     .from("follows")

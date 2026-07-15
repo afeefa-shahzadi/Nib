@@ -7,7 +7,9 @@ import {
   inviteToOrg,
   removeOrgMember,
   deleteInvite,
+  deleteOrg,
 } from "@/actions/orgs"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -20,6 +22,8 @@ import {
   Copy,
   Plus,
   ChevronRight,
+  X,
+  Lock,
 } from "lucide-react"
 import {
   Select,
@@ -32,6 +36,8 @@ import { toast } from "sonner"
 import Image from "next/image"
 import Link from "next/link"
 import { Org, Member, Invite } from "@/lib/types/content"
+import { useMyPlan } from "@/hooks/use-my-plan"
+import { BulkInvite } from "@/components/org/bulk-invite"
 
 export default function OrgPage() {
   const list = listMyOrgs
@@ -40,6 +46,15 @@ export default function OrgPage() {
   const invite = inviteToOrg
   const remove = removeOrgMember
   const delInvite = deleteInvite
+  const delOrg = deleteOrg
+
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => queueMicrotask(() => setMounted(true)), [])
+
+  const { plan, loading: planLoading } = useMyPlan()
+  const hasOrg = plan === "org"
+
+  const [showCreate, setShowCreate] = useState(false)
 
   const [orgs, setOrgs] = useState<Array<{ role: string; org: Org }>>([])
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -56,14 +71,15 @@ export default function OrgPage() {
   const [inviteEmail, setInviteEmail] = useState("")
   const [inviteRole, setInviteRole] = useState<"admin" | "member">("member")
 
-  const refreshList = useCallback(
-    () =>
-      list().then((rows) => {
-        setOrgs(rows as Array<{ role: string; org: Org }>)
-        if (!activeId && rows.length > 0) setActiveId(rows[0].org!.id)
-      }),
-    [list, activeId]
-  )
+  const refreshList = useCallback(() => {
+    list().then((rows) => {
+      setOrgs(rows as Array<{ role: string; org: Org }>)
+      setActiveId(currentId => {
+        if (!currentId && rows.length > 0) return rows[0].org!.id
+        return currentId
+      })
+    })
+  }, [list])
 
   useEffect(() => {
     refreshList()
@@ -78,7 +94,10 @@ export default function OrgPage() {
     }
     detail({ data: { org_id: activeId } })
       .then(setData)
-      .catch((e) => toast.error(e.message))
+      .catch((e) => {
+        console.error("Detail fetch error:", e)
+        toast.error(e.message)
+      })
   }, [activeId, detail])
 
   const onCreate = async () => {
@@ -88,12 +107,26 @@ export default function OrgPage() {
       const o = await create({ data: { name: newName.trim() } })
       toast.success("Organization created")
       setNewName("")
+      setShowCreate(false)
       await refreshList()
       setActiveId(o.id)
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
       setCreating(false)
+    }
+  }
+
+  const onDeleteOrg = async () => {
+    if (!activeId) return
+    try {
+      await delOrg({ data: { org_id: activeId } })
+      toast.success("Organization deleted")
+      setActiveId(null)
+      setData(null)
+      await refreshList()
+    } catch (e) {
+      toast.error((e as Error).message)
     }
   }
 
@@ -140,25 +173,86 @@ export default function OrgPage() {
 
   const canAdmin = data?.myRole === "owner" || data?.myRole === "admin"
 
+  if (!mounted || planLoading) {
+    return (
+      <div className="mx-auto w-full max-w-350 p-6 md:p-8">
+        <div className="h-32 w-full animate-pulse rounded-md bg-muted/20" />
+      </div>
+    )
+  }
+
+  if (!hasOrg) {
+    return (
+      <div className="mx-auto w-full max-w-350 p-6 md:p-8">
+        <div className="surface-elevated mt-12 flex flex-col items-center justify-center gap-4 rounded-md p-12 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+            <Lock className="size-6 text-primary" />
+          </div>
+          <h2 className="font-display text-2xl">Organizations plan required</h2>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Shared workspaces, org-only debate rooms, and member roles are available on the Organizations plan.
+          </p>
+          <Link href="/pricing">
+            <Button className="mt-2">Upgrade to Organizations</Button>
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto w-full max-w-350 p-6 md:p-8">
-      <header className="mb-8">
-        <p className="text-xs tracking-[0.2em] text-primary uppercase">
-          Studio
-        </p>
-        <h1 className="mt-1 font-display text-3xl text-foreground">
-          Organizations
-        </h1>
-        <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-          Bring your team, classroom, research group, or book club into a
-          private circle. Members share breakout rooms, internal pieces, and a
-          feed only they can see.
-        </p>
-      </header>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs tracking-[0.2em] text-muted-foreground uppercase">
+            Studio
+          </p>
+          <h1 className="font-display text-3xl text-foreground">
+            Organizations
+          </h1>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowCreate(!showCreate)}
+          >
+            {showCreate ? (
+              <>
+                <X className="mr-2 size-4" /> Close
+              </>
+            ) : (
+              <>
+                <Plus className="mr-2 size-4" /> Create organization
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+
+      {showCreate && (
+        <div className="surface mb-10 flex flex-wrap items-end gap-4 rounded-md border border-border/60 p-6">
+          <div className="min-w-0 flex-1">
+            <Label>Organization name</Label>
+            <Input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="e.g. Sequoia Research"
+              className="mt-2"
+            />
+          </div>
+          <Button
+            onClick={onCreate}
+            disabled={creating || !newName.trim()}
+          >
+            <Plus className="mr-2 size-4" /> Create
+          </Button>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-        {/* Left: list + create */}
-        <aside className="space-y-3">
+        {/* Left: list (Desktop) */}
+        <aside className="hidden space-y-3 lg:block">
           <div className="surface space-y-0.5 rounded-md p-1.5">
             {orgs.length === 0 && (
               <p className="p-3 text-xs text-muted-foreground">
@@ -188,30 +282,42 @@ export default function OrgPage() {
               </button>
             ))}
           </div>
-
-          <div className="surface rounded-md p-3">
-            <Label className="text-xs tracking-wider text-muted-foreground uppercase">
-              New organization
-            </Label>
-            <Input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Sequoia Research"
-              className="mt-2 h-9"
-            />
-            <Button
-              onClick={onCreate}
-              disabled={creating || !newName.trim()}
-              size="sm"
-              className="mt-2 w-full"
-            >
-              <Plus className="mr-1 size-3.5" /> Create
-            </Button>
-          </div>
         </aside>
 
         {/* Right: detail */}
-        <section className="space-y-6">
+        <section className="min-w-0 space-y-6">
+          {/* Mobile Switcher */}
+          <div className="lg:hidden">
+            <Label className="mb-2 block text-xs tracking-wider text-muted-foreground uppercase">
+              Select Organization
+            </Label>
+            <Select
+              value={activeId || ""}
+              onValueChange={setActiveId}
+              disabled={orgs.length === 0}
+            >
+              <SelectTrigger className="h-12 w-full rounded-md border border-input bg-background px-3 text-sm">
+                <SelectValue
+                  placeholder={
+                    orgs.length === 0
+                      ? "No organizations yet"
+                      : "Select organization..."
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {orgs.map(({ org, role }) => (
+                  <SelectItem key={org.id} value={org.id}>
+                    {org.name}{" "}
+                    <span className="ml-1 text-[10px] text-muted-foreground uppercase">
+                      ({role})
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           {!data && (
             <div className="surface rounded-md p-12 text-center text-sm text-muted-foreground">
               Select or create an organization.
@@ -240,6 +346,22 @@ export default function OrgPage() {
                       </span>
                     </p>
                     <p className="text-xs text-muted-foreground">seats used</p>
+                    {data.myRole === "owner" && (
+                      <div className="mt-4">
+                        <ConfirmDialog
+                          trigger={
+                            <Button variant="outline" size="sm" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive">
+                              <Trash2 className="mr-2 size-3" /> Delete
+                            </Button>
+                          }
+                          title="Delete organization?"
+                          description="This cannot be undone and will remove all members, rooms, and billing subscriptions associated with it."
+                          destructive
+                          confirmLabel="Delete organization"
+                          onConfirm={onDeleteOrg}
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -312,6 +434,13 @@ export default function OrgPage() {
                         ))}
                     </ul>
                   )}
+                </div>
+              )}
+
+              {/* Bulk Invite */}
+              {canAdmin && (
+                <div className="mt-6">
+                  <BulkInvite orgId={data.org.id} />
                 </div>
               )}
 

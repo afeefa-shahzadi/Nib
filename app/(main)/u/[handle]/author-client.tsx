@@ -3,6 +3,7 @@ import { getAuthorGraph } from "@/actions/debate"
 import { MembershipTiers } from "@/components/membership-tiers"
 import { RelationshipGraph } from "@/components/relationship-graph"
 import { FollowButton } from "@/components/follow-button"
+import { SubscribeCard } from "@/components/reader/subscribe-card"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -16,6 +17,7 @@ import {
   getFollowStatus,
 } from "@/actions/social"
 import { Button } from "@/components/ui/button"
+import { formatCompactNumber } from "@/lib/utils"
 
 export default function AuthorClient({
   author,
@@ -134,31 +136,27 @@ export default function AuthorClient({
             <div className="flex flex-col gap-3 justify-center">
               <div className="flex items-center gap-2 h-9">
                 <span className="font-display text-xl text-foreground w-6 text-right leading-none">
-                  {pieces.length}
+                  {formatCompactNumber(pieces.length)}
                 </span>
                 <span className="leading-none">pieces</span>
               </div>
               <div className="flex items-center gap-2 h-9">
                 <span className="font-display text-xl text-foreground w-6 text-right leading-none">
-                  {tiers.length}
+                  {formatCompactNumber(tiers.length)}
                 </span>
                 <span className="leading-none">tiers</span>
               </div>
             </div>
             <div className="flex flex-col gap-3 justify-center">
-              {allTags.length > 0 ? (
-                <div className="flex items-center gap-2 h-9">
-                  <span className="font-display text-xl text-foreground w-8 text-right leading-none">
-                    {allTags.length}
-                  </span>
-                  <span className="leading-none">topics</span>
-                </div>
-              ) : (
-                <div className="h-9" />
-              )}
               <div className="flex items-center gap-2 h-9">
                 <span className="font-display text-xl text-foreground w-8 text-right leading-none">
-                  {followers ?? 0}
+                  {formatCompactNumber(allTags.length)}
+                </span>
+                <span className="leading-none">topics</span>
+              </div>
+              <div className="flex items-center gap-2 h-9">
+                <span className="font-display text-xl text-foreground w-8 text-right leading-none">
+                  {formatCompactNumber(followers ?? 0)}
                 </span>
                 <span className="leading-none">{followers === 1 ? "follower" : "followers"}</span>
               </div>
@@ -190,6 +188,8 @@ export default function AuthorClient({
             </div>
           </div>
         </header>
+
+        <SubscribeCard authorId={author.id} authorName={author.display_name} />
 
         <div className="mt-8 rounded-xl border border-border bg-accent/30 p-6 flex flex-col md:flex-row items-center justify-between gap-6">
           <div>

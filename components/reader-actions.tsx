@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
 import { useEffect, useState } from "react"
@@ -11,6 +12,7 @@ import {
   Share2,
   Square,
   MessageCircle,
+  BrainCircuit,
 } from "lucide-react"
 import {
   Dialog,
@@ -23,6 +25,12 @@ import {
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { Slider } from "@/components/ui/slider"
 import { Textarea } from "@/components/ui/textarea"
 import {
   Select,
@@ -39,7 +47,10 @@ import {
   repostPiece,
 } from "@/actions/content"
 import { Input } from "@/components/ui/input"
-import { createCollection } from "@/actions/monetization"
+import { createCollection, consumeListeningCredit } from "@/actions/monetization"
+import { canUseAISummary } from "@/actions/accessibility"
+import { generateModeVariant } from "@/actions/ai"
+import { ReportButton } from "./report-button"
 import { CommentsSheet } from "./comments-sheet"
 
 type ListenBlock = {
@@ -57,6 +68,8 @@ type Props = {
   /** Optional structured blocks — enables tone-aware reading per semantic role. */
   blocks?: ListenBlock[]
   initialSaved: boolean
+  viewerId?: string | null
+  pieceAuthorId?: string | null
 }
 
 const BTN =
@@ -96,6 +109,8 @@ export function ReaderActions({
   repostCreditsRequired,
   onShare,
   blocks,
+  viewerId,
+  pieceAuthorId,
   initialSaved,
 }: Props) {
   const router = useRouter()
@@ -119,8 +134,37 @@ export function ReaderActions({
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
 
+  // ELI5 Summary
+  const [eli5Open, setEli5Open] = useState(false)
+  const [eli5Loading, setEli5Loading] = useState(false)
+  const [eli5Result, setEli5Result] = useState("")
+
   // TTS
   const [speaking, setSpeaking] = useState(false)
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>("")
+  const [playbackSpeed, setPlaybackSpeed] = useState([1])
+
+  useEffect(() => {
+    const loadVoices = () => {
+      const v = window.speechSynthesis.getVoices()
+      setVoices(v)
+      if (v.length > 0 && !selectedVoiceURI) {
+        // Prefer a good English voice if available
+        const defaultVoice = v.find(voice => voice.lang.includes('en-') && voice.name.includes('Google')) || v[0]
+        setSelectedVoiceURI(defaultVoice.voiceURI)
+      }
+    }
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      loadVoices()
+      window.speechSynthesis.onvoiceschanged = loadVoices
+    }
+    return () => {
+      if (typeof window !== "undefined" && window.speechSynthesis) {
+        window.speechSynthesis.onvoiceschanged = null
+      }
+    }
+  }, [selectedVoiceURI])
 
   // Comments
   const [commentsOpen, setCommentsOpen] = useState(false)
@@ -146,7 +190,7 @@ export function ReaderActions({
     return true
   }
 
-  const toggleListen = () => {
+  const toggleListen = async () => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       toast.error("Listen isn't supported in this browser")
       return
@@ -157,11 +201,30 @@ export function ReaderActions({
       return
     }
 
-    // Build a queue of (text, tone) segments. Prefer structured blocks (tone-aware);
+    if (viewerId !== pieceAuthorId) {
+      setBusy(true)
+      try {
+        const res = await consumeListeningCredit()
+        if (!res.success) {
+          toast.error("Insufficient credits to listen. You need 1 credit.")
+          setBusy(false)
+          return
+        }
+        toast.success(`Used 1 listening credit. (${res.remainingCredits} remaining)`)
+      } catch {
+        toast.error("Failed to verify listening credits.")
+        setBusy(false)
+        return
+      }
+      setBusy(false)
+    }
+
+    // Build a queue of (text, tone, uid) segments. Prefer structured blocks (tone-aware);
     // fall back to flat DOM text if no blocks are provided.
     type Seg = {
       text: string
       tone: { rate: number; pitch: number; pause: number }
+      uid?: string
     }
     const queue: Seg[] = []
     if (blocks && blocks.length) {
@@ -169,7 +232,7 @@ export function ReaderActions({
         const role = (b.semantic_role || b.type || "paragraph").toString()
         const tone = TONE[role] ?? TONE.paragraph
         const t = textOf(b.content).trim()
-        if (t) queue.push({ text: t, tone })
+        if (t) queue.push({ text: t, tone, uid: (b as any).uid || (b as any).id })
       }
     }
     
@@ -188,19 +251,53 @@ export function ReaderActions({
     setSpeaking(true)
     window.speechSynthesis.cancel()
 
+    // clear any previous highlights
+    document.querySelectorAll('.tts-highlight').forEach(el => el.classList.remove('tts-highlight', 'ring-2', 'ring-primary', 'bg-primary/5'))
+
     setTimeout(() => {
       let i = 0
       const next = () => {
+        // clear previous block highlight
+        document.querySelectorAll('.tts-highlight').forEach(el => el.classList.remove('tts-highlight', 'ring-2', 'ring-primary', 'bg-primary/5'))
+
         if (i >= queue.length) {
           setSpeaking(false)
           return
         }
         const seg = queue[i++]
         const u = new SpeechSynthesisUtterance(seg.text)
-        u.rate = seg.tone.rate
+        
+        u.rate = seg.tone.rate * playbackSpeed[0]
         u.pitch = seg.tone.pitch
+        
+        const voice = voices.find(v => v.voiceURI === selectedVoiceURI)
+        if (voice) {
+          u.voice = voice
+        }
+
+        if (seg.uid) {
+          const el = document.getElementById(`block-${seg.uid}`)
+          if (el) {
+            el.classList.add('tts-highlight', 'ring-2', 'ring-primary', 'bg-primary/5')
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }
+        }
+
+        // Advanced Highlights: using onboundary to track word by word if possible.
+        // It's hard to highlight specific text without wrapping spans, but we can at least
+        // smoothly scroll and keep the block highlighted.
+        u.onboundary = () => {
+          // if (e.name === 'word') {
+          //    In a more complex implementation, we'd wrap text in spans and use e.charIndex.
+          //    For now, the block highlight is sufficient for MVP.
+          // }
+        }
+
         u.onend = () => window.setTimeout(next, seg.tone.pause)
-        u.onerror = () => setSpeaking(false)
+        u.onerror = () => {
+           document.querySelectorAll('.tts-highlight').forEach(el => el.classList.remove('tts-highlight', 'ring-2', 'ring-primary', 'bg-primary/5'))
+           setSpeaking(false)
+        }
         window.speechSynthesis.speak(u)
       }
       next()
@@ -290,21 +387,103 @@ export function ReaderActions({
     }
   }
 
+  const doEli5 = async () => {
+    if (!requireAuth()) return
+    setEli5Open(true)
+    if (eli5Result) return // already generated
+
+    setEli5Loading(true)
+    try {
+      await canUseAISummary()
+      // If not allowed, we could prompt for credits, but for now we'll just check
+      // generateModeVariant does rate-limit checks if API key is not present.
+      
+      let fullText = ""
+      if (blocks && blocks.length) {
+        fullText = blocks.map(b => textOf(b.content)).join(" ").trim()
+      } else if (articleRef.current) {
+        fullText = articleRef.current.innerText
+      }
+
+      if (!fullText) {
+        toast.error("No content found to summarize.")
+        setEli5Open(false)
+        return
+      }
+
+      // Limit text length to prevent massive token usage
+      const sourceText = fullText.slice(0, 15000)
+
+      const res = await generateModeVariant({
+        data: {
+          mode: "eli5",
+          source: sourceText
+        }
+      })
+      setEli5Result(res.text)
+    } catch (e) {
+      toast.error((e as Error).message)
+      setEli5Open(false)
+    } finally {
+      setEli5Loading(false)
+    }
+  }
+
   return (
     <>
-      <button
-        onClick={toggleListen}
-        aria-label={speaking ? "Stop listening" : "Listen to this piece"}
-        title={speaking ? "Stop listening" : "Listen to this piece"}
-        className={BTN}
-      >
-        {speaking ? (
-          <Square className="size-3.5" />
-        ) : (
-          <Headphones className="size-3.5" />
-        )}
-        {speaking ? "Stop" : "Listen"}
-      </button>
+      <div className="flex items-center">
+        <button
+          onClick={toggleListen}
+          aria-label={speaking ? "Stop listening" : "Listen to this piece"}
+          title={speaking ? "Stop listening" : "Listen to this piece"}
+          className={BTN + " rounded-r-none pr-1.5"}
+        >
+          {speaking ? (
+            <Square className="size-3.5" />
+          ) : (
+            <Headphones className="size-3.5" />
+          )}
+          {speaking ? "Stop" : "Listen"}
+        </button>
+        <Popover>
+          <PopoverTrigger asChild>
+            <button className={BTN + " rounded-l-none pl-1.5 border-l border-border/50"} title="Listen Settings">
+              <span className="text-[10px] opacity-70">▼</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-64 p-4 space-y-4" side="top" align="start">
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground uppercase tracking-wider">Voice</Label>
+              <Select value={selectedVoiceURI} onValueChange={setSelectedVoiceURI}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Select voice" />
+                </SelectTrigger>
+                <SelectContent>
+                  {voices.map(v => (
+                    <SelectItem key={v.voiceURI} value={v.voiceURI} className="text-xs">
+                      {v.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <Label className="text-xs text-muted-foreground uppercase tracking-wider">Speed</Label>
+                <span className="text-xs font-mono">{playbackSpeed[0]}x</span>
+              </div>
+              <Slider 
+                min={0.5} 
+                max={4.5} 
+                step={0.25} 
+                value={playbackSpeed} 
+                onValueChange={setPlaybackSpeed} 
+                className="pt-2"
+              />
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
       <button
         onClick={openSave}
         aria-label={saved ? "Remove from saved" : "Save"}
@@ -326,12 +505,16 @@ export function ReaderActions({
       >
         <MessageCircle className="size-3.5" /> Responses
       </button>
+      <button onClick={doEli5} aria-label="Explain Like I'm 5" title="Generate simple summary" className={BTN}>
+        <BrainCircuit className="size-3.5" /> ELI5
+      </button>
       <button onClick={openRepost} aria-label="Repost" title="Repost this piece to your profile" className={BTN}>
         <Repeat2 className="size-3.5" /> Repost
       </button>
       <button onClick={onShare} aria-label="Share this piece" title="Copy link to share" className={BTN}>
         <Share2 className="size-3.5" /> Share
       </button>
+      <ReportButton pieceId={pieceId} authed={authed} className="hidden sm:inline-flex" />
 
       {/* Save-to-collection dialog */}
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
@@ -433,11 +616,35 @@ export function ReaderActions({
         </DialogContent>
       </Dialog>
 
+      {/* ELI5 Dialog */}
+      <Dialog open={eli5Open} onOpenChange={setEli5Open}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Explain Like I&apos;m 5</DialogTitle>
+            <DialogDescription>
+              A simple, jargon-free summary of this piece.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="p-4 bg-muted/30 rounded-md border text-sm leading-relaxed">
+            {eli5Loading ? (
+              <span className="animate-pulse">Synthesizing...</span>
+            ) : (
+              eli5Result || "No summary available."
+            )}
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setEli5Open(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <CommentsSheet
         pieceId={pieceId}
         open={commentsOpen}
         onOpenChange={setCommentsOpen}
         authed={authed}
+        viewerId={viewerId}
+        pieceAuthorId={pieceAuthorId}
       />
     </>
   )

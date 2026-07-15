@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 // ─────────────────────────────────────────────────────────────────────────────
 // Composer types — block model, encoding/decoding, and metadata
 // Previously at components/composer/types.ts
@@ -88,6 +89,7 @@ export interface BlockDraft {
     // citation
     source?: string
     url?: string
+    label?: string
     quote?: string
     page?: string
     // code
@@ -140,8 +142,10 @@ export interface BlockDraft {
     embedUrl?: string
     embedTitle?: string
     // ai variants per mode
-    aiVariants?: Partial<Record<ReadingMode, { text: string; html?: string }>>
+    aiVariants?: Partial<Record<ReadingMode, Partial<Omit<BlockDraft["content"], "aiVariants">>>>
   }
+  // custom label for outline pane
+  outlineLabel?: string | null
   semanticRole: string | null
   modeVisibility: Record<ReadingMode, boolean>
   monetizationEligible: boolean
@@ -229,7 +233,9 @@ export function decodeBlock(row: {
     kind = "gated"
   }
   return {
-    uid: newUid(),
+    // Fix #11: reuse the server id as uid so React's key stays stable across
+    // realtime refetches. Falls back to a new uid only for uncommitted rows.
+    uid: row.id ?? newUid(),
     id: row.id,
     kind,
     content: {
@@ -237,6 +243,7 @@ export function decodeBlock(row: {
       html: typeof c.html === "string" ? c.html : "",
       source: typeof c.source === "string" ? c.source : undefined,
       url: typeof c.url === "string" ? c.url : undefined,
+      label: typeof c.label === "string" ? c.label : undefined,
       quote: typeof c.quote === "string" ? c.quote : undefined,
       page: typeof c.page === "string" ? c.page : undefined,
       lang: typeof c.lang === "string" ? c.lang : undefined,
@@ -258,7 +265,7 @@ export function decodeBlock(row: {
         ? (c.chartType as BlockDraft["content"]["chartType"])
         : undefined,
       labels: Array.isArray(c.labels)
-        ? (c.labels as unknown[]).map(String)
+        ? (c.labels as any[]).map(String)
         : undefined,
       series: Array.isArray(c.series) ? (c.series as ChartSeries[]) : undefined,
       mermaidCode:
@@ -285,77 +292,29 @@ export function decodeBlock(row: {
     modeVisibility: visibility,
     monetizationEligible: row.monetization_eligible,
     isNsfw: !!row.is_nsfw,
+    outlineLabel: (c as Record<string, unknown>).outlineLabel as string | undefined || null,
   }
 }
 
 /** Encode local block to the shape expected by saveBlocks server fn. */
 export function encodeBlock(b: BlockDraft) {
+  // Fix #15: filter out undefined values automatically so new content fields
+  // don't require manual additions here.
+  const content = Object.fromEntries(
+    Object.entries(b.content).filter(([, v]) => v !== undefined)
+  ) as BlockDraft["content"]
+  
+  if (b.outlineLabel) {
+    (content as Record<string, unknown>).outlineLabel = b.outlineLabel;
+  }
+
   return {
     id: b.id,
     type: KIND_TO_DB[b.kind],
-    content: {
-      text: b.content.text,
-      html: b.content.html ?? "",
-      ...(b.content.source !== undefined ? { source: b.content.source } : {}),
-      ...(b.content.url !== undefined ? { url: b.content.url } : {}),
-      ...(b.content.quote !== undefined ? { quote: b.content.quote } : {}),
-      ...(b.content.page !== undefined ? { page: b.content.page } : {}),
-      ...(b.content.lang !== undefined ? { lang: b.content.lang } : {}),
-      ...(b.content.files !== undefined ? { files: b.content.files } : {}),
-      ...(b.content.imageUrl !== undefined
-        ? { imageUrl: b.content.imageUrl }
-        : {}),
-      ...(b.content.alt !== undefined ? { alt: b.content.alt } : {}),
-      ...(b.content.caption !== undefined
-        ? { caption: b.content.caption }
-        : {}),
-      ...(b.content.credit !== undefined ? { credit: b.content.credit } : {}),
-      ...(b.content.creditUrl !== undefined
-        ? { creditUrl: b.content.creditUrl }
-        : {}),
-      ...(b.content.chartType !== undefined
-        ? { chartType: b.content.chartType }
-        : {}),
-      ...(b.content.labels !== undefined ? { labels: b.content.labels } : {}),
-      ...(b.content.series !== undefined ? { series: b.content.series } : {}),
-      ...(b.content.mermaidCode !== undefined
-        ? { mermaidCode: b.content.mermaidCode }
-        : {}),
-      ...(b.content.exerciseType !== undefined
-        ? { exerciseType: b.content.exerciseType }
-        : {}),
-      ...(b.content.prompt !== undefined ? { prompt: b.content.prompt } : {}),
-      ...(b.content.answer !== undefined ? { answer: b.content.answer } : {}),
-      ...(b.content.hint !== undefined ? { hint: b.content.hint } : {}),
-      ...(b.content.options !== undefined
-        ? { options: b.content.options }
-        : {}),
-      ...(b.content.audioUrl !== undefined
-        ? { audioUrl: b.content.audioUrl }
-        : {}),
-      ...(b.content.transcript !== undefined
-        ? { transcript: b.content.transcript }
-        : {}),
-      ...(b.content.duration !== undefined
-        ? { duration: b.content.duration }
-        : {}),
-      ...(b.content.embedUrl !== undefined
-        ? { embedUrl: b.content.embedUrl }
-        : {}),
-      ...(b.content.embedTitle !== undefined
-        ? { embedTitle: b.content.embedTitle }
-        : {}),
-      ...(b.content.nodes !== undefined ? { nodes: b.content.nodes } : {}),
-      ...(b.content.edges !== undefined ? { edges: b.content.edges } : {}),
-      ...(b.content.aiVariants ? { aiVariants: b.content.aiVariants } : {}),
-    },
-    semantic_role: [
-      "thesis",
-      "evidence",
-      "counter",
-      "footnote",
-      "gated",
-    ].includes(b.kind)
+    content,
+    semantic_role: (["thesis", "evidence", "counter", "footnote"] as BlockKind[]).includes(
+      b.kind
+    )
       ? b.kind
       : b.semanticRole,
     mode_visibility: b.modeVisibility,

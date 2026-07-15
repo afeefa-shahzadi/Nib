@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 import { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
@@ -8,6 +9,27 @@ import Image from "next/image"
 import { toast } from "sonner"
 import { supabase } from "@/lib/supabase/client"
 import { createSponsorshipOrder, verifySponsorshipPayment } from "@/actions/monetization"
+import { useCurrency } from "@/lib/currency"
+
+interface RazorpayOptions {
+  key: string
+  amount: number
+  currency: string
+  name: string
+  description: string
+  order_id: string
+  handler: (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => void
+  theme?: { color: string }
+}
+
+interface RazorpayInstance {
+  on(event: string, callback: () => void): void
+  open(): void
+}
+
+interface RazorpayConstructor {
+  new (options: RazorpayOptions): RazorpayInstance
+}
 
 export function PublicSponsorCard({ pieceId }: { pieceId: string }) {
   const [amountStr, setAmountStr] = useState("5000")
@@ -15,6 +37,7 @@ export function PublicSponsorCard({ pieceId }: { pieceId: string }) {
   const [sponsorUrl, setSponsorUrl] = useState("")
   const [sponsorLogoUrl, setSponsorLogoUrl] = useState("")
   const [busy, setBusy] = useState(false)
+  const { code } = useCurrency()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -31,7 +54,7 @@ export function PublicSponsorCard({ pieceId }: { pieceId: string }) {
       try {
         const url = new URL(sponsorUrl.startsWith('http') ? sponsorUrl : `https://${sponsorUrl}`)
         setSponsorLogoUrl(`https://icon.horse/icon/${url.hostname}`)
-      } catch (e) {
+      } catch {
         // invalid URL
       }
     }
@@ -49,7 +72,7 @@ export function PublicSponsorCard({ pieceId }: { pieceId: string }) {
       setSponsorLogoUrl(pub.publicUrl)
       toast.success("Logo uploaded", { id: toastId })
     } catch (err: any) {
-      toast.error(err.message || "Failed to upload logo", { id: toastId })
+      toast.error((err as Error).message || "Failed to upload logo", { id: toastId })
     }
   }
 
@@ -72,11 +95,12 @@ export function PublicSponsorCard({ pieceId }: { pieceId: string }) {
           amountPaise: amount * 100,
           sponsorName,
           sponsorUrl,
-          sponsorLogoUrl
+          sponsorLogoUrl,
+          currency: code
         }
       })
 
-      const RazorpaySDK = (window as any).Razorpay
+      const RazorpaySDK = (window as any as { Razorpay: RazorpayConstructor }).Razorpay
       if (!RazorpaySDK) throw new Error("Razorpay SDK not loaded")
 
       const rz = new RazorpaySDK({
@@ -86,7 +110,7 @@ export function PublicSponsorCard({ pieceId }: { pieceId: string }) {
         name: "Mycelium Sponsorship",
         description: `Sponsorship for ${sponsorName}`,
         order_id: orderId,
-        handler: async (response: any) => {
+        handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           try {
             toast.loading("Verifying payment...", { id: "vz" })
             await verifySponsorshipPayment({
@@ -103,17 +127,17 @@ export function PublicSponsorCard({ pieceId }: { pieceId: string }) {
             setSponsorLogoUrl("")
             setAmountStr("5000")
           } catch (e: any) {
-            toast.error(e.message || "Verification failed", { id: "vz" })
+            toast.error((e as Error).message || "Verification failed", { id: "vz" })
           }
         },
         theme: { color: "#16a34a" }
-      }) as any
+      })
       rz.on("payment.failed", () => {
         toast.error("Payment failed")
       })
       rz.open()
     } catch (e: any) {
-      toast.error(e.message || "Checkout failed")
+      toast.error((e as Error).message || "Checkout failed")
     } finally {
       setBusy(false)
     }

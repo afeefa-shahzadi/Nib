@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
 import mermaid from "mermaid"
@@ -87,7 +88,7 @@ export function MermaidRenderer({ code }: { code: string }) {
           setSvg(renderedSvg)
           setError(null)
         }
-      } catch (e: unknown) {
+      } catch (e: any) {
         if (active) setError((e as Error).message ?? "Mermaid syntax error")
       }
     }

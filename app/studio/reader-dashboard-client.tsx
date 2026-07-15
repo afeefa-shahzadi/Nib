@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 import { Button } from "@/components/ui/button"
 import { Users, Rss, Sparkles, BookOpen } from "lucide-react"
@@ -7,9 +8,11 @@ import { ReaderFeed, ReaderFollows } from "@/lib/types/content"
 export function ReaderDashboardClient({
   feed,
   follows,
+  highlights,
 }: {
   feed: ReaderFeed | null
   follows: ReaderFollows | null
+  highlights: any[]
 }) {
   const followingCount = follows?.following?.length ?? 0
   const recent = (feed?.pieces ?? []).slice(0, 8)
@@ -118,6 +121,44 @@ export function ReaderDashboardClient({
                 )}
               </Link>
             ))}
+          </div>
+
+          <div className="mt-8 mb-3 flex items-end justify-between">
+            <h2 className="font-display text-xl text-foreground">
+              Your Highlights & Annotations
+            </h2>
+          </div>
+          <div className="surface divide-y divide-border rounded-md">
+            {highlights.length === 0 && (
+              <div className="px-5 py-8 text-center text-sm text-muted-foreground">
+                You haven&apos;t highlighted or annotated anything yet.
+              </div>
+            )}
+            {highlights.map((hl) => {
+              const isAnnotation = hl.annotations && hl.annotations.length > 0;
+              return (
+                <div key={hl.id} className="p-5 transition-colors hover:bg-accent/40">
+                  <div className="flex items-center gap-2 mb-2">
+                    {isAnnotation ? (
+                      <span className="bg-green-200/50 text-foreground px-1 rounded text-xs">Annotation</span>
+                    ) : (
+                      <span className="bg-amber-200/50 text-foreground px-1 rounded text-xs">Highlight</span>
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      on <Link href={`/u/${hl.piece?.author?.handle}/${hl.piece?.slug}`} className="hover:underline">{hl.piece?.title || 'Unknown Piece'}</Link>
+                    </span>
+                  </div>
+                  <blockquote className="border-l-2 border-primary/20 pl-3 italic text-muted-foreground text-sm my-2">
+                    &quot;{hl.text_content}&quot;
+                  </blockquote>
+                  {isAnnotation && (
+                    <p className="text-sm text-foreground mt-2 font-medium">
+                      Note: {hl.annotations[0].note}
+                    </p>
+                  )}
+                </div>
+              )
+            })}
           </div>
         </section>
 

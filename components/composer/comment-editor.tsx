@@ -3,6 +3,7 @@
 import { useEditor, EditorContent } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import Mention from "@tiptap/extension-mention"
+import Placeholder from "@tiptap/extension-placeholder"
 import { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion"
 import { ReactRenderer } from "@tiptap/react"
 import tippy, { Instance as TippyInstance } from "tippy.js"
@@ -138,20 +139,23 @@ const suggestion: Omit<SuggestionOptions, "editor"> = {
   },
 }
 
-export function CommentEditor({
-  value,
-  onChange,
-  onSubmit,
-  disabled,
-  placeholder = "Write a response...",
-}: {
-  value: string
-  onChange: (html: string) => void
-  onSubmit: () => void
-  disabled?: boolean
-  placeholder?: string
-}) {
+export interface CommentEditorRef {
+  insertMention: (id: string, label: string) => void
+  focus: () => void
+}
+
+export const CommentEditor = forwardRef<
+  CommentEditorRef,
+  {
+    value: string
+    onChange: (html: string) => void
+    onSubmit: () => void
+    disabled?: boolean
+    placeholder?: string
+  }
+>(({ value, onChange, onSubmit, disabled, placeholder = "Write a response..." }, ref) => {
   const editor = useEditor({
+    immediatelyRender: false,
     extensions: [
       StarterKit.configure({
         heading: false,
@@ -166,6 +170,9 @@ export function CommentEditor({
           class: "bg-primary/20 text-primary font-medium rounded-sm px-1 cursor-pointer hover:bg-primary/30 transition-colors",
         },
         suggestion,
+      }),
+      Placeholder.configure({
+        placeholder,
       }),
     ],
     content: value,
@@ -189,6 +196,17 @@ export function CommentEditor({
     },
   })
 
+  useImperativeHandle(ref, () => ({
+    insertMention: (id, label) => {
+      if (!editor) return
+      editor.chain().focus().insertContent({
+        type: "mention",
+        attrs: { id, label }
+      }).insertContent(" ").run()
+    },
+    focus: () => editor?.commands.focus()
+  }))
+
   useEffect(() => {
     if (editor && editor.getHTML() !== value && value === "") {
       editor.commands.setContent("")
@@ -200,4 +218,5 @@ export function CommentEditor({
       <EditorContent editor={editor} />
     </div>
   )
-}
+})
+CommentEditor.displayName = "CommentEditor"

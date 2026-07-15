@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "crypto"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { tickQuest } from "@/lib/quests.server"
+import { SupabaseClient } from "@supabase/supabase-js"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
 function rzAuth() {
@@ -317,7 +318,13 @@ export async function addCreatorSponsorship(args: { data?: unknown } = {}) {
     return { ok: true }
   }
   return await __handler({
-    data: args?.data as any,
+    data: args?.data as {
+      contentObjectId: string
+      sponsorName: string
+      sponsorUrl?: string
+      sponsorLogoUrl?: string
+      disclosureText?: string
+    },
     context,
   })
 }
@@ -363,7 +370,7 @@ export async function removeCreatorSponsorship(args: { data?: unknown } = {}) {
     return { ok: true }
   }
   return await __handler({
-    data: args?.data as any,
+    data: args?.data as { sponsorshipId: string; contentObjectId: string },
     context,
   })
 }
@@ -428,7 +435,13 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
     }
   }
   return await __handler({
-    data: args?.data as any,
+    data: args?.data as {
+      contentObjectId: string
+      amountPaise: number
+      sponsorName: string
+      sponsorUrl?: string
+      sponsorLogoUrl?: string
+    },
     context,
   })
 }
@@ -444,7 +457,6 @@ export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
 
   const __handler = async ({
     data,
-    context,
   }: {
     data: {
       razorpay_order_id: string
@@ -473,8 +485,10 @@ export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
     
     // 80% to author, 20% to platform
     const gross = spons.amount_paise
-    const net = Math.floor(gross * 0.8)
     const authorId = Array.isArray(spons.piece) ? spons.piece[0].author_id : spons.piece.author_id
+    
+    // Determine net via dynamic rules
+    const net = await calculateAuthorNetPaise(authorId, gross, "sponsorship", supabaseAdmin)
 
     // Transaction
     const { error } = await supabaseAdmin.rpc("activate_sponsorship_tx", {
@@ -508,7 +522,11 @@ export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
     return { success: true, endsAt: ends.toISOString() }
   }
   return await __handler({
-    data: args?.data as any,
+    data: args?.data as {
+      razorpay_order_id: string
+      razorpay_payment_id: string
+      razorpay_signature: string
+    },
     context,
   })
 }
@@ -539,7 +557,7 @@ export async function getMyEarnings() {
         .limit(100),
       supabaseAdmin
         .from("tips")
-        .select("amount_paise, status, created_at")
+        .select("amount_paise, net_paise, status, created_at")
         .eq("author_id", userId!)
         .eq("status", "paid"),
       supabaseAdmin
@@ -558,7 +576,7 @@ export async function getMyEarnings() {
         0
       ) +
       (tipsIn ?? []).reduce(
-        (s: number, r: { amount_paise: number }) => s + r.amount_paise,
+        (s: number, r: { net_paise?: number }) => s + (r.net_paise || 0),
         0
       )
     const paidOut = (payouts ?? [])
@@ -598,7 +616,7 @@ export async function requestPayout(args: { data?: unknown } = {}) {
   }) => {
     const { data: tipsIn } = await supabaseAdmin
       .from("tips")
-      .select("amount_paise")
+      .select("amount_paise, net_paise")
       .eq("author_id", context.userId!)
       .eq("status", "paid")
     const { data: ledger } = await supabaseAdmin
@@ -611,7 +629,7 @@ export async function requestPayout(args: { data?: unknown } = {}) {
       .eq("user_id", context.userId!)
     const lifetime =
       (tipsIn ?? []).reduce(
-        (s: number, r: { amount_paise: number }) => s + r.amount_paise,
+        (s: number, r: { net_paise: number }) => s + (r.net_paise || 0),
         0
       ) +
       (ledger ?? []).reduce(
@@ -640,3 +658,58 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     context,
   })
 }
+
+export async function calculateAuthorNetPaise(
+  authorId: string,
+  grossPaise: number,
+  type: "tip" | "sponsorship",
+  supabaseAdmin: SupabaseClient
+): Promise<number> {
+  // 1. Check if user is a Studio subscriber
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("plan")
+    .eq("id", authorId)
+    .maybeSingle()
+
+  const isStudio = profile?.plan === "studio"
+
+  // 2. If not Studio, standard platform fee applies
+  if (!isStudio) {
+    return type === "sponsorship" ? Math.floor(grossPaise * 0.8) : Math.floor(grossPaise * 0.9)
+  }
+
+  // 3. Is Studio. Calculate GMV for current month.
+  const startOfMonth = new Date()
+  startOfMonth.setDate(1)
+  startOfMonth.setHours(0, 0, 0, 0)
+  const startStr = startOfMonth.toISOString()
+
+  const { data: tips } = await supabaseAdmin
+    .from("tips")
+    .select("amount_paise")
+    .eq("author_id", authorId)
+    .eq("status", "paid")
+    .gte("created_at", startStr)
+
+  const { data: ledger } = await supabaseAdmin
+    .from("earnings_ledger")
+    .select("gross_paise")
+    .eq("user_id", authorId)
+    .gte("created_at", startStr)
+
+  const tipsGmv = (tips ?? []).reduce((s: number, t: { amount_paise: number }) => s + t.amount_paise, 0)
+  const ledgerGmv = (ledger ?? []).reduce((s: number, l: { gross_paise: number }) => s + l.gross_paise, 0)
+  const totalGmvPaise = tipsGmv + ledgerGmv
+
+  // Studio cap threshold: ₹50,000 -> 5000000 paise
+  const STUDIO_CAP_PAISE = 5000000
+
+  // 0% up to ₹50k, 5% above ₹50k
+  if (totalGmvPaise + grossPaise > STUDIO_CAP_PAISE) {
+    return Math.floor(grossPaise * 0.95)
+  } else {
+    return grossPaise
+  }
+}
+

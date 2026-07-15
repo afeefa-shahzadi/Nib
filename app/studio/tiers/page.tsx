@@ -11,11 +11,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/confirm-dialog"
-import { Pencil, X, Plus, Users } from "lucide-react"
+import { Pencil, X, Plus, Users, Lock } from "lucide-react"
 import { AuthorTierItem } from "@/lib/types/content"
+import { useMyPlan } from "@/hooks/use-my-plan"
+import Link from "next/link"
 
 export default function TiersPage() {
   const listFn = listMyTiers
@@ -23,6 +25,12 @@ export default function TiersPage() {
   const updFn = updateTier
   const delFn = deleteTier
   const q = useQuery({ queryKey: ["my-tiers"], queryFn: () => listFn() })
+
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => queueMicrotask(() => setMounted(true)), [])
+
+  const { plan, isStudio, loading: planLoading } = useMyPlan()
+  const hasStudio = isStudio || plan === "org"
 
   const [showCreate, setShowCreate] = useState(false)
   const [name, setName] = useState("")
@@ -54,6 +62,33 @@ export default function TiersPage() {
     } catch (err) {
       toast.error((err as Error).message)
     }
+  }
+
+  if (!mounted || planLoading) {
+    return (
+      <div className="mx-auto w-full max-w-350 p-6 md:p-8">
+        <div className="h-32 w-full animate-pulse rounded-md bg-muted/20" />
+      </div>
+    )
+  }
+
+  if (!hasStudio) {
+    return (
+      <div className="mx-auto w-full max-w-350 p-6 md:p-8">
+        <div className="surface-elevated mt-12 flex flex-col items-center justify-center gap-4 rounded-md p-12 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+            <Lock className="size-6 text-primary" />
+          </div>
+          <h2 className="font-display text-2xl">Studio plan required</h2>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Membership tiers and subscriptions are available on the Studio plan.
+          </p>
+          <Link href="/pricing">
+            <Button className="mt-2">Upgrade to Studio</Button>
+          </Link>
+        </div>
+      </div>
+    )
   }
 
   return (

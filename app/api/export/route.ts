@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import JSZip from "jszip"
@@ -56,6 +57,11 @@ export async function GET() {
       .select("*")
       .eq("id", profileId)
       .single()
+
+    const hasStudio = profile?.plan === "studio" || profile?.plan === "org"
+    if (!hasStudio) {
+      return new NextResponse("Forbidden. Studio or Organizations plan required.", { status: 403 })
+    }
 
     // Fetch Content Objects
     const { data: contentObjects } = await supabase
@@ -118,7 +124,7 @@ export async function GET() {
 
     const zipBuffer = await zip.generateAsync({ type: "uint8array" })
 
-    return new NextResponse(zipBuffer as unknown as BodyInit, {
+    return new NextResponse(zipBuffer as any as BodyInit, {
       headers: {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="mycelium_export_${profile?.handle || "user"}.zip"`,

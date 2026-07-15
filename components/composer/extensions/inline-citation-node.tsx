@@ -1,6 +1,7 @@
 import { mergeAttributes, Node } from "@tiptap/core"
 import { ReactNodeViewRenderer, NodeViewWrapper } from "@tiptap/react"
 import Link from "next/link"
+import Image from "next/image"
 
 export interface InlineCitationOptions {
   HTMLAttributes: Record<string, unknown>
@@ -101,28 +102,30 @@ import { useCitationContext } from "../citation-context"
 import { useEffect, useState } from "react"
 import { ExternalLink } from "lucide-react"
 
-function LinkPreview({ url, displayLabel }: { url: string; displayLabel: string }) {
+export function LinkPreview({ url, displayLabel }: { url: string; displayLabel?: string }) {
   const [data, setData] = useState<{ title?: string; description?: string; image?: string; logo?: string; url?: string } | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [fetchedUrl, setFetchedUrl] = useState<string | null>(null)
 
   useEffect(() => {
     if (!url || url === "#") return
-    setLoading(true)
+    
     fetch(`/api/link-preview?url=${encodeURIComponent(url)}`)
       .then((res) => res.json())
       .then((d) => {
         setData(d)
-        setLoading(false)
+        setFetchedUrl(url)
       })
       .catch(() => {
-        setLoading(false)
+        setFetchedUrl(url)
       })
   }, [url])
+
+  const loading = url && url !== "#" && fetchedUrl !== url;
 
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <h4 className="text-sm font-semibold">Reference [{displayLabel}]</h4>
+        <h4 className="text-sm font-semibold">{displayLabel ? `Reference [${displayLabel}]` : ""}</h4>
       </div>
       {loading ? (
         <div className="animate-pulse space-y-2">
@@ -132,12 +135,12 @@ function LinkPreview({ url, displayLabel }: { url: string; displayLabel: string 
       ) : data?.title ? (
         <a href={url} target="_blank" rel="noopener noreferrer" className="block border rounded-lg overflow-hidden hover:bg-muted/50 transition-colors">
           {data.image && (
-            <img src={data.image} alt={data.title} className="w-full h-32 object-cover" />
+            <Image unoptimized width={600} height={128} src={data.image} alt={data.title} className="w-full h-32 object-cover" style={{ width: "auto" }} />
           )}
           <div className="p-3 space-y-2">
             <div className="flex items-start gap-2">
               {data.logo && !data.image && (
-                <img src={data.logo} alt="" className="w-5 h-5 object-contain rounded-sm mt-0.5" />
+                <Image unoptimized width={20} height={20} src={data.logo} alt="" className="w-5 h-5 object-contain rounded-sm mt-0.5" style={{ width: "auto" }} />
               )}
               <h5 className="text-sm font-semibold line-clamp-2">{data.title}</h5>
             </div>

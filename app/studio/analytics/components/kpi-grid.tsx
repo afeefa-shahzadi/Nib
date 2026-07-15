@@ -9,7 +9,7 @@ export type KpiItem = {
 
 export function KpiGrid({ kpis }: { kpis: KpiItem[] }) {
   return (
-    <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
       {kpis.map((c) => {
         const Icon = c.icon
         const up = c.delta >= 0

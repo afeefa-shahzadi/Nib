@@ -1,5 +1,6 @@
 "use client"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, useMemo } from "react"
+import * as Y from "yjs"
 import { useQuery } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -11,6 +12,8 @@ import { InspectorAside } from "./inspector-aside"
 import { EmbeddedRepost } from "@/components/reader/embedded-repost"
 import { MetaDialog } from "./meta-dialog"
 import { ScheduleDialog } from "./schedule-dialog"
+import { MinimapDialog } from "./minimap-dialog"
+import { VoiceDictation } from "./voice-dictation"
 import {
   makeBlock,
   decodeBlock,
@@ -27,10 +30,10 @@ import {
   createPieceVersion,
 } from "@/actions/content"
 import { generateModeVariant, suggestPieceMeta } from "@/actions/ai"
-import { get, set, del } from "idb-keyval"
 import { getMyProfile } from "@/actions/content"
 import { usePiecePresence } from "@/hooks/use-piece-presence"
-import { usePieceSync } from "@/hooks/use-piece-sync"
+import { useYjsSupabase } from "@/hooks/use-yjs-supabase"
+import { useComposerTour } from "@/hooks/use-composer-tour"
 
 interface Props {
   pieceId: string
@@ -38,25 +41,51 @@ interface Props {
 
 const AUTOSAVE_MS = 3000
 
+// Fix #13: piece metadata as a single object instead of 9 flat useState calls
+interface PieceMeta {
+  title: string
+  summary: string
+  thesis: string
+  tags: string
+  tipsEnabled: boolean
+  sponsorshipEnabled: boolean
+  repostCreditsRequired: boolean
+  isNsfw: boolean
+  allowInlineComments: boolean
+  coverImageUrl: string | null
+}
+
+const DEFAULT_META: PieceMeta = {
+  title: "",
+  summary: "",
+  thesis: "",
+  tags: "",
+  tipsEnabled: true,
+  sponsorshipEnabled: false,
+  repostCreditsRequired: true,
+  isNsfw: false,
+  allowInlineComments: true,
+  coverImageUrl: null,
+}
+
 export function MyceliumComposer({ pieceId }: Props) {
   const router = useRouter()
-  const getFn = getMyPiece
-  const updateFn = updatePiece
-  const saveBlocksFn = saveBlocks
-  const deleteFn = deletePiece
-  const aiVariantFn = generateModeVariant
-  const aiMetaFn = suggestPieceMeta
-  const createVersionFn = createPieceVersion
+
+  // Fix #6: track mount state so async callbacks never setState after unmount
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
 
   const q = useQuery({
     queryKey: ["my-piece", pieceId],
-    queryFn: () => getFn({ data: { id: pieceId } }),
+    queryFn: () => getMyPiece({ data: { id: pieceId } }),
   })
 
-  const getProfileFn = getMyProfile
   const profileQuery = useQuery({
     queryKey: ["my-profile"],
-    queryFn: () => getProfileFn(),
+    queryFn: () => getMyProfile(),
   })
   const currentUser = profileQuery.data
     ? {
@@ -69,15 +98,29 @@ export function MyceliumComposer({ pieceId }: Props) {
   const status = q.data?.piece.status ?? "draft"
   const slug = q.data?.piece.slug ?? ""
 
-  const [title, setTitle] = useState("")
-  const [summary, setSummary] = useState("")
-  const [thesis, setThesis] = useState("")
-  const [tags, setTags] = useState("")
-  const [tipsEnabled, setTipsEnabled] = useState(true)
-  const [sponsorshipEnabled, setSponsorshipEnabled] = useState(false)
-  const [repostCreditsRequired, setRepostCreditsRequired] = useState(true)
-  const [isNsfw, setIsNsfw] = useState(false)
-  const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null)
+  // Fix #13: single meta object replaces 9 independent useState calls
+  const [meta, setMeta] = useState<PieceMeta>(DEFAULT_META)
+  const title = meta.title
+  const summary = meta.summary
+  const thesis = meta.thesis
+  const tags = meta.tags
+  const tipsEnabled = meta.tipsEnabled
+  const sponsorshipEnabled = meta.sponsorshipEnabled
+  const repostCreditsRequired = meta.repostCreditsRequired
+  const isNsfw = meta.isNsfw
+  const allowInlineComments = meta.allowInlineComments
+  const coverImageUrl = meta.coverImageUrl
+
+  const setTitle = (v: string) => setMeta((m) => ({ ...m, title: v }))
+  const setSummary = (v: string) => setMeta((m) => ({ ...m, summary: v }))
+  const setThesis = (v: string) => setMeta((m) => ({ ...m, thesis: v }))
+  const setTags = (v: string) => setMeta((m) => ({ ...m, tags: v }))
+  const setTipsEnabled = (v: boolean) => setMeta((m) => ({ ...m, tipsEnabled: v }))
+  const setSponsorshipEnabled = (v: boolean) => setMeta((m) => ({ ...m, sponsorshipEnabled: v }))
+  const setRepostCreditsRequired = (v: boolean) => setMeta((m) => ({ ...m, repostCreditsRequired: v }))
+  const setIsNsfw = (v: boolean) => setMeta((m) => ({ ...m, isNsfw: v }))
+  const setAllowInlineComments = (v: boolean) => setMeta((m) => ({ ...m, allowInlineComments: v }))
+
   const [blocks, setBlocks] = useState<BlockDraft[]>([])
   const [activeUid, setActiveUid] = useState<string | null>(null)
   const [previewMode, setPreviewMode] = useState<ReadingMode | null>(null)
@@ -87,6 +130,9 @@ export function MyceliumComposer({ pieceId }: Props) {
   const [savedAgo, setSavedAgo] = useState("—")
   const [saving, setSaving] = useState(false)
   const [showMeta, setShowMeta] = useState(false)
+  const [showMinimap, setShowMinimap] = useState(false)
+  // Guided Tour
+  const { startTour } = useComposerTour()
   const [diffingUid, setDiffingUid] = useState<string | null>(null)
   const [diffingMode, setDiffingMode] = useState<ReadingMode | null>(null)
   const [showSchedule, setShowSchedule] = useState(false)
@@ -100,7 +146,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     if (typeof window === "undefined") return false
     return window.localStorage.getItem("composer:inspector-collapsed") === "1"
   })
-  const [inspectorTab, setInspectorTab] = useState<"inspector" | "archive">(
+  const [inspectorTab, setInspectorTab] = useState<"inspector" | "archive" | "synthesis">(
     "inspector"
   )
 
@@ -109,30 +155,26 @@ export function MyceliumComposer({ pieceId }: Props) {
     currentUser
   )
 
-  const handleBlocksUpdated = useCallback(
-    (newBlocks: Record<string, unknown>[]) => {
-      // Simple async sync: update if not currently saving our own changes
-      // A robust version would use CRDTs to merge
-      setBlocks(() => {
-        // if we have local unsaved changes, skip remote overwrite to avoid data loss
-        // or we just take the remote payload since it's the source of truth
-        return newBlocks.map((b) =>
-          decodeBlock(
-            b as unknown as {
-              id: string
-              type: string
-              content: unknown
-              semantic_role: string | null
-              mode_visibility: unknown
-              monetization_eligible: boolean
-            }
-          )
-        )
-      })
-    },
-    []
-  )
-  usePieceSync(pieceId, handleBlocksUpdated)
+  const activeUidRef = useRef<string | null>(null)
+  useEffect(() => { activeUidRef.current = activeUid }, [activeUid])
+
+  const [yDoc] = useState(() => new Y.Doc())
+  const { awareness, connected } = useYjsSupabase(pieceId, yDoc)
+  const yBlocks = useMemo(() => yDoc.getArray<Y.Map<any>>("blocks"), [yDoc])
+  const yUndoManager = useMemo(() => new Y.UndoManager(yBlocks), [yBlocks])
+
+  const onUndo = useCallback(() => yUndoManager.undo(), [yUndoManager])
+  const onRedo = useCallback(() => yUndoManager.redo(), [yUndoManager])
+
+  useEffect(() => {
+    const syncBlocks = () => {
+      setBlocks(yBlocks.toArray().map(m => m.toJSON() as BlockDraft))
+    }
+    yBlocks.observeDeep(syncBlocks)
+    syncBlocks()
+    return () => yBlocks.unobserveDeep(syncBlocks)
+  }, [yBlocks])
+
 
   useEffect(() => {
     window.localStorage.setItem(
@@ -174,6 +216,7 @@ export function MyceliumComposer({ pieceId }: Props) {
   // dirty tracking
   const lastSerialized = useRef<string>("")
   const blocksDirty = useRef(false)
+  const dirtyBlocksRef = useRef<Set<string>>(new Set())
   const metaDirty = useRef(false)
 
   // Load from server — only once per pieceId, so a refetch after autosave
@@ -187,183 +230,291 @@ export function MyceliumComposer({ pieceId }: Props) {
     const piece = q.data.piece
     const dataBlocks = q.data.blocks
 
-    get(`draft_blocks_${pieceId}`).then((localBlocks) => {
-      if (localBlocks && Array.isArray(localBlocks)) {
-        toast.info("Restored unsynced offline draft")
-        const loaded = localBlocks.map((b) => decodeBlock(b))
-        setBlocks(loaded)
-        setActiveUid(loaded[0]?.uid ?? null)
-
-        setTitle(piece.title)
-        setSummary(piece.summary ?? "")
-        setThesis(piece.canonical_thesis ?? "")
-        setTags((piece.tags ?? []).join(", "))
-        setTipsEnabled(piece.tips_enabled ?? true)
-        setSponsorshipEnabled(piece.sponsorship_enabled ?? false)
-        setRepostCreditsRequired(piece.repost_credits_required ?? true)
-        setIsNsfw(piece.is_nsfw ?? false)
-        setCoverImageUrl(piece.cover_image_url ?? null)
-
-        blocksDirty.current = true
-        return
-      }
-
-      setTitle(piece.title)
-      setSummary(piece.summary ?? "")
-      setThesis(piece.canonical_thesis ?? "")
-      setTags((piece.tags ?? []).join(", "))
-      setTipsEnabled(piece.tips_enabled ?? true)
-      setSponsorshipEnabled(piece.sponsorship_enabled ?? false)
-      setRepostCreditsRequired(piece.repost_credits_required ?? true)
-      setIsNsfw(piece.is_nsfw ?? false)
-      setCoverImageUrl(piece.cover_image_url ?? null)
-      const loaded = dataBlocks.map((b: Parameters<typeof decodeBlock>[0]) =>
-        decodeBlock(b)
-      )
-      setBlocks(loaded)
-      setActiveUid(loaded[0]?.uid ?? null)
-      lastSerialized.current = JSON.stringify(loaded.map(encodeBlock))
-      blocksDirty.current = false
-      metaDirty.current = false
-      setSavedAt(Date.now())
+    setMeta({
+      title: piece.title,
+      summary: piece.summary ?? "",
+      thesis: piece.canonical_thesis ?? "",
+      tags: (piece.tags ?? []).join(", "),
+      tipsEnabled: piece.tips_enabled ?? true,
+      sponsorshipEnabled: piece.sponsorship_enabled ?? false,
+      repostCreditsRequired: piece.repost_credits_required ?? true,
+      isNsfw: piece.is_nsfw ?? false,
+      allowInlineComments: true, // defaults to true if not in db
+      coverImageUrl: piece.cover_image_url ?? null,
     })
-  }, [q.data, pieceId])
+    const loaded = dataBlocks.map((b: Parameters<typeof decodeBlock>[0]) =>
+      decodeBlock(b)
+    )
+
+    yDoc.transact(() => {
+      if (yBlocks.length === 0) {
+        loaded.forEach((b) => {
+          const m = new Y.Map()
+          Object.entries(b).forEach(([k, v]) => m.set(k, v))
+          yBlocks.push([m])
+        })
+      }
+    })
+
+    setActiveUid(loaded[0]?.uid ?? null)
+    lastSerialized.current = JSON.stringify(loaded.map(encodeBlock))
+    blocksDirty.current = false
+    metaDirty.current = false
+    setSavedAt(Date.now())
+  }, [q.data, pieceId, yDoc, yBlocks])
 
   // ---------- mutations ----------
   const updateBlock = useCallback(
     (uid: string, patch: Partial<BlockDraft>) => {
-      setBlocks((bs) => bs.map((b) => (b.uid === uid ? { ...b, ...patch } : b)))
+      yDoc.transact(() => {
+        for (let i = 0; i < yBlocks.length; i++) {
+          const bMap = yBlocks.get(i)
+          if (bMap.get("uid") === uid) {
+            const b = bMap.toJSON() as BlockDraft
+            const next = { ...b, ...patch }
+
+            // Enforce canonical state for pseudo-kinds (thesis, gated, etc.)
+            // so the UI and database representations never desync.
+            if (patch.kind !== undefined && patch.kind !== b.kind) {
+              if (["thesis", "evidence", "counter", "footnote"].includes(patch.kind)) {
+                next.semanticRole = patch.kind
+              } else if (patch.kind === "gated") {
+                next.semanticRole = null
+                next.monetizationEligible = true
+              } else if (
+                ["paragraph", "heading", "quote", "callout", "code", "citation", "question", "image", "chart", "mermaid", "flowchart", "exercise", "audio_note", "embed"].includes(patch.kind)
+              ) {
+                // If user selected a base type (like Paragraph) from dropdown,
+                // clear the pseudo-kind states to fully revert it.
+                if (["thesis", "evidence", "counter", "footnote"].includes(b.kind)) {
+                  next.semanticRole = null
+                }
+                if (b.kind === "gated") {
+                  next.monetizationEligible = false
+                }
+              }
+            } else if (patch.semanticRole !== undefined || patch.monetizationEligible !== undefined) {
+              // If user updated attributes via Inspector, promote paragraph to pseudo-kind
+              // or demote it back to paragraph, matching `decodeBlock` logic.
+              const isDbParagraph =
+                !["heading", "quote", "callout", "code", "citation", "question", "image", "chart", "mermaid", "flowchart", "exercise", "audio_note", "embed"].includes(next.kind)
+              
+              if (isDbParagraph) {
+                if (next.semanticRole && ["thesis", "evidence", "counter", "footnote"].includes(next.semanticRole)) {
+                  next.kind = next.semanticRole as BlockKind
+                } else if (next.monetizationEligible && !next.semanticRole) {
+                  next.kind = "gated"
+                } else {
+                  next.kind = "paragraph"
+                }
+              }
+            }
+            
+            Object.entries(next).forEach(([k, v]) => bMap.set(k, v))
+            break
+          }
+        }
+      })
+      dirtyBlocksRef.current.add(uid)
       blocksDirty.current = true
     },
-    [setBlocks]
+    [yDoc, yBlocks]
   )
 
   const updateBlockContent = useCallback(
     (uid: string, patch: Partial<BlockDraft["content"]>) => {
-      setBlocks((bs) =>
-        bs.map((b) =>
-          b.uid === uid ? { ...b, content: { ...b.content, ...patch } } : b
-        )
-      )
+      yDoc.transact(() => {
+        for (let i = 0; i < yBlocks.length; i++) {
+          const bMap = yBlocks.get(i)
+          if (bMap.get("uid") === uid) {
+            const currentContent = bMap.get("content") || {}
+            bMap.set("content", { ...currentContent, ...patch })
+            break
+          }
+        }
+      })
+      dirtyBlocksRef.current.add(uid)
       blocksDirty.current = true
     },
-    [setBlocks]
+    [yDoc, yBlocks]
   )
 
   const insertBlock = useCallback(
     (afterUid: string | null, kind: BlockKind) => {
-      setBlocks((bs) => {
-        const nb = makeBlock(kind)
-        if (!afterUid) return [...bs, nb]
-        const i = bs.findIndex((b) => b.uid === afterUid)
-        const copy = [...bs]
-        copy.splice(i + 1, 0, nb)
-        setActiveUid(nb.uid)
-        return copy
+      const nb = makeBlock(kind)
+      const m = new Y.Map()
+      Object.entries(nb).forEach(([k, v]) => m.set(k, v))
+
+      yDoc.transact(() => {
+        if (!afterUid) {
+          yBlocks.push([m])
+        } else {
+          let found = false
+          for (let i = 0; i < yBlocks.length; i++) {
+            if (yBlocks.get(i).get("uid") === afterUid) {
+              yBlocks.insert(i + 1, [m])
+              found = true
+              break
+            }
+          }
+          if (!found) yBlocks.push([m])
+        }
       })
+      setActiveUid(nb.uid)
+      dirtyBlocksRef.current.add(nb.uid)
       blocksDirty.current = true
     },
-    [setBlocks]
+    [yDoc, yBlocks]
   )
 
   /** Insert a fully-formed block (e.g. from the Retrieval Assistant) after the active block. */
   const insertReadyBlock = useCallback(
     (nb: BlockDraft) => {
-      setBlocks((bs) => {
-        const i = activeUid ? bs.findIndex((b) => b.uid === activeUid) : -1
-        const copy = [...bs]
-        if (i < 0) copy.push(nb)
-        else copy.splice(i + 1, 0, nb)
-        return copy
+      const m = new Y.Map()
+      Object.entries(nb).forEach(([k, v]) => m.set(k, v))
+      
+      yDoc.transact(() => {
+        if (!activeUid) {
+          yBlocks.push([m])
+        } else {
+          let found = false
+          for (let i = 0; i < yBlocks.length; i++) {
+            if (yBlocks.get(i).get("uid") === activeUid) {
+              yBlocks.insert(i + 1, [m])
+              found = true
+              break
+            }
+          }
+          if (!found) yBlocks.push([m])
+        }
       })
       setActiveUid(nb.uid)
+      dirtyBlocksRef.current.add(nb.uid)
       blocksDirty.current = true
       toast.success("Inserted from archive")
     },
-    [activeUid, setBlocks]
+    [activeUid, yDoc, yBlocks]
   )
 
   const moveBlock = useCallback(
     (uid: string, dir: -1 | 1) => {
-      setBlocks((bs) => {
-        const i = bs.findIndex((b) => b.uid === uid)
-        const j = i + dir
-        if (i < 0 || j < 0 || j >= bs.length) return bs
-        const copy = [...bs]
-        ;[copy[i], copy[j]] = [copy[j], copy[i]]
-        return copy
+      yDoc.transact(() => {
+        for (let i = 0; i < yBlocks.length; i++) {
+          if (yBlocks.get(i).get("uid") === uid) {
+            const j = i + dir
+            if (j < 0 || j >= yBlocks.length) break
+            const m1 = yBlocks.get(i)
+            const m2 = yBlocks.get(j)
+            const clone1 = new Y.Map()
+            Object.entries(m1.toJSON()).forEach(([k,v]) => clone1.set(k,v))
+            const clone2 = new Y.Map()
+            Object.entries(m2.toJSON()).forEach(([k,v]) => clone2.set(k,v))
+            
+            yBlocks.delete(Math.min(i, j), 2)
+            if (dir === -1) {
+               yBlocks.insert(j, [clone1, clone2])
+            } else {
+               yBlocks.insert(i, [clone2, clone1])
+            }
+            break
+          }
+        }
       })
       blocksDirty.current = true
     },
-    [setBlocks]
+    [yDoc, yBlocks]
   )
 
   const removeBlock = useCallback(
     (uid: string) => {
-      setBlocks((bs) => bs.filter((b) => b.uid !== uid))
+      yDoc.transact(() => {
+        for (let i = 0; i < yBlocks.length; i++) {
+          if (yBlocks.get(i).get("uid") === uid) {
+            yBlocks.delete(i, 1)
+            break
+          }
+        }
+      })
       blocksDirty.current = true
     },
-    [setBlocks]
+    [yDoc, yBlocks]
   )
 
   const reorderTo = useCallback(
     (sourceUid: string, targetUid: string) => {
-      setBlocks((bs) => {
-        const si = bs.findIndex((b) => b.uid === sourceUid)
-        const ti = bs.findIndex((b) => b.uid === targetUid)
-        if (si < 0 || ti < 0 || si === ti) return bs
-        const copy = [...bs]
-        const [moved] = copy.splice(si, 1)
-        copy.splice(ti, 0, moved)
-        return copy
+      yDoc.transact(() => {
+        let si = -1, ti = -1
+        for (let i = 0; i < yBlocks.length; i++) {
+          if (yBlocks.get(i).get("uid") === sourceUid) si = i
+          if (yBlocks.get(i).get("uid") === targetUid) ti = i
+        }
+        if (si >= 0 && ti >= 0 && si !== ti) {
+          const m1 = yBlocks.get(si)
+          const clone1 = new Y.Map()
+          Object.entries(m1.toJSON()).forEach(([k,v]) => clone1.set(k,v))
+          yBlocks.delete(si, 1)
+          
+          // Recompute target index since array length changed
+          ti = -1
+          for (let i = 0; i < yBlocks.length; i++) {
+            if (yBlocks.get(i).get("uid") === targetUid) ti = i
+          }
+          if (ti >= 0) yBlocks.insert(ti, [clone1])
+        }
       })
       blocksDirty.current = true
     },
-    [setBlocks]
+    [yDoc, yBlocks]
   )
 
   // ---------- autosave ----------
   const saveChain = useRef<Promise<void>>(Promise.resolve())
 
-  // Immediate local backup on keystrokes to prevent data loss
-  useEffect(() => {
-    if (!blocksDirty.current || blocks.length === 0) return
-    const payload = blocks.map(encodeBlock)
-    set(`draft_blocks_${pieceId}`, payload).catch(() => {})
-  }, [blocks, pieceId])
+  // Fix #4: always-current ref so flushBlocks never reads stale closure blocks
+  const blocksRef = useRef(blocks)
+  useEffect(() => { blocksRef.current = blocks }, [blocks])
 
   const flushBlocks = useCallback(async () => {
     if (!blocksDirty.current) return
-    const payload = blocks.map(encodeBlock)
-    const ser = JSON.stringify(payload)
+    // Fix #4: read from ref so unmount flush always has the latest blocks
+    const payload = blocksRef.current.map((b) => ({
+      ...encodeBlock(b),
+      is_dirty: dirtyBlocksRef.current.has(b.uid),
+    }))
+    const ser = JSON.stringify(blocksRef.current.map(encodeBlock))
     if (ser === lastSerialized.current) {
       blocksDirty.current = false
       return
     }
 
     if (!navigator.onLine) {
-      setSavedAt(Date.now())
+      if (mountedRef.current) setSavedAt(Date.now())
       return // Needs server sync eventually, blocksDirty remains true
     }
 
     blocksDirty.current = false // optimistic
-    setSaving(true)
+    const dirtySet = new Set(dirtyBlocksRef.current)
+    dirtyBlocksRef.current.clear()
+
+    if (mountedRef.current) setSaving(true)
     const run = saveChain.current.then(async () => {
       try {
-        await saveBlocksFn({
+        await saveBlocks({
           data: { content_object_id: pieceId, blocks: payload },
         })
         lastSerialized.current = ser
-        setSavedAt(Date.now())
-        await del(`draft_blocks_${pieceId}`).catch(() => {})
+        if (mountedRef.current) setSavedAt(Date.now())
       } catch (e) {
         blocksDirty.current = true // revert
-        toast.error((e as Error).message)
+        // restore dirty blocks if failed
+        dirtySet.forEach(uid => dirtyBlocksRef.current.add(uid))
+        if (mountedRef.current) toast.error((e as Error).message)
       }
     })
-    saveChain.current = run.finally(() => setSaving(false))
+    // Fix #6: guard setSaving(false) with mountedRef
+    saveChain.current = run.finally(() => { if (mountedRef.current) setSaving(false) })
     await saveChain.current
-  }, [blocks, pieceId, saveBlocksFn])
+  }, [pieceId])
 
   // debounced server sync
   useEffect(() => {
@@ -374,21 +525,37 @@ export function MyceliumComposer({ pieceId }: Props) {
     return () => clearTimeout(t)
   }, [blocks, flushBlocks, q.data])
 
+  const handleBlocksUpdated = useCallback(
+    (snapshot: Record<string, unknown>[]) => {
+      yDoc.transact(() => {
+        yBlocks.delete(0, yBlocks.length)
+        snapshot.forEach((b) => {
+          yBlocks.push([new Y.Map(Object.entries(b))])
+        })
+      })
+      blocksDirty.current = true
+      void flushBlocks()
+    },
+    [yDoc, yBlocks, flushBlocks]
+  )
+
   // auto-commit every 10 minutes
+  // Fix #3: stable interval — blocksRef avoids stale closure and dep-array re-creation on every render
   useEffect(() => {
-    if (!q.data?.piece || blocks.length === 0) return
+    if (!q.data?.piece) return
     let lastCommittedSer = lastSerialized.current
     const t = setInterval(async () => {
-      const currentSer = JSON.stringify(blocks.map(encodeBlock))
+      if (blocksRef.current.length === 0) return
+      const currentSer = JSON.stringify(blocksRef.current.map(encodeBlock))
       if (currentSer !== lastCommittedSer) {
         try {
-          await createVersionFn({
+          await createPieceVersion({
             data: {
               piece_id: pieceId,
               message: "Auto-save",
               is_auto: true,
               blocks_snapshot: JSON.parse(currentSer),
-            }
+            },
           })
           lastCommittedSer = currentSer
         } catch (e) {
@@ -397,14 +564,14 @@ export function MyceliumComposer({ pieceId }: Props) {
       }
     }, 10 * 60 * 1000) // 10 minutes
     return () => clearInterval(t)
-  }, [blocks, pieceId, q.data, createVersionFn])
+  }, [pieceId, q.data?.piece])
 
   const flushMeta = useCallback(
     async (extra: Record<string, unknown> = {}) => {
       if (!metaDirty.current && Object.keys(extra).length === 0) return
       setSaving(true)
       try {
-        await updateFn({
+        await updatePiece({
           data: {
             id: pieceId,
             title: title.trim() || "Untitled",
@@ -423,11 +590,11 @@ export function MyceliumComposer({ pieceId }: Props) {
           },
         })
         metaDirty.current = false
-        setSavedAt(Date.now())
+        if (mountedRef.current) setSavedAt(Date.now())
       } catch (e) {
-        toast.error((e as Error).message)
+        if (mountedRef.current) toast.error((e as Error).message)
       } finally {
-        setSaving(false)
+        if (mountedRef.current) setSaving(false)
       }
     },
     [
@@ -441,7 +608,6 @@ export function MyceliumComposer({ pieceId }: Props) {
       repostCreditsRequired,
       isNsfw,
       coverImageUrl,
-      updateFn,
     ]
   )
 
@@ -455,25 +621,20 @@ export function MyceliumComposer({ pieceId }: Props) {
   }, [isOnline, flushBlocks, flushMeta])
 
   const isLoaded = !!q.data?.piece
+  const initialMetaLoad = useRef(true)
   useEffect(() => {
     if (!isLoaded) return
+    if (initialMetaLoad.current) {
+      initialMetaLoad.current = false
+      return
+    }
     metaDirty.current = true
     const t = setTimeout(() => {
       void flushMeta()
     }, AUTOSAVE_MS)
     return () => clearTimeout(t)
-  }, [
-    title,
-    summary,
-    thesis,
-    tags,
-    tipsEnabled,
-    sponsorshipEnabled,
-    repostCreditsRequired,
-    isNsfw,
-    flushMeta,
-    isLoaded,
-  ])
+  // meta is a single object — no need to list every field separately
+  }, [meta, flushMeta, isLoaded])
 
   // flush on unmount
   useEffect(
@@ -488,7 +649,8 @@ export function MyceliumComposer({ pieceId }: Props) {
     await flushBlocks()
     await flushMeta({ status: status === "published" ? "draft" : "published" })
     toast.success(status === "published" ? "Unpublished" : "Published")
-  }, [flushBlocks, flushMeta, status])
+    await q.refetch()
+  }, [flushBlocks, flushMeta, status, q])
 
   // keyboard shortcut: Cmd/Ctrl+S (save), Cmd/Ctrl+Enter (publish/unpublish)
   useEffect(() => {
@@ -507,6 +669,16 @@ export function MyceliumComposer({ pieceId }: Props) {
     return () => document.removeEventListener("keydown", onKey)
   }, [flushBlocks, flushMeta, togglePublish])
 
+  const reviewVariant = useCallback(
+    (uid: string, mode: ReadingMode) => {
+      setDiffingUid(uid)
+      setDiffingMode(mode)
+      setActiveUid(uid)
+      updateActiveBlock(uid)
+    },
+    [updateActiveBlock]
+  )
+
   // ---------- AI ----------
   const generateVariant = useCallback(
     async (uid: string, mode: ReadingMode) => {
@@ -521,7 +693,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       }
       setAiBlockBusy(true)
       try {
-        const { text } = await aiVariantFn({
+        const { text } = await generateModeVariant({
           data: { mode, source: src, blockType: b.kind },
         })
         updateBlockContent(uid, {
@@ -530,6 +702,7 @@ export function MyceliumComposer({ pieceId }: Props) {
             [mode]: { text, html: `<p>${text.replace(/\n/g, "<br/>")}</p>` },
           },
         })
+        reviewVariant(uid, mode)
         toast.success(`Generated ${mode} variant`)
       } catch (e) {
         toast.error((e as Error).message)
@@ -537,39 +710,27 @@ export function MyceliumComposer({ pieceId }: Props) {
         setAiBlockBusy(false)
       }
     },
-    [blocks, aiVariantFn, updateBlockContent]
-  )
-
-  const reviewVariant = useCallback(
-    (uid: string, mode: ReadingMode) => {
-      setDiffingUid(uid)
-      setDiffingMode(mode)
-      setActiveUid(uid)
-      updateActiveBlock(uid)
-    },
-    [updateActiveBlock]
+    [blocks, updateBlockContent, reviewVariant]
   )
 
   const acceptDiff = useCallback(() => {
     if (!diffingUid || !diffingMode) return
+    setDiffingUid(null)
+    setDiffingMode(null)
+    toast.success(`Variant applied`)
+  }, [diffingUid, diffingMode])
+
+  const discardDiff = useCallback(() => {
+    if (!diffingUid || !diffingMode) return
     const b = blocks.find((x) => x.uid === diffingUid)
-    if (!b) return
-    const v = b.content.aiVariants?.[diffingMode]
-    if (v) {
-      updateBlockContent(diffingUid, {
-        text: v.text,
-        html: v.html || `<p>${v.text}</p>`,
-      })
-      toast.success(`Accepted ${diffingMode} variant`)
+    if (b && b.content.aiVariants) {
+      const newVariants = { ...b.content.aiVariants }
+      delete newVariants[diffingMode]
+      updateBlockContent(diffingUid, { aiVariants: newVariants })
     }
     setDiffingUid(null)
     setDiffingMode(null)
   }, [blocks, diffingUid, diffingMode, updateBlockContent])
-
-  const discardDiff = useCallback(() => {
-    setDiffingUid(null)
-    setDiffingMode(null)
-  }, [])
 
   const suggestMeta = useCallback(async () => {
     const blocksText = blocks
@@ -586,7 +747,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     }
     setAiMetaBusy(true)
     try {
-      const { summary: s, thesis: t, tags: tg } = await aiMetaFn({
+      const { summary: s, thesis: t, tags: tg } = await suggestPieceMeta({
         data: { title, blocksText },
       })
       if (s) setSummary(s)
@@ -598,7 +759,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     } finally {
       setAiMetaBusy(false)
     }
-  }, [blocks, title, aiMetaFn])
+  }, [blocks, title])
 
   // ---------- slash menu ----------
   const handleSlashTrigger = (
@@ -616,13 +777,13 @@ export function MyceliumComposer({ pieceId }: Props) {
       return
     }
 
-    // Strip the trailing "/" from the triggering block
-    const strippedText = (b.content.text || "").replace(/\/\s*$/, "")
-    const strippedHtml = (b.content.html || "")
-      .replace(/\/(<\/[a-z0-9]+>)?$/i, "$1")
-      .replace(/\/$/, "")
-    const plain = strippedHtml.replace(/<[^>]+>/g, "").trim()
-    const isEmpty = !strippedText.trim() && !plain
+    // Fix #9: Strip the trailing "/<query>" from content robustly.
+    // We strip from plain text first, then rebuild html from remaining text
+    // to avoid the fragile regex approach that broke on rich marks like <strong>.
+    const rawText = b.content.text || ""
+    // Remove everything from the last "/" to the end (slash + any query chars)
+    const strippedText = rawText.replace(/\/[A-Za-z0-9_-]*\s*$/, "")
+    const isEmpty = !strippedText.trim()
 
     if (isEmpty) {
       // Convert this block to the chosen kind in place
@@ -635,6 +796,10 @@ export function MyceliumComposer({ pieceId }: Props) {
       })
       setActiveUid(slash.uid)
     } else {
+      // For the html we use a simple text-strip since the slash is always at the end
+      const strippedHtml = (b.content.html || "")
+        .replace(/\/[A-Za-z0-9_-]*(<\/[a-z0-9]+>(\s*))?$/, "$1")
+        .trim()
       updateBlockContent(slash.uid, { text: strippedText, html: strippedHtml })
       insertBlock(slash.uid, kind)
     }
@@ -656,7 +821,7 @@ export function MyceliumComposer({ pieceId }: Props) {
   }, [savedAt])
 
   const onDelete = async () => {
-    await deleteFn({ data: { id: pieceId } })
+    await deletePiece({ data: { id: pieceId } })
     toast.success("Piece deleted")
     router.push("/studio/drafts")
   }
@@ -671,7 +836,8 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const handleScheduleClear = useCallback(async () => {
     await flushMeta({ status: "draft", scheduled_for: null })
-  }, [flushMeta])
+    await q.refetch()
+  }, [flushMeta, q])
 
   const handleScheduleSubmit = useCallback(
     async (when: Date) => {
@@ -680,12 +846,22 @@ export function MyceliumComposer({ pieceId }: Props) {
         status: "scheduled",
         scheduled_for: when.toISOString(),
       })
+      await q.refetch()
     },
-    [flushBlocks, flushMeta]
+    [flushBlocks, flushMeta, q]
   )
 
   if (q.isLoading)
     return <div className="p-8 text-muted-foreground">Loading composer…</div>
+  if (q.isError)
+    return (
+      <div className="p-8 text-destructive">
+        <h2 className="font-bold">Error loading piece:</h2>
+        <pre className="mt-4 whitespace-pre-wrap rounded bg-destructive/10 p-4 text-sm">
+          {q.error instanceof Error ? q.error.message : JSON.stringify(q.error, null, 2)}
+        </pre>
+      </div>
+    )
   if (!q.data?.piece)
     return <div className="p-8 text-muted-foreground">Piece not found.</div>
 
@@ -708,6 +884,7 @@ export function MyceliumComposer({ pieceId }: Props) {
         setShowSchedule={setShowSchedule}
         setInspectorCollapsed={setInspectorCollapsed}
         setInspectorTab={setInspectorTab}
+        onShowMinimap={() => setShowMinimap(true)}
         onSave={() => {
           void flushBlocks()
           void flushMeta()
@@ -717,6 +894,9 @@ export function MyceliumComposer({ pieceId }: Props) {
         titleText={q.data.piece.title || "delete"}
         pieceId={pieceId}
         authorHandle={currentUser?.handle ?? ""}
+        onStartTour={startTour}
+        onUndo={onUndo}
+        onRedo={onRedo}
       />
 
       {/* Body: three panes */}
@@ -734,9 +914,10 @@ export function MyceliumComposer({ pieceId }: Props) {
 
         {/* Outline */}
         <aside 
+          id="tour-outline"
           className={`z-20 transition-all duration-300 ease-in-out bg-background hairline-r shrink-0 overflow-hidden ${
             outlineCollapsed 
-              ? "w-8 relative" 
+              ? "w-8 relative"  
               : "absolute inset-y-0 left-0 w-70 shadow-2xl lg:shadow-none lg:static lg:w-65"
           }`}
         >
@@ -753,27 +934,24 @@ export function MyceliumComposer({ pieceId }: Props) {
           ) : (
             <div className="h-full w-full overflow-y-auto">
               <OutlinePane
-                pieceId={pieceId}
-                blocks={blocks}
-                activeUid={activeUid}
-                onJump={scrollTo}
-                onRestore={(snapshot) => handleBlocksUpdated(snapshot)}
-                onCollapse={() => setOutlineCollapsed(true)}
-              />
+              pieceId={pieceId}
+              blocks={blocks}
+              activeUid={activeUid}
+              onJump={scrollTo}
+              onRestore={(snapshot) => handleBlocksUpdated(snapshot)}
+              onCollapse={() => setOutlineCollapsed(true)}
+              onUpdateBlock={updateBlock}
+            />
             </div>
           )}
         </aside>
 
         {/* Canvas & Overlay Wrapper */}
-        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div id="tour-canvas" className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <CanvasArea
             title={title}
             setTitle={setTitle}
             coverImageUrl={coverImageUrl}
-            setCoverImageUrl={(url) => {
-              setCoverImageUrl(url)
-              metaDirty.current = true
-            }}
             summary={summary}
             readerPreview={readerPreview}
             previewMode={previewMode}
@@ -805,14 +983,18 @@ export function MyceliumComposer({ pieceId }: Props) {
                 </div>
               ) : undefined
             }
+            ydoc={yDoc}
+            provider={{ awareness }}
+            currentUser={currentUser}
           />
         </div>
 
         {/* Inspector */}
         <aside 
+          id="tour-inspector"
           className={`z-20 transition-all duration-300 ease-in-out bg-background hairline-l shrink-0 overflow-hidden ${
             inspectorCollapsed 
-              ? "w-8 relative" 
+              ? "w-8 relative"  
               : "absolute inset-y-0 right-0 w-[320px] shadow-2xl lg:shadow-none lg:static"
           }`}
         >
@@ -829,18 +1011,26 @@ export function MyceliumComposer({ pieceId }: Props) {
           ) : (
             <div className="h-full w-full overflow-y-auto">
               <InspectorAside
-              pieceId={pieceId}
-              inspectorTab={inspectorTab}
-              setInspectorTab={setInspectorTab}
-              setInspectorCollapsed={setInspectorCollapsed}
-              active={active}
-              updateBlock={updateBlock}
-              generateVariant={generateVariant}
-              aiBlockBusy={aiBlockBusy}
-              reviewVariant={reviewVariant}
-              insertReadyBlock={insertReadyBlock}
-            />
-          </div>
+                pieceId={pieceId}
+                inspectorTab={inspectorTab}
+                setInspectorTab={setInspectorTab}
+                setInspectorCollapsed={setInspectorCollapsed}
+                active={active}
+                blocks={blocks}
+                scrollToBlock={(uid) => {
+                  const el = document.getElementById(`block-${uid}`)
+                  if (el) {
+                    el.scrollIntoView({ behavior: "smooth", block: "center" })
+                    setActiveUid(uid)
+                  }
+                }}
+                updateBlock={updateBlock}
+                generateVariant={generateVariant}
+                aiBlockBusy={aiBlockBusy}
+                reviewVariant={reviewVariant}
+                insertReadyBlock={insertReadyBlock}
+              />
+            </div>
           )}
         </aside>
       </div>
@@ -874,6 +1064,8 @@ export function MyceliumComposer({ pieceId }: Props) {
         setRepostCreditsRequired={setRepostCreditsRequired}
         isNsfw={isNsfw}
         setIsNsfw={setIsNsfw}
+        allowInlineComments={allowInlineComments}
+        setAllowInlineComments={setAllowInlineComments}
         onSuggestMeta={suggestMeta}
         aiMetaBusy={aiMetaBusy}
       />
@@ -886,6 +1078,34 @@ export function MyceliumComposer({ pieceId }: Props) {
         scheduledFor={q.data.piece.scheduled_for}
         onSchedule={handleScheduleSubmit}
         onClear={handleScheduleClear}
+      />
+      {/* Minimap dialog */}
+      <MinimapDialog
+        open={showMinimap}
+        onOpenChange={setShowMinimap}
+        blocks={blocks}
+      />
+      
+      <VoiceDictation 
+        onTranscript={(text) => {
+          setBlocks((bs) => {
+            const nb = makeBlock("paragraph")
+            nb.content.text = text
+            nb.content.html = `<p>${text}</p>`
+            const targetUid = activeUid || bs[bs.length - 1]?.uid
+            const i = bs.findIndex((b) => b.uid === targetUid)
+            const copy = [...bs]
+            if (i === -1) {
+              copy.push(nb)
+            } else {
+              copy.splice(i + 1, 0, nb)
+            }
+            setActiveUid(nb.uid)
+            dirtyBlocksRef.current.add(nb.uid)
+            blocksDirty.current = true
+            return copy
+          })
+        }} 
       />
     </div>
   )

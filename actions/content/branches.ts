@@ -1,9 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // ---------- CREATOR: branches ----------
-export async function createBranch(args: { data?: unknown } = {}) {
+export async function createBranch(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -63,7 +64,7 @@ export async function createBranch(args: { data?: unknown } = {}) {
   })
 }
 
-export async function deleteBranch(args: { data?: unknown } = {}) {
+export async function deleteBranch(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -95,7 +96,7 @@ export async function deleteBranch(args: { data?: unknown } = {}) {
   })
 }
 
-export async function updateBranch(args: { data?: unknown } = {}) {
+export async function updateBranch(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {

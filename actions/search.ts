@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { embed } from "ai"
@@ -6,7 +7,7 @@ import { createMistral } from "@ai-sdk/mistral"
 // Full-text search across published pieces. Uses Postgres tsvector index
 // (search_tsv) built from title/summary/thesis/tags. Falls back to ilike if
 // the query is too short to FTS effectively.
-export async function searchPieces(args: { data?: unknown } = {}) {
+export async function searchPieces(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 
@@ -93,7 +94,7 @@ export async function searchPieces(args: { data?: unknown } = {}) {
 }
 
 // Semantic search across all blocks using Mistral embeddings and pgvector
-export async function semanticSearchBlocks(args: { data?: unknown } = {}) {
+export async function semanticSearchBlocks(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 
@@ -142,17 +143,17 @@ export async function semanticSearchBlocks(args: { data?: unknown } = {}) {
     const pmap = new Map((pieces ?? []).map((p: { id: string }) => [p.id, p]))
 
     return blocks
-      .map((b: { content_object_id: string; [key: string]: unknown }) => ({
+      .map((b: { content_object_id: string; [key: string]: any }) => ({
         ...b,
         piece: pmap.get(b.content_object_id) ?? null,
       }))
-      .filter((b: { piece: unknown }) => b.piece !== null)
+      .filter((b: { piece: any }) => b.piece !== null)
   }
   return await __handler({ data: args?.data as { q: string } })
 }
 
 // Search for creator profiles (used for Network endorsements)
-export async function searchProfiles(args: { data?: unknown } = {}) {
+export async function searchProfiles(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 

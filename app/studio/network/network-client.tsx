@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
 import { useState } from "react"
@@ -51,7 +52,7 @@ export function NetworkClient({
     try {
       const res = await searchFn({ data: { q: query } })
       setResults(res || [])
-    } catch (e: unknown) {
+    } catch (e: any) {
       if (e instanceof Error) toast.error(e.message)
     } finally {
       setIsSearching(false)
@@ -73,7 +74,7 @@ export function NetworkClient({
       })
       // Optimistic update would be better, but we can just reload or update state manually.
       window.location.reload()
-    } catch (e: unknown) {
+    } catch (e: any) {
       if (e instanceof Error) toast.error(e.message)
     }
   }
@@ -85,7 +86,7 @@ export function NetworkClient({
       setRecommendations((prev) =>
         prev.filter((r) => r.profiles.id !== profileId)
       )
-    } catch (e: unknown) {
+    } catch (e: any) {
       if (e instanceof Error) toast.error(e.message)
     }
   }

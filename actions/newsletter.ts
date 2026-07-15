@@ -1,12 +1,13 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 
 import { createAdminClient } from "@/lib/supabase/server"
-import { render } from "@react-email/render"
+import { render } from "react-email"
 import nodemailer from "nodemailer"
 import { MyceliumDispatchEmail } from "@/emails/mycelium-dispatch"
 import React from "react"
 
-export async function dispatchNewsletter(_args: { data?: unknown } = {}) {
+export async function dispatchNewsletter(_args: { data?: any } = {}) {
   const data = _args.data as { pieceId: string; previewOnly?: boolean }
   const pieceId = data.pieceId
   const previewOnly = data.previewOnly || false

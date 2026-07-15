@@ -1,19 +1,22 @@
 "use client"
 import { InspectorPane } from "./inspector-pane"
 import { RetrievalAssistant } from "./retrieval-assistant"
+import { SynthesisPane } from "./synthesis-pane"
 import type { BlockDraft, ReadingMode } from "./types"
 
 interface InspectorAsideProps {
   pieceId: string
-  inspectorTab: "inspector" | "archive"
-  setInspectorTab: (tab: "inspector" | "archive") => void
+  inspectorTab: "inspector" | "archive" | "synthesis"
+  setInspectorTab: (tab: "inspector" | "archive" | "synthesis") => void
   setInspectorCollapsed: (collapsed: boolean) => void
   active: BlockDraft | null
+  blocks: BlockDraft[]
   updateBlock: (uid: string, patch: Partial<BlockDraft>) => void
   generateVariant: (uid: string, mode: ReadingMode) => Promise<void>
   aiBlockBusy: boolean
   reviewVariant: (uid: string, mode: ReadingMode) => void
   insertReadyBlock: (nb: BlockDraft) => void
+  scrollToBlock: (uid: string) => void
 }
 
 export function InspectorAside({
@@ -22,11 +25,13 @@ export function InspectorAside({
   setInspectorTab,
   setInspectorCollapsed,
   active,
+  blocks,
   updateBlock,
   generateVariant,
   aiBlockBusy,
   reviewVariant,
   insertReadyBlock,
+  scrollToBlock,
 }: InspectorAsideProps) {
   return (
     <div className="flex h-full flex-col">
@@ -52,6 +57,16 @@ export function InspectorAside({
           >
             Archive
           </button>
+          <button
+            onClick={() => setInspectorTab("synthesis")}
+            className={`rounded px-2 py-1 text-[10px] tracking-[0.15em] uppercase ${
+              inspectorTab === "synthesis"
+                ? "bg-accent text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Synthesis
+          </button>
         </div>
         <button
           onClick={() => setInspectorCollapsed(true)}
@@ -72,11 +87,19 @@ export function InspectorAside({
             onApplyVariant={(m) => active && reviewVariant(active.uid, m)}
           />
         </div>
-      ) : (
+      ) : inspectorTab === "archive" ? (
         <div className="min-h-0 flex-1">
           <RetrievalAssistant
             excludePieceId={pieceId}
             onInsert={insertReadyBlock}
+          />
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto">
+          <SynthesisPane
+            pieceId={pieceId}
+            blocks={blocks}
+            scrollToBlock={scrollToBlock}
           />
         </div>
       )}

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { getMyRecommendations } from "@/actions/network"
 import { NetworkClient, Recommendation } from "./network-client"
 
@@ -24,7 +25,7 @@ export default async function NetworkPage() {
       </div>
 
       <NetworkClient
-        initialRecommendations={recommendations as unknown as Recommendation[]}
+        initialRecommendations={recommendations as any as Recommendation[]}
       />
     </div>
   )

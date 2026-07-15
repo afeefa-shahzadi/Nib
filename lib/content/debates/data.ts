@@ -1,3 +1,4 @@
+ 
 import { AccessMode } from "@/lib/types/content"
 
 export const ACCESS_LABEL: Record<AccessMode, string> = {

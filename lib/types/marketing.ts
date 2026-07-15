@@ -1,8 +1,11 @@
 export type Tier = {
   name: string
   priceRupees: number
+  priceRupeesYearly?: number
   priceLabel?: string
   priceSub: string
+  priceSubYearly?: string
+  discountBadge?: string
   blurb: string
   features: string[]
   cta: string

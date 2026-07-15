@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 
@@ -64,7 +65,7 @@ export async function proxy(request: NextRequest) {
       rewriteResponse.cookies.set(
         c.name,
         c.value,
-        c as unknown as NonNullable<
+        c as any as NonNullable<
           Parameters<typeof rewriteResponse.cookies.set>[2]
         >
       )
@@ -91,7 +92,7 @@ export async function proxy(request: NextRequest) {
         rewriteResponse.cookies.set(
           c.name,
           c.value,
-          c as unknown as NonNullable<
+          c as any as NonNullable<
             Parameters<typeof rewriteResponse.cookies.set>[2]
           >
         )
@@ -112,7 +113,7 @@ export async function proxy(request: NextRequest) {
         rewriteResponse.cookies.set(
           c.name,
           c.value,
-          c as unknown as NonNullable<
+          c as any as NonNullable<
             Parameters<typeof rewriteResponse.cookies.set>[2]
           >
         )

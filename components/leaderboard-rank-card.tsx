@@ -5,7 +5,8 @@ import { useEffect, useState } from "react"
 import { Trophy } from "lucide-react"
 import { supabase } from "@/lib/supabase/client"
 import { myLeaderboardRank } from "@/actions/leaderboard"
-import { useCurrency, formatPaise } from "@/lib/currency"
+import { useCurrency, formatPaiseMarket } from "@/lib/currency"
+import { formatCompactNumber } from "@/lib/utils"
 
 export function LeaderboardRankCard({
   audience,
@@ -52,10 +53,10 @@ export function LeaderboardRankCard({
       <p className="mt-1 text-xs text-muted-foreground">
         {audience === "author"
           ? row && data?.author
-            ? `${data.author.followers} followers · ${formatPaise(data.author.earningsPaise, code)} earned`
+            ? `${formatCompactNumber(data.author.followers)} followers · ${formatPaiseMarket(data.author.earningsPaise, code)} earned`
             : "Publish a piece to enter the author board."
           : row && data?.reader
-            ? `${data.reader.points.toLocaleString()} insight pts`
+            ? `${formatCompactNumber(data.reader.points)} insight pts`
             : "Read, clap, or annotate to enter the reader board."}
       </p>
     </Link>

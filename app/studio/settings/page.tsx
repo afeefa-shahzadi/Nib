@@ -29,6 +29,7 @@ import {
   getMyRole,
   toggleAuthorMode,
 } from "@/actions/content"
+import { cancelStudioSubscription, cancelReaderSubscription } from "@/actions/subscriptions"
 import { supabase } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -51,7 +52,9 @@ import {
 } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/confirm-dialog"
-import { Upload } from "lucide-react"
+import { Upload, Lock } from "lucide-react"
+import { useMyPlan } from "@/hooks/use-my-plan"
+import { AccessibilitySettings } from "@/components/accessibility-settings"
 
 export default function SettingsPage() {
   const router = useRouter()
@@ -67,6 +70,28 @@ export default function SettingsPage() {
   )
   const q = useQuery({ queryKey: ["my-profile"], queryFn: () => getFn() })
   const roleQ = useQuery({ queryKey: ["my-role"], queryFn: () => getRoleFn() })
+
+  const { plan, isStudio, subscription, refetch: refetchPlan } = useMyPlan()
+  const hasStudio = isStudio || plan === "org"
+
+  const [cancelingPlan, setCancelingPlan] = useState(false)
+
+  const handleCancelPlan = async () => {
+    setCancelingPlan(true)
+    try {
+      if (plan === "studio") {
+        await cancelStudioSubscription()
+      } else if (plan === "reader") {
+        await cancelReaderSubscription()
+      }
+      toast.success("Subscription canceled. It will remain active until the end of the billing cycle.")
+      refetchPlan()
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setCancelingPlan(false)
+    }
+  }
 
   const [displayName, setDisplayName] = useState("")
   const [handle, setHandle] = useState("")
@@ -462,18 +487,25 @@ export default function SettingsPage() {
         {isCreator && (
           <>
             <div className="border-t border-border pt-4">
-              <Label>Custom Domain</Label>
+              <div className="flex items-center gap-2">
+                <Label>Custom Domain</Label>
+                {!hasStudio && (
+                  <span className="flex items-center gap-1 rounded-sm bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                    <Lock className="size-3" /> Studio
+                  </span>
+                )}
+              </div>
               <Input
                 value={customDomain}
                 onChange={(e) => setCustomDomain(e.target.value)}
                 placeholder="e.g., words.myname.com"
                 className="mt-1"
+                disabled={!hasStudio}
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                Point your domain via CNAME to Mycelium. Ensure you have the
-                Studio tier.
-                <br />
-                Save your profile to apply changes.
+                {hasStudio 
+                  ? "Point your domain via CNAME to Mycelium. Save your profile to apply changes."
+                  : "Upgrade to the Studio plan to connect a custom domain to your profile."}
               </p>
             </div>
             <div className="mt-4 border-t border-border pt-4">
@@ -574,8 +606,13 @@ export default function SettingsPage() {
         )}
       </div>
 
-      <h2 className="mt-12 mb-3 font-display text-xl text-foreground">
+      <h2 className="mt-12 mb-3 flex items-center gap-2 font-display text-xl text-foreground">
         Data Export
+        {!hasStudio && (
+          <span className="flex items-center gap-1 rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-medium tracking-wide text-primary">
+            <Lock className="size-3" /> Studio
+          </span>
+        )}
       </h2>
       <div className="surface-elevated space-y-4 rounded-md p-6">
         <div>
@@ -587,12 +624,16 @@ export default function SettingsPage() {
           <Button
             variant="outline"
             className="mt-4"
+            disabled={!hasStudio}
             onClick={() => {
               window.open("/api/export", "_blank")
             }}
           >
             Download Full Export
           </Button>
+          {!hasStudio && (
+            <p className="mt-2 text-xs text-primary">Upgrade to Studio to export your data.</p>
+          )}
         </div>
 
         {isCreator && (
@@ -604,12 +645,16 @@ export default function SettingsPage() {
             <Button
               variant="outline"
               className="mt-4"
+              disabled={!hasStudio}
               onClick={() => {
                 window.open("/api/export/subscribers", "_blank")
               }}
             >
               Export CSV
             </Button>
+            {!hasStudio && (
+              <p className="mt-2 text-xs text-primary">Upgrade to Studio to export your subscribers.</p>
+            )}
           </div>
         )}
       </div>
@@ -690,6 +735,44 @@ export default function SettingsPage() {
           </div>
         )}
       </div>
+
+      <h2 className="mt-12 mb-3 font-display text-xl text-foreground">
+        Billing & Plans
+      </h2>
+      <div className="surface-elevated space-y-4 rounded-md p-6">
+        <div>
+          <p className="font-medium text-foreground">Current Plan: <span className="capitalize">{plan === "reader" ? "Reader Pass" : plan}</span></p>
+          {subscription?.status === "active" || subscription?.status === "authenticated" ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Your subscription is active and will renew on {new Date(subscription.current_period_end * 1000).toLocaleDateString()}.
+            </p>
+          ) : plan !== "free" && subscription ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Your subscription is canceled but remains active until {new Date(subscription.current_period_end * 1000).toLocaleDateString()}.
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">
+              You are currently on the free plan.
+            </p>
+          )}
+        </div>
+        
+        {(plan === "studio" || plan === "reader") && (subscription?.status === "active" || subscription?.status === "authenticated") && (
+          <ConfirmDialog
+            trigger={<Button variant="outline" disabled={cancelingPlan}>{cancelingPlan ? "Canceling..." : "Cancel Subscription"}</Button>}
+            title="Cancel Subscription?"
+            description="Your subscription will remain active until the end of the current billing cycle. After that, you will be downgraded to the Free plan."
+            destructive
+            confirmLabel="Yes, cancel my plan"
+            onConfirm={handleCancelPlan}
+          />
+        )}
+      </div>
+
+      <h2 className="mt-12 mb-3 font-display text-xl text-foreground">
+        Accessibility Verification
+      </h2>
+      <AccessibilitySettings />
 
       <h2 className="mt-12 mb-3 font-display text-xl text-destructive">
         Danger zone

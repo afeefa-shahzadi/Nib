@@ -57,12 +57,27 @@ export async function POST(request: NextRequest) {
             status: event === "payment.captured" ? "paid" : "failed",
           })
           .eq("razorpay_order_id", p.order_id)
+        const tipUpdate: Record<string, unknown> = {
+          razorpay_payment_id: p.id,
+          status: event === "payment.captured" ? "paid" : "failed",
+        }
+        
+        if (event === "payment.captured") {
+          const { data: tip } = await supabaseAdmin
+            .from("tips")
+            .select("author_id, amount_paise")
+            .eq("razorpay_order_id", p.order_id)
+            .maybeSingle()
+            
+          if (tip) {
+            const { calculateAuthorNetPaise } = await import("@/actions/monetization/payments")
+            tipUpdate.net_paise = await calculateAuthorNetPaise(tip.author_id, tip.amount_paise, "tip", supabaseAdmin)
+          }
+        }
+
         await supabaseAdmin
           .from("tips")
-          .update({
-            razorpay_payment_id: p.id,
-            status: event === "payment.captured" ? "paid" : "failed",
-          })
+          .update(tipUpdate)
           .eq("razorpay_order_id", p.order_id)
         if (event === "payment.captured") {
           const { data: boost } = await supabaseAdmin
@@ -122,6 +137,25 @@ export async function POST(request: NextRequest) {
             .from("profiles")
             .update({ plan: isActive ? "studio" : "free" })
             .eq("id", studio.user_id)
+        }
+
+        const { data: reader } = await supabaseAdmin
+          .from("reader_subscriptions")
+          .update({ status: newStatus, current_period_end: periodEnd })
+          .eq("razorpay_subscription_id", s.id)
+          .select("user_id")
+          .maybeSingle()
+        if (reader?.user_id) {
+          const isActive = ["active", "authenticated"].includes(newStatus)
+          await supabaseAdmin
+            .from("profiles")
+            .update({ plan: isActive ? "reader" : "free" })
+            .eq("id", reader.user_id)
+          
+          if (isActive) {
+            // Trigger monthly IP injection logic (will implement later if not existing)
+            // Or maybe it's handled by a cron, but for now we just set the plan.
+          }
         }
 
         const { data: org } = await supabaseAdmin

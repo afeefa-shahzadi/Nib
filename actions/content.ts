@@ -24,6 +24,7 @@ export {
   bulkDeletePieces,
   createPieceVersion,
   listPieceVersions,
+  getPieceVersion,
   restorePieceVersion,
 } from "./content/pieces"
 

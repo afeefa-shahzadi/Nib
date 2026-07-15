@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
@@ -6,7 +7,7 @@ import { CurrencySelector } from "@/components/currency-selector"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import { useCurrency, formatPaise } from "@/lib/currency"
+import { useCurrency, formatPaiseMarket } from "@/lib/currency"
 import { authorLeaderboard, readerLeaderboard } from "@/actions/leaderboard"
 import { ArrowDown, ArrowUp, Search, Trophy } from "lucide-react"
 import Image from "next/image"
@@ -54,8 +55,8 @@ function SortableTable<
       : rows
     const k = sortKey as keyof T
     const sorted = [...base].sort((a, b) => {
-      const av = a[k] as unknown as number | string
-      const bv = b[k] as unknown as number | string
+      const av = a[k] as any as number | string
+      const bv = b[k] as any as number | string
       if (typeof av === "number" && typeof bv === "number")
         return dir === "asc" ? av - bv : bv - av
       return dir === "asc"
@@ -224,13 +225,13 @@ export default function LeaderboardPage() {
       key: "earningsPaise",
       label: "Earnings",
       numeric: true,
-      render: (r) => formatPaise(r.earningsPaise, code),
+      render: (r) => formatPaiseMarket(r.earningsPaise, code),
     },
     {
       key: "tipsPaise",
       label: "Tips",
       numeric: true,
-      render: (r) => formatPaise(r.tipsPaise, code),
+      render: (r) => formatPaiseMarket(r.tipsPaise, code),
     },
     { key: "followers", label: "Followers", numeric: true },
     { key: "published", label: "Pieces", numeric: true },
@@ -248,7 +249,7 @@ export default function LeaderboardPage() {
       key: "earningsPaise",
       label: "Earnings",
       numeric: true,
-      render: (r) => formatPaise(r.earningsPaise, code),
+      render: (r) => formatPaiseMarket(r.earningsPaise, code),
     },
     { key: "points", label: "Insight pts", numeric: true },
     { key: "currentStreak", label: "Streak", numeric: true },

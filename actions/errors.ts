@@ -1,6 +1,6 @@
 "use server"
 
-import { createClient, createAdminClient } from "@/lib/supabase/server"
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 
 interface ErrorLogPayload {
   message: string
@@ -33,7 +33,7 @@ export async function logError(payload: ErrorLogPayload) {
       : null
 
     // Write securely using admin client bypasses public RLS insert rules
-    const adminSupabase = await createAdminClient()
+    const adminSupabase = await createServiceRoleClient()
     const { error } = await adminSupabase.from("error_logs").insert({
       message,
       stack,

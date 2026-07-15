@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
 import { useRouter, useSearchParams } from "next/navigation"
@@ -14,15 +15,23 @@ import {
 import { DebateRoom } from "@/components/debate-room"
 import { MentionHoverPortal } from "@/components/mention-hover-portal"
 import { HighlightBubble } from "@/components/reader/highlight-bubble"
+import { InlineThreadPopover } from "@/components/reader/inline-thread-popover"
+import { HighlightHoverTrash } from "@/components/reader/highlight-hover-trash"
+import { AnnotationDialog } from "@/components/reader/annotation-dialog"
 import { SponsoredBanner } from "@/components/sponsored-banner"
 import { PlatformBoostAd } from "@/components/reader/platform-boost-ad"
 import { ReaderActions } from "@/components/reader-actions"
+import { ReportButton } from "@/components/report-button"
 import { EmbeddedRepost } from "@/components/reader/embedded-repost"
+import { SubscribeModal } from "@/components/reader/subscribe-modal"
+import { SubscribeCard } from "@/components/reader/subscribe-card"
 import { ClapButton } from "@/components/clap-button"
+import { PremiumTeaserOverlay } from "@/components/premium-teaser-overlay"
 import { SourcesSheet, type SegregatedSources } from "@/components/reader/sources-sheet"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase/client"
 import { toast } from "sonner"
+import { createHighlight } from "@/actions/highlights"
 import { ChevronLeft, ChevronRight, Menu, BookOpen } from "lucide-react"
 import { useReaderTelemetry } from "@/hooks/use-telemetry"
 import Link from "next/link"
@@ -82,9 +91,11 @@ export function ReaderClient({
   originalAuthor,
   originalBlocks,
   commentSources = [],
+  initialHighlights = [],
+  initialComments = [],
 }: {
   piece: PieceData
-  blocks: unknown[]
+  blocks: any[]
   branches: BranchData[]
   author: AuthorData | null
   prev: PrevNextPiece | null
@@ -98,8 +109,10 @@ export function ReaderClient({
   hasDob?: boolean
   originalPiece?: PieceData | null
   originalAuthor?: AuthorData | null
-  originalBlocks?: unknown[]
+  originalBlocks?: any[]
   commentSources?: SourceCitation[]
+  initialHighlights?: any[]
+  initialComments?: any[]
 }) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -108,6 +121,39 @@ export function ReaderClient({
   const [authed, setAuthed] = useState(false)
   const [viewerId, setViewerId] = useState<string | null>(null)
   const [sourcesOpen, setSourcesOpen] = useState(false)
+  
+  const [annotationOpen, setAnnotationOpen] = useState(false)
+  const [selectedText, setSelectedText] = useState("")
+
+  const [inlineComments, setInlineComments] = useState(initialComments || [])
+  const [optimisticHighlights, setOptimisticHighlights] = useState<any[]>([])
+  const [threadPopoverState, setThreadPopoverState] = useState<{
+    open: boolean
+    anchorRect: DOMRect | null
+    parentComment: any | null
+    quotedText?: string
+  }>({ open: false, anchorRect: null, parentComment: null })
+
+  // Handle click on existing inline comments & highlights
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      if (target.classList.contains("inline-comment-marker")) {
+        const commentId = target.getAttribute("data-comment-id")
+        const parentComment = inlineComments.find((c: any) => c.id === commentId)
+        if (parentComment) {
+          setThreadPopoverState({
+            open: true,
+            anchorRect: target.getBoundingClientRect(),
+            parentComment,
+          })
+        }
+      }
+    }
+    document.addEventListener("click", onClick)
+    return () => document.removeEventListener("click", onClick)
+  }, [inlineComments])
+
 
   // One-time follow dialog
   useEffect(() => {
@@ -286,12 +332,80 @@ export function ReaderClient({
       />
 
       <MentionHoverPortal containerRef={articleRef} />
+      <HighlightHoverTrash
+        viewerId={viewerId}
+        highlights={[...initialHighlights, ...optimisticHighlights]}
+        onDelete={(highlightId) => {
+          setOptimisticHighlights(prev => prev.filter(h => h.id !== highlightId))
+          import("@/actions/highlights").then(({ deleteHighlight }) => {
+            deleteHighlight(highlightId).then(() => router.refresh()).catch(() => toast.error("Failed to delete"))
+          })
+        }}
+      />
       <HighlightBubble
         containerRef={articleRef}
         pieceTitle={piece.title}
-        onAnnotate={() =>
-          tipRef.current?.scrollIntoView({ behavior: "smooth" })
-        }
+        onAnnotate={(text) => {
+          if (!authed) {
+            router.push("/login")
+            return
+          }
+          setSelectedText(text)
+          setOptimisticHighlights((prev) => [
+            ...prev.filter(h => h.id !== "temp-new-annotate"),
+            { id: "temp-new-annotate", piece_id: piece.id, text_content: text, created_at: new Date().toISOString(), annotations: [{ note: "..." }] }
+          ])
+          setAnnotationOpen(true)
+        }}
+        onComment={(text, rect) => {
+          if (!authed) {
+            router.push("/login")
+            return
+          }
+          // Temporarily add it to inlineComments so it gets highlighted
+          setInlineComments((prev) => [
+            ...prev.filter(c => c.id !== "temp-new-comment"),
+            { id: "temp-new-comment", quoted_text: text, created_at: new Date().toISOString() }
+          ])
+          
+          setThreadPopoverState({
+            open: true,
+            anchorRect: rect,
+            parentComment: null,
+            quotedText: text,
+          })
+        }}
+        onHighlight={async (text) => {
+          if (!authed) {
+            router.push("/login")
+            return
+          }
+          setOptimisticHighlights((prev) => [
+            ...prev.filter(h => h.id !== "temp-new-highlight"),
+            { id: "temp-new-highlight", piece_id: piece.id, text_content: text, created_at: new Date().toISOString() }
+          ])
+          const res = await createHighlight(piece.id, text)
+          if (res.success) {
+            router.refresh()
+          } else {
+            toast.error(res.error || "Failed to highlight")
+            setOptimisticHighlights(prev => prev.filter(h => h.id !== "temp-new-highlight"))
+          }
+        }}
+      />
+      <AnnotationDialog
+        open={annotationOpen}
+        onOpenChange={(open) => {
+          setAnnotationOpen(open)
+          if (!open) setOptimisticHighlights(prev => prev.filter(h => h.id !== "temp-new-annotate"))
+        }}
+        pieceId={piece.id}
+        selectedText={selectedText}
+        onAnnotationSaved={() => {
+          setAnnotationOpen(false)
+          setOptimisticHighlights(prev => prev.filter(h => h.id !== "temp-new-annotate"))
+          router.refresh()
+        }}
       />
 
       <main className="container-wide grid flex-1 gap-16 py-12 lg:grid-cols-[1fr_300px]">
@@ -377,6 +491,7 @@ export function ReaderClient({
                     onSignInRequired={() => router.push("/login")}
                     inline
                   />
+                  <ReportButton pieceId={piece.id} authed={authed} />
                   <button
                     onClick={() => setMoreOpen(true)}
                     className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
@@ -439,13 +554,15 @@ export function ReaderClient({
             </SheetContent>
           </Sheet>
 
-          <div className="mt-8">
+          <div className="mt-8 relative">
             <ReaderBody
               blocks={bodyBlocks}
               mode={mode}
               hasAccess={hasAccess}
               is_adult={isAdult}
               has_dob={hasDob}
+              highlights={[...initialHighlights, ...optimisticHighlights]}
+              inlineComments={inlineComments.filter((c: any) => !c.parent_id && c.quoted_text)}
               onUnlock={() => {
                 if (!authed) {
                   router.push("/login")
@@ -457,6 +574,21 @@ export function ReaderClient({
                 })
               }}
             />
+            {!hasAccess && bodyBlocks.some((b: any) => b.monetization_eligible) && (
+              <PremiumTeaserOverlay 
+                onSubscribe={() => {
+                  if (!authed) {
+                    router.push("/login")
+                    return
+                  }
+                  tipRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+                }}
+                title={piece.title}
+                authorName={author?.display_name || author?.handle}
+              />
+            )}
+          </div>
+
             {originalPiece && originalBlocks && (
               <EmbeddedRepost
                 piece={originalPiece}
@@ -488,9 +620,14 @@ export function ReaderClient({
                 </div>
               </div>
             )}
+            
+            {author && piece.author_id && author.handle && (
+              <div className="mt-12 max-w-[65ch] mx-auto">
+                <SubscribeCard authorId={piece.author_id} authorName={author.display_name ?? author.handle} />
+              </div>
+            )}
 
             {boosts.length > 0 && <PlatformBoostAd boosts={boosts} />}
-          </div>
 
           {rooms.length > 0 && (
             <div className="mt-12 space-y-6">
@@ -518,12 +655,12 @@ export function ReaderClient({
               {prev && author ? (
                 <Link
                   href={`/u/${author.handle}/${prev.slug}`}
-                  className="surface group rounded-md p-4 transition-colors hover:bg-accent/40"
+                  className="surface group flex flex-col items-start rounded-md p-4 transition-colors hover:bg-accent/40"
                 >
                   <p className="flex items-center gap-1 text-xs tracking-wider text-muted-foreground uppercase">
                     <ChevronLeft className="size-3" /> Older
                   </p>
-                  <p className="mt-1 font-display text-base text-foreground group-hover:text-primary">
+                  <p className="mt-1 font-display text-base text-foreground group-hover:text-primary line-clamp-2" title={prev.title}>
                     {prev.title}
                   </p>
                 </Link>
@@ -533,12 +670,12 @@ export function ReaderClient({
               {next && author ? (
                 <Link
                   href={`/u/${author.handle}/${next.slug}`}
-                  className="surface group rounded-md p-4 transition-colors hover:bg-accent/40 sm:text-right"
+                  className="surface group flex flex-col items-start sm:items-end rounded-md p-4 transition-colors hover:bg-accent/40 sm:text-right"
                 >
-                  <p className="inline-flex items-center gap-1 text-xs tracking-wider text-muted-foreground uppercase">
+                  <p className="flex items-center gap-1 text-xs tracking-wider text-muted-foreground uppercase">
                     Newer <ChevronRight className="size-3" />
                   </p>
-                  <p className="mt-1 font-display text-base text-foreground group-hover:text-primary">
+                  <p className="mt-1 font-display text-base text-foreground group-hover:text-primary line-clamp-2" title={next.title}>
                     {next.title}
                   </p>
                 </Link>
@@ -550,6 +687,47 @@ export function ReaderClient({
 
           {piece.sponsorship_enabled && (
             <PublicSponsorCard pieceId={piece.id} />
+          )}
+
+          {threadPopoverState.open && (
+            <InlineThreadPopover
+              anchorRect={threadPopoverState.anchorRect}
+              pieceId={piece.id}
+              pieceAuthorId={piece.author_id}
+              parentComment={threadPopoverState.parentComment}
+              replies={
+                threadPopoverState.parentComment
+                  ? inlineComments.filter(
+                      (c: any) => c.parent_id === threadPopoverState.parentComment.id
+                    )
+                  : []
+              }
+              quotedText={threadPopoverState.quotedText}
+              viewerId={viewerId}
+              onClose={() => {
+                setThreadPopoverState((s) => ({ ...s, open: false }))
+                setInlineComments(prev => prev.filter(c => c.id !== "temp-new-comment"))
+              }}
+              onCommentPosted={(newComment: any) => {
+                router.refresh()
+                if (newComment) {
+                  setInlineComments((prev) => {
+                    if (prev.find(c => c.id === newComment.id)) return prev
+                    return [...prev, newComment]
+                  })
+                }
+                setThreadPopoverState((s) => {
+                  if (!s.parentComment && newComment && !newComment.parent_id) {
+                    return { ...s, parentComment: newComment }
+                  }
+                  return s
+                })
+              }}
+              onCommentDeleted={() => {
+                router.refresh()
+                setThreadPopoverState((s) => ({ ...s, open: false }))
+              }}
+            />
           )}
 
           <FootnotesSection footnotes={footnotes} />
@@ -588,8 +766,21 @@ export function ReaderClient({
         </div>
       </main>
 
-      <SourcesSheet open={sourcesOpen} onOpenChange={setSourcesOpen} sources={aggregatedSources} />
+      <SourcesSheet 
+        open={sourcesOpen} 
+        onOpenChange={setSourcesOpen} 
+        sources={aggregatedSources} 
+      />
       
+      {author && piece.author_id && author.handle && (
+        <SubscribeModal 
+          authorId={piece.author_id} 
+          authorHandle={author.handle} 
+          authorName={author.display_name ?? author.handle} 
+          authorAvatar={author.avatar_url}
+        />
+      )}
+
       {author && (
         <Dialog open={showFollowDialog} onOpenChange={setShowFollowDialog}>
           <DialogContent className="sm:max-w-md">

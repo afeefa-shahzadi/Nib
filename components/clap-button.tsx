@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Hand } from "lucide-react"
 import { getMyClaps, getPieceClapStats, setMyClaps } from "@/actions/claps"
-import { cn } from "@/lib/utils"
+import { cn, formatCompactNumber } from "@/lib/utils"
 import { toast } from "sonner"
 
 interface Props {
@@ -141,7 +141,7 @@ export function ClapButton({
         )}
       >
         <Hand className="size-3.5" />
-        {total > 0 ? total.toLocaleString() : "Clap"}
+        {total > 0 ? formatCompactNumber(total) : "Clap"}
         {pulse > 0 && (
           <span
             key={pulse}
@@ -202,10 +202,10 @@ export function ClapButton({
         </button>
         <div className="min-w-0 flex-1">
           <p className="font-display text-2xl text-foreground tabular-nums">
-            {total.toLocaleString()}
+            {formatCompactNumber(total)}
           </p>
           <p className="text-xs text-muted-foreground">
-            {supporters} {supporters === 1 ? "reader" : "readers"}
+            {formatCompactNumber(supporters)} {supporters === 1 ? "reader" : "readers"}
             {authed && mine > 0 && (
               <>
                 {" "}

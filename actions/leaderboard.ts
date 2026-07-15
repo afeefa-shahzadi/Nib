@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { SupabaseClient } from "@supabase/supabase-js"
@@ -39,7 +40,7 @@ function rangeStart(timeframe: "month" | "all"): string | null {
 }
 
 // ============ READER LEADERBOARD ============
-export async function readerLeaderboard(args: { data?: unknown } = {}) {
+export async function readerLeaderboard(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 
@@ -148,7 +149,7 @@ function getReaderTier(points: number) {
 }
 
 // ============ AUTHOR LEADERBOARD ============
-export async function authorLeaderboard(args: { data?: unknown } = {}) {
+export async function authorLeaderboard(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 
@@ -199,13 +200,13 @@ export async function authorLeaderboard(args: { data?: unknown } = {}) {
     // Tips received
     let tipQ = supabaseAdmin
       .from("tips")
-      .select("author_id, amount_paise")
+      .select("author_id, net_paise")
       .eq("status", "paid")
     if (start) tipQ = tipQ.gte("created_at", start)
     const { data: tips } = await tipQ
     const tipsIn = new Map<string, number>()
     for (const r of tips ?? [])
-      tipsIn.set(r.author_id, (tipsIn.get(r.author_id) ?? 0) + r.amount_paise)
+      tipsIn.set(r.author_id, (tipsIn.get(r.author_id) ?? 0) + (r.net_paise || 0))
 
     // Earnings ledger
     let edQ = supabaseAdmin.from("earnings_ledger").select("user_id, net_paise")
@@ -253,7 +254,7 @@ export async function authorLeaderboard(args: { data?: unknown } = {}) {
 }
 
 // Rank lookup for the signed-in user
-export async function myLeaderboardRank(args: { data?: unknown } = {}) {
+export async function myLeaderboardRank(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   await supabaseAdmin.auth.getUser()
 

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
@@ -5,7 +6,7 @@ import { revalidatePath } from "next/cache"
 import { CO_COLS, slugify, ensureUserWorkspace } from "../../helpers"
 
 // ---------- CREATOR: create a new draft ----------
-export async function createPiece(args: { data?: unknown } = {}) {
+export async function createPiece(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -70,7 +71,7 @@ export async function createPiece(args: { data?: unknown } = {}) {
 }
 
 // ---------- CREATOR: import markdown as a new draft ----------
-export async function importMarkdown(args: { data?: unknown } = {}) {
+export async function importMarkdown(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -195,7 +196,7 @@ export async function importMarkdown(args: { data?: unknown } = {}) {
 }
 
 // ---------- CREATOR: update piece meta ----------
-export async function updatePiece(args: { data?: unknown } = {}) {
+export async function updatePiece(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -220,7 +221,9 @@ export async function updatePiece(args: { data?: unknown } = {}) {
       tips_enabled?: boolean
       sponsorship_enabled?: boolean
       repost_credits_required?: number
+      is_nsfw?: boolean
       cover_image_url?: string | null
+      allow_inline_comments?: boolean
     }
     context: ActionContext
   }) => {
@@ -237,6 +240,7 @@ export async function updatePiece(args: { data?: unknown } = {}) {
       "sponsorship_enabled",
       "repost_credits_required",
       "cover_image_url",
+      "allow_inline_comments",
     ] as const) {
       if (data[k] !== undefined) patch[k] = data[k]
     }
@@ -263,7 +267,7 @@ export async function updatePiece(args: { data?: unknown } = {}) {
       if (currentPiece && currentPiece.status !== "published") {
         isNewPublish = true
         patch.published_at = new Date().toISOString()
-        pieceDetails = currentPiece as unknown as {
+        pieceDetails = currentPiece as any as {
           title: string
           summary: string | null
           slug: string
@@ -349,7 +353,7 @@ export async function updatePiece(args: { data?: unknown } = {}) {
 }
 
 // ---------- CREATOR: delete piece ----------
-export async function deletePiece(args: { data?: unknown } = {}) {
+export async function deletePiece(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -380,7 +384,7 @@ export async function deletePiece(args: { data?: unknown } = {}) {
 }
 
 // ---------- CREATOR: bulk piece ops ----------
-export async function bulkUpdatePieces(args: { data?: unknown } = {}) {
+export async function bulkUpdatePieces(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -432,7 +436,7 @@ export async function bulkUpdatePieces(args: { data?: unknown } = {}) {
 }
 
 // ---------- CREATOR: bulk delete pieces ----------
-export async function bulkDeletePieces(args: { data?: unknown } = {}) {
+export async function bulkDeletePieces(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -466,7 +470,7 @@ export async function bulkDeletePieces(args: { data?: unknown } = {}) {
 }
 
 // ---------- COAUTHORS ----------
-export async function addCoAuthor(args: { data?: unknown } = {}) {
+export async function addCoAuthor(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -503,7 +507,7 @@ export async function addCoAuthor(args: { data?: unknown } = {}) {
   })
 }
 
-export async function removeCoAuthor(args: { data?: unknown } = {}) {
+export async function removeCoAuthor(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {

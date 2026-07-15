@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
 import { useState } from "react"
@@ -45,7 +46,7 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
         setOutput({ stdout: "", stderr: res.error || "Failed to execute." })
         setOutputTab("console")
       }
-    } catch (e: unknown) {
+    } catch (e: any) {
       setOutput({ stdout: "", stderr: e instanceof Error ? e.message : "Execution error" })
       setOutputTab("console")
     } finally {

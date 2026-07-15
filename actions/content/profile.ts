@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
@@ -45,6 +46,8 @@ export async function getMyProfile() {
   }
 
   const __handler = async ({ context }: { context: ActionContext }) => {
+    if (!context.userId) return null
+    
     const { data, error } = await context.supabase
       .from("profiles")
       .select("*")
@@ -59,7 +62,7 @@ export async function getMyProfile() {
   return await __handler({ context })
 }
 
-export async function updateMyProfile(args: { data?: unknown } = {}) {
+export async function updateMyProfile(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {
@@ -82,6 +85,10 @@ export async function updateMyProfile(args: { data?: unknown } = {}) {
       byok_provider?: string
       byok_model?: string
       nsfw_enabled?: boolean
+      disability_visual?: boolean
+      disability_cognitive?: boolean
+      disability_hearing?: boolean
+      disability_motor?: boolean
     }
     context: ActionContext
   }) => {
@@ -96,8 +103,23 @@ export async function updateMyProfile(args: { data?: unknown } = {}) {
       "byok_provider",
       "byok_model",
       "nsfw_enabled",
+      "disability_visual",
+      "disability_cognitive",
+      "disability_hearing",
+      "disability_motor",
     ] as const) {
       if (data[k] !== undefined) patch[k] = data[k]
+    }
+
+    if (patch.custom_domain) {
+      const { data: profile } = await context.supabase
+        .from("profiles")
+        .select("plan")
+        .eq("id", context.userId)
+        .single()
+      if (profile?.plan !== "studio" && profile?.plan !== "org") {
+        delete patch.custom_domain
+      }
     }
 
     const { error } = await context.supabase
@@ -121,6 +143,10 @@ export async function updateMyProfile(args: { data?: unknown } = {}) {
       byok_provider?: string
       byok_model?: string
       nsfw_enabled?: boolean
+      disability_visual?: boolean
+      disability_cognitive?: boolean
+      disability_hearing?: boolean
+      disability_motor?: boolean
     },
     context,
   })
@@ -159,7 +185,7 @@ export async function deleteMyAccount() {
   return await __handler({ context })
 }
 
-export async function toggleAuthorMode(args: { data?: unknown } = {}) {
+export async function toggleAuthorMode(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
   const context: ActionContext = {

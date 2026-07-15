@@ -1,8 +1,11 @@
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
-import { useMemo, useState } from "react"
-import { TrendingUp, Eye, IndianRupee, Activity } from "lucide-react"
+import { useMemo, useState, useEffect } from "react"
+import { TrendingUp, Eye, IndianRupee, Activity, Lock } from "lucide-react"
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
+import { useMyPlan } from "@/hooks/use-my-plan"
 import { getStudioStats, getRecentActivity } from "@/actions/content"
 import { getAuthorTelemetry } from "@/actions/telemetry"
 import { getAuthorCohorts } from "@/actions/cohorts"
@@ -17,6 +20,7 @@ import {
   CompletionRadialChart,
   CohortMatrixChart,
 } from "./components/analytics-charts"
+import { formatCompactNumber } from "@/lib/utils"
 
 function rupees(paise: number) {
   return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
@@ -24,6 +28,11 @@ function rupees(paise: number) {
 
 export default function AnalyticsPage() {
   const [days, setDays] = useState<number>(30)
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => queueMicrotask(() => setMounted(true)), [])
+
+  const { plan, isStudio, loading: planLoading } = useMyPlan()
+  const hasStudio = isStudio || plan === "org"
   const statsFn = getStudioStats
   const actFn = getRecentActivity
   const telFn = getAuthorTelemetry
@@ -52,6 +61,8 @@ export default function AnalyticsPage() {
   const tel = tQ.data
   const totals = tel?.totals ?? {
     views: 0,
+    uniqueViews: 0,
+    fullReads: 0,
     depth25: 0,
     depth50: 0,
     depth100: 0,
@@ -104,12 +115,14 @@ export default function AnalyticsPage() {
 
   const funnel = [
     { stage: "Views", value: totals.views },
+    { stage: "Unique Views", value: totals.uniqueViews ?? 0 },
     {
       stage: "Read 25%",
       value: totals.depth25 ?? 0,
     },
     { stage: "Read 50%", value: totals.depth50 },
     { stage: "Finished", value: totals.depth100 },
+    { stage: "Full Read", value: totals.fullReads ?? 0 },
     { stage: "Shared", value: totals.shares },
     { stage: "Supported", value: supporters },
   ]
@@ -119,19 +132,31 @@ export default function AnalyticsPage() {
   const kpis = [
     {
       label: `Views (${days}d)`,
-      value: totals.views.toLocaleString("en-IN"),
+      value: formatCompactNumber(totals.views),
       delta: viewsDelta,
       icon: Eye,
     },
     {
-      label: "Read-through ≥50%",
+      label: `Unique (${days}d)`,
+      value: formatCompactNumber(totals.uniqueViews ?? 0),
+      delta: 0,
+      icon: Eye,
+    },
+    {
+      label: `Full Reads`,
+      value: formatCompactNumber(totals.fullReads ?? 0),
+      delta: 0,
+      icon: TrendingUp,
+    },
+    {
+      label: "Read ≥50%",
       value: `${readPct}%`,
       delta: 0,
       icon: TrendingUp,
     },
     {
       label: "Mode switches",
-      value: totals.modeSwitches.toLocaleString("en-IN"),
+      value: formatCompactNumber(totals.modeSwitches),
       delta: 0,
       icon: Activity,
     },
@@ -142,6 +167,33 @@ export default function AnalyticsPage() {
       icon: IndianRupee,
     },
   ]
+
+  if (!mounted || planLoading) {
+    return (
+      <div className="mx-auto w-full max-w-350 p-6 md:p-8">
+        <div className="h-32 w-full animate-pulse rounded-md bg-muted/20" />
+      </div>
+    )
+  }
+
+  if (!hasStudio) {
+    return (
+      <div className="mx-auto w-full max-w-350 p-6 md:p-8">
+        <div className="surface-elevated mt-12 flex flex-col items-center justify-center gap-4 rounded-md p-12 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+            <Lock className="size-6 text-primary" />
+          </div>
+          <h2 className="font-display text-2xl">Studio plan required</h2>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Advanced analytics, cohort analysis, and funnel tracking are available on the Studio plan.
+          </p>
+          <Link href="/pricing">
+            <Button className="mt-2">Upgrade to Studio</Button>
+          </Link>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto w-full max-w-350 p-6 md:p-8">
