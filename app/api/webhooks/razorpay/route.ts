@@ -2,6 +2,8 @@ import { createHmac, timingSafeEqual } from "crypto"
 import { NextRequest } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 
+const READER_PASS_MONTHLY_IP = 2500
+
 export async function POST(request: NextRequest) {
   const signature = request.headers.get("x-razorpay-signature")
   const body = await request.text()
@@ -65,13 +67,21 @@ export async function POST(request: NextRequest) {
         if (event === "payment.captured") {
           const { data: tip } = await supabaseAdmin
             .from("tips")
-            .select("author_id, amount_paise")
+            .select("author_id, sender_id, amount_paise")
             .eq("razorpay_order_id", p.order_id)
             .maybeSingle()
-            
+
           if (tip) {
             const { calculateAuthorNetPaise } = await import("@/actions/monetization/payments")
             tipUpdate.net_paise = await calculateAuthorNetPaise(tip.author_id, tip.amount_paise, "tip", supabaseAdmin)
+            await supabaseAdmin.from("notifications").insert({
+              user_id: tip.author_id,
+              type: "tip_received",
+              payload: {
+                sender_id: tip.sender_id,
+                amount_paise: tip.amount_paise,
+              },
+            })
           }
         }
 
@@ -152,9 +162,36 @@ export async function POST(request: NextRequest) {
             .update({ plan: isActive ? "reader" : "free" })
             .eq("id", reader.user_id)
           
-          if (isActive) {
-            // Trigger monthly IP injection logic (will implement later if not existing)
-            // Or maybe it's handled by a cron, but for now we just set the plan.
+          // Monthly IP grant: claim this billing period by advancing
+          // ip_granted_until atomically — webhook retries and
+          // activated+charged double-fires match zero rows and credit nothing.
+          if (
+            (event === "subscription.activated" ||
+              event === "subscription.charged") &&
+            periodEnd
+          ) {
+            const { data: claimed } = await supabaseAdmin
+              .from("reader_subscriptions")
+              .update({ ip_granted_until: periodEnd })
+              .eq("razorpay_subscription_id", s.id)
+              .or(
+                `ip_granted_until.is.null,ip_granted_until.lt.${periodEnd}`
+              )
+              .select("user_id")
+              .maybeSingle()
+            if (claimed?.user_id) {
+              const { data: prof } = await supabaseAdmin
+                .from("profiles")
+                .select("credits")
+                .eq("id", claimed.user_id)
+                .maybeSingle()
+              await supabaseAdmin
+                .from("profiles")
+                .update({
+                  credits: (prof?.credits ?? 0) + READER_PASS_MONTHLY_IP,
+                })
+                .eq("id", claimed.user_id)
+            }
           }
         }
 

@@ -6,6 +6,8 @@ import { tickQuest } from "@/lib/quests.server"
 import { SupabaseClient } from "@supabase/supabase-js"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
+// ₹400 minimum so Razorpay payout fees don't eat small balances
+const MIN_PAYOUT_PAISE = 40_000
 function rzAuth() {
   const id = process.env.RAZORPAY_KEY_ID
   const secret = process.env.RAZORPAY_KEY_SECRET
@@ -400,16 +402,15 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
     if (!context.userId) throw new Error("Must be logged in to sponsor")
     if (data.amountPaise < 100000) throw new Error("Minimum sponsorship is ₹1,000")
 
-    const res = await rz("/orders", {
+    // rz() already returns parsed JSON and throws on API error.
+    const order = (await rz("/orders", {
       method: "POST",
       body: JSON.stringify({
         amount: data.amountPaise,
         currency: "INR",
         receipt: `spons_${data.contentObjectId.slice(0, 10)}`,
       }),
-    })
-    const order = await res.json()
-    if (order.error) throw new Error(order.error.description)
+    })) as { id: string; amount: number; currency: string }
 
     const supabaseAdmin = await createAdminClient()
     const { error } = await supabaseAdmin.from("sponsorships").insert({
@@ -640,6 +641,8 @@ export async function requestPayout(args: { data?: unknown } = {}) {
       .filter((p: { status: string }) => p.status !== "failed")
       .reduce((s: number, r: { amount_paise: number }) => s + r.amount_paise, 0)
     const available = lifetime - reserved
+    if (!Number.isInteger(data.amountPaise) || data.amountPaise < MIN_PAYOUT_PAISE)
+      throw new Error(`Minimum payout is ₹${MIN_PAYOUT_PAISE / 100}`)
     if (data.amountPaise > available)
       throw new Error(`Only ₹${(available / 100).toFixed(0)} available`)
     const { error } = await supabaseAdmin.from("payout_requests").insert({

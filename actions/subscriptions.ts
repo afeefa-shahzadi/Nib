@@ -221,8 +221,8 @@ export async function createReaderPassSubscription(args: { data?: any } = {}) {
   }
 }
 
-// ============== Organizations (per-seat, ₹299/seat/mo, min 3) ==============
-const ORG_SEAT_PRICE_PAISE = 29_900
+// ============== Organizations (per-seat, ₹399/seat/mo, min 3) ==============
+const ORG_SEAT_PRICE_PAISE = 39_900
 
 export async function createOrgSubscription(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
