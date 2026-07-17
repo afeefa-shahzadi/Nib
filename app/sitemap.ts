@@ -18,14 +18,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
 
-  const pieceEntries = (pieces || []).map((piece: { slug: string, published_at: string | null, profiles: { handle: string }[] }) => ({
-    url: `${baseUrl}/u/${piece.profiles[0]?.handle}/${piece.slug}`,
-    lastModified: piece.published_at
-      ? new Date(piece.published_at)
-      : new Date(),
-    changeFrequency: "weekly" as const,
-    priority: 0.8,
-  }))
+  // profiles!inner is a to-one embed: PostgREST returns it as an object, not an
+  // array. The old `profiles[0]?.handle` indexed that object and got undefined,
+  // emitting /u/undefined/<slug> for every piece. Handle both shapes; drop any
+  // entry still missing a handle rather than publish a broken canonical URL.
+  const pieceEntries = (pieces || [])
+    .map((piece: { slug: string; published_at: string | null; profiles: { handle: string } | { handle: string }[] }) => {
+      const prof = piece.profiles
+      const handle = Array.isArray(prof) ? prof[0]?.handle : prof?.handle
+      return { handle, slug: piece.slug, published_at: piece.published_at }
+    })
+    .filter((p): p is { handle: string; slug: string; published_at: string | null } => Boolean(p.handle))
+    .map((p) => ({
+      url: `${baseUrl}/u/${p.handle}/${p.slug}`,
+      lastModified: p.published_at ? new Date(p.published_at) : new Date(),
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    }))
 
   return [
     {
