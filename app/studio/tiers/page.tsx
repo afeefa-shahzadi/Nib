@@ -17,6 +17,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Pencil, X, Plus, Users, Lock } from "lucide-react"
 import { AuthorTierItem } from "@/lib/types/content"
 import { useMyPlan } from "@/hooks/use-my-plan"
+import { hasStudioAccess } from "@/lib/plan"
 import Link from "next/link"
 
 export default function TiersPage() {
@@ -29,8 +30,8 @@ export default function TiersPage() {
   const [mounted, setMounted] = useState(false)
   useEffect(() => queueMicrotask(() => setMounted(true)), [])
 
-  const { plan, isStudio, loading: planLoading } = useMyPlan()
-  const hasStudio = isStudio || plan === "org"
+  const { plan, loading: planLoading } = useMyPlan()
+  const hasStudio = hasStudioAccess(plan)
 
   const [showCreate, setShowCreate] = useState(false)
   const [name, setName] = useState("")

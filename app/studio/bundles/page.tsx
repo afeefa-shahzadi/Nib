@@ -31,6 +31,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog"
 import { BundleItem } from "@/lib/types/content"
 import { Pencil, X, Plus, GripVertical, Lock, Sparkles, Loader2 } from "lucide-react"
 import { useMyPlan } from "@/hooks/use-my-plan"
+import { hasStudioAccess } from "@/lib/plan"
 import Link from "next/link"
 
 export default function BundlesPage() {
@@ -50,8 +51,8 @@ export default function BundlesPage() {
   const [mounted, setMounted] = useState(false)
   useEffect(() => queueMicrotask(() => setMounted(true)), [])
 
-  const { plan, isStudio, loading: planLoading } = useMyPlan()
-  const hasStudio = isStudio || plan === "org"
+  const { plan, loading: planLoading } = useMyPlan()
+  const hasStudio = hasStudioAccess(plan)
 
   const [showCreate, setShowCreate] = useState(false)
   const [title, setTitle] = useState("")

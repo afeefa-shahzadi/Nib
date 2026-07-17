@@ -5,6 +5,7 @@ import { getAllMyHighlights } from "@/actions/highlights"
 import { createClient } from "@/lib/supabase/server"
 import { AuthorDashboardClient } from "./author-dashboard-client"
 import { ReaderDashboardClient } from "./reader-dashboard-client"
+import { ActivationChecklist } from "./activation-checklist"
 
 export const dynamic = "force-dynamic"
 
@@ -13,7 +14,14 @@ async function AuthorDashboardServer({ orgId }: { orgId?: string }) {
     getStudioStats({ data: { org_id: orgId } }),
     getRecentActivity({ data: { org_id: orgId } }),
   ])
-  return <AuthorDashboardClient stats={stats} activity={activity} />
+  return (
+    <>
+      <div className="mx-auto w-full max-w-350 px-6 pt-6 md:px-8 md:pt-8">
+        <ActivationChecklist />
+      </div>
+      <AuthorDashboardClient stats={stats} activity={activity} />
+    </>
+  )
 }
 
 async function ReaderDashboardServer() {

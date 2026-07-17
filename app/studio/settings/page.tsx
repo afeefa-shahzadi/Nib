@@ -54,6 +54,7 @@ import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Upload, Lock } from "lucide-react"
 import { useMyPlan } from "@/hooks/use-my-plan"
+import { hasStudioAccess } from "@/lib/plan"
 import { AccessibilitySettings } from "@/components/accessibility-settings"
 
 export default function SettingsPage() {
@@ -71,8 +72,8 @@ export default function SettingsPage() {
   const q = useQuery({ queryKey: ["my-profile"], queryFn: () => getFn() })
   const roleQ = useQuery({ queryKey: ["my-role"], queryFn: () => getRoleFn() })
 
-  const { plan, isStudio, subscription, refetch: refetchPlan } = useMyPlan()
-  const hasStudio = isStudio || plan === "org"
+  const { plan, subscription, refetch: refetchPlan } = useMyPlan()
+  const hasStudio = hasStudioAccess(plan)
 
   const [cancelingPlan, setCancelingPlan] = useState(false)
 
@@ -101,6 +102,7 @@ export default function SettingsPage() {
   const [byokProvider, setByokProvider] = useState("mistral")
   const [byokModel, setByokModel] = useState("")
   const [byokApiKey, setByokApiKey] = useState("")
+  const [byokKeySet, setByokKeySet] = useState(false)
   const [nsfwEnabled, setNsfwEnabled] = useState(false)
   const [dateOfBirth, setDateOfBirth] = useState("")
   const [saving, setSaving] = useState(false)
@@ -193,7 +195,9 @@ export default function SettingsPage() {
       const model = q.data.byok_model ?? ""
       setByokProvider(provider)
       setByokModel(model)
-      setByokApiKey(q.data.byok_api_key ?? "")
+      // Raw key is never sent to the client; we only learn whether one is set.
+      setByokApiKey("")
+      setByokKeySet(q.data.byok_api_key_set ?? false)
       setNsfwEnabled(q.data.nsfw_enabled ?? false)
       setDateOfBirth(q.data.date_of_birth ?? "")
 
@@ -218,7 +222,9 @@ export default function SettingsPage() {
           avatar_url: avatar || null,
           byok_provider: byokProvider,
           byok_model: byokModel || null,
-          byok_api_key: byokApiKey || null,
+          // Only send the key when the user typed a new one — a blank field
+          // leaves the stored key untouched instead of wiping it.
+          ...(byokApiKey.trim() ? { byok_api_key: byokApiKey.trim() } : {}),
           nsfw_enabled: nsfwEnabled,
         },
       })
@@ -228,6 +234,18 @@ export default function SettingsPage() {
       toast.error((err as Error).message)
     } finally {
       setSaving(false)
+    }
+  }
+
+  const clearByokKey = async () => {
+    try {
+      await updFn({ data: { byok_api_key: "" } })
+      setByokKeySet(false)
+      setByokApiKey("")
+      toast.success("API key removed")
+      q.refetch()
+    } catch (err) {
+      toast.error((err as Error).message)
     }
   }
 
@@ -540,11 +558,24 @@ export default function SettingsPage() {
                     value={byokApiKey}
                     onChange={(e) => setByokApiKey(e.target.value)}
                     placeholder={
-                      byokProvider === "ollama" ? "Not required" : "sk-..."
+                      byokProvider === "ollama"
+                        ? "Not required"
+                        : byokKeySet
+                          ? "•••••••• (saved — enter a new key to replace)"
+                          : "sk-..."
                     }
                     className="mt-1"
                     disabled={byokProvider === "ollama"}
                   />
+                  {byokKeySet && !byokApiKey.trim() && byokProvider !== "ollama" && (
+                    <button
+                      type="button"
+                      onClick={clearByokKey}
+                      className="mt-1.5 text-xs text-muted-foreground underline underline-offset-2 hover:text-destructive"
+                    >
+                      Remove saved key
+                    </button>
+                  )}
                 </div>
                 <div>
                   <Label>Model Name</Label>

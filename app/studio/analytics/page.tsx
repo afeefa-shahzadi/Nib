@@ -6,6 +6,7 @@ import { TrendingUp, Eye, IndianRupee, Activity, Lock } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { useMyPlan } from "@/hooks/use-my-plan"
+import { hasStudioAccess } from "@/lib/plan"
 import { getStudioStats, getRecentActivity } from "@/actions/content"
 import { getAuthorTelemetry } from "@/actions/telemetry"
 import { getAuthorCohorts } from "@/actions/cohorts"
@@ -31,8 +32,8 @@ export default function AnalyticsPage() {
   const [mounted, setMounted] = useState(false)
   useEffect(() => queueMicrotask(() => setMounted(true)), [])
 
-  const { plan, isStudio, loading: planLoading } = useMyPlan()
-  const hasStudio = isStudio || plan === "org"
+  const { plan, loading: planLoading } = useMyPlan()
+  const hasStudio = hasStudioAccess(plan)
   const statsFn = getStudioStats
   const actFn = getRecentActivity
   const telFn = getAuthorTelemetry

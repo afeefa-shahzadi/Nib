@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useMyRole, type StudioRole } from "@/hooks/use-my-role"
 import { useMyPlan } from "@/hooks/use-my-plan"
+import { hasStudioAccess } from "@/lib/plan"
 import { getMyProfile } from "@/actions/content"
 import { unreadCount } from "@/actions/social"
 import { listMyOrgs } from "@/actions/orgs"
@@ -63,10 +64,10 @@ export default function StudioLayoutClient({
   const pathname = usePathname()
   const router = useRouter()
   const { isAuthor } = useMyRole(initialRole)
-  const { plan, isStudio } = useMyPlan()
+  const { plan } = useMyPlan()
   const [mobileOpen, setMobileOpen] = useState(false)
 
-  const hasStudio = isStudio || plan === "org"
+  const hasStudio = hasStudioAccess(plan)
   const hasOrg = plan === "org"
 
   const getProfileFn = getMyProfile
