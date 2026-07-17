@@ -2,6 +2,7 @@
 import { createAdminClient } from "@/lib/supabase/server"
 import { generateText } from "ai"
 import { createMistral } from "@ai-sdk/mistral"
+import { hasStudioAccess } from "@/lib/plan"
 
 export async function verifyDisabilityDocuments(args: {
   documentUrl: string
@@ -72,32 +73,17 @@ async function getMyDisabilityFlags() {
 export async function canUsePremiumVoice() {
   const flags = await getMyDisabilityFlags()
   if (!flags) return false
-  return flags.plan === "studio" || flags.plan === "org" || flags.disability_visual === true
+  return hasStudioAccess(flags.plan) || flags.disability_visual === true
 }
 
 export async function canUseAISummary() {
   const flags = await getMyDisabilityFlags()
   if (!flags) return false
-  return flags.plan === "studio" || flags.plan === "org" || flags.disability_cognitive === true
-}
-
-export async function canUseFreeTranscription() {
-  const flags = await getMyDisabilityFlags()
-  if (!flags) return false
-  return flags.plan === "studio" || flags.plan === "org" || flags.disability_hearing === true
+  return hasStudioAccess(flags.plan) || flags.disability_cognitive === true
 }
 
 export async function canUseFreeDictation() {
   const flags = await getMyDisabilityFlags()
   if (!flags) return false
-  return flags.plan === "studio" || flags.plan === "org" || flags.disability_motor === true
-}
-
-export async function generateTranscript(audioUrl: string) {
-  void audioUrl // Stub parameter for Video/Audio transcription logic
-  const hasAccess = await canUseFreeTranscription()
-  if (!hasAccess) throw new Error("Requires Premium plan or Hearing Impairment verification.")
-  
-  // In a real implementation, this would send audioUrl to an STT API (e.g. Whisper)
-  return { text: "[Transcript generated successfully. This is a stubbed response.]" }
+  return hasStudioAccess(flags.plan) || flags.disability_motor === true
 }
