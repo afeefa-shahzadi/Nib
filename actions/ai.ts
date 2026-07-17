@@ -7,6 +7,7 @@ import { createAnthropic } from "@ai-sdk/anthropic"
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import { createMistral } from "@ai-sdk/mistral"
 import { checkRateLimit } from "@/lib/rate-limit.server"
+import { decryptSecret } from "@/lib/crypto"
 
 const DEFAULT_MODEL = "mistral-small-latest"
 
@@ -124,7 +125,7 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
     .select("byok_api_key, byok_provider, byok_model")
     .eq("id", user.id)
     .single()
-  const apiKey = profile?.byok_api_key
+  const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
 
@@ -170,15 +171,30 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
     }
 
     if (data.blockId) {
-      const { error } = await supabaseAdmin.from("ai_variants").insert({
-        block_id: data.blockId,
-        mode: data.mode,
-        prompt: MODE_INSTRUCTION[data.mode],
-        generated_text: { text },
-        status: "pending",
-      })
-      if (error) {
-        console.error("[server] Failed to save variant:", error)
+      // Only persist a variant if the block belongs to the caller's piece.
+      const { data: block } = await supabaseAdmin
+        .from("blocks")
+        .select("content_object_id")
+        .eq("id", data.blockId)
+        .maybeSingle()
+      const { data: piece } = block
+        ? await supabaseAdmin
+            .from("content_objects")
+            .select("author_id")
+            .eq("id", block.content_object_id)
+            .maybeSingle()
+        : { data: null }
+      if (piece && piece.author_id === user.id) {
+        const { error } = await supabaseAdmin.from("ai_variants").insert({
+          block_id: data.blockId,
+          mode: data.mode,
+          prompt: MODE_INSTRUCTION[data.mode],
+          generated_text: { text },
+          status: "pending",
+        })
+        if (error) {
+          console.error("[server] Failed to save variant:", error)
+        }
       }
     }
 
@@ -206,7 +222,7 @@ export async function suggestPieceMeta(_args: { data?: any } = {}) {
     .select("byok_api_key, byok_provider, byok_model")
     .eq("id", user.id)
     .single()
-  const apiKey = profile?.byok_api_key
+  const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
 
@@ -284,7 +300,7 @@ export async function suggestCounterThesis(_args: { data?: any } = {}) {
     .select("byok_api_key, byok_provider, byok_model")
     .eq("id", user.id)
     .single()
-  const apiKey = profile?.byok_api_key
+  const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
 
@@ -340,6 +356,13 @@ export async function calculateGraphCentrality(_args: { data?: any } = {}) {
   if (!user) throw new Error("Unauthorized")
 
   const __handler = async ({ data }: { data: { pieceId: string, blocksText: string } }) => {
+    const { data: piece } = await supabaseAdmin
+      .from("content_objects")
+      .select("author_id")
+      .eq("id", data.pieceId)
+      .maybeSingle()
+    if (!piece || piece.author_id !== user.id) throw new Error("Unauthorized")
+
     const { data: blocks } = await supabaseAdmin
       .from("blocks")
       .select("id, content")
@@ -401,7 +424,7 @@ export async function suggestAutoLinks(_args: { data?: any } = {}) {
         for (const b of blocks) {
           // Exclude blocks from the current piece
           if (b.content_object_id !== data.pieceId) {
-            const { data: piece } = await supabaseAdmin.from("content_objects").select("slug").eq("id", b.content_object_id).single()
+            const { data: piece } = await supabaseAdmin.from("content_objects").select("slug").eq("id", b.content_object_id).eq("status", "published").eq("visibility", "public").maybeSingle()
             if (piece) {
               results.push({
                 sourceText: claim,

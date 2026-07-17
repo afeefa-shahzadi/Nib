@@ -2,6 +2,7 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { encryptSecret } from "@/lib/crypto"
 
 // ---------- AUTH: current user's app role(s) ----------
 export async function getMyRole() {
@@ -57,7 +58,10 @@ export async function getMyProfile() {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
     }
-    return data
+    if (!data) return data
+    // Never ship the raw BYOK key to the client — expose only whether one is set.
+    const { byok_api_key, ...rest } = data as Record<string, unknown>
+    return { ...rest, byok_api_key_set: !!byok_api_key }
   }
   return await __handler({ context })
 }
@@ -109,6 +113,13 @@ export async function updateMyProfile(args: { data?: any } = {}) {
       "disability_motor",
     ] as const) {
       if (data[k] !== undefined) patch[k] = data[k]
+    }
+
+    // Encrypt the BYOK key at rest. Empty string / null clears it.
+    if (patch.byok_api_key !== undefined) {
+      patch.byok_api_key = patch.byok_api_key
+        ? encryptSecret(patch.byok_api_key as string)
+        : null
     }
 
     if (patch.custom_domain) {
