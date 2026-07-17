@@ -22,6 +22,8 @@ export {
   requestPayout,
 } from "./monetization/payments"
 
+export { getMyReaderImpact } from "./monetization/reader-pool"
+
 export {
   upvoteAnnotation,
   removeUpvote,

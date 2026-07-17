@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { getMyEarnings } from "@/actions/monetization"
+import { getMyEarnings, getMyReaderImpact } from "@/actions/monetization"
 import { supabase } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import {
@@ -28,6 +28,9 @@ export default function MyEarnings() {
   const { code } = useCurrency()
   const fetchE = getMyEarnings
   const [data, setData] = useState<EData | null>(null)
+  const [impact, setImpact] = useState<Awaited<
+    ReturnType<typeof getMyReaderImpact>
+  > | null>(null)
   const [stats, setStats] = useState<{
     claps: number
     pieces: number
@@ -39,6 +42,9 @@ export default function MyEarnings() {
   useEffect(() => {
     fetchE()
       .then(setData)
+      .catch(() => {})
+    getMyReaderImpact()
+      .then(setImpact)
       .catch(() => {})
     ;(async () => {
       const { data: u } = await supabase.auth.getUser()
@@ -180,6 +186,39 @@ export default function MyEarnings() {
             </Link>
           </Button>
         </section>
+
+        {impact && impact.periodEnd && impact.splits.length > 0 && (
+          <section className="surface mt-10 rounded-md p-5">
+            <h2 className="mb-1 font-display text-lg">Your Reader Pass impact</h2>
+            <p className="mb-4 text-sm text-muted-foreground">
+              Last month your Reader Pass sent{" "}
+              <strong className="text-foreground">
+                {formatPaiseMarket(impact.total, code)}
+              </strong>{" "}
+              to {impact.splits.length}{" "}
+              {impact.splits.length === 1 ? "creator" : "creators"} you clapped
+              for — no allocation needed, your reading directed it.
+            </p>
+            <ul className="space-y-2">
+              {impact.splits.map((s, i) => (
+                <li
+                  key={i}
+                  className="flex items-center justify-between rounded-md px-4 py-2.5 text-sm ring-1 ring-border/60"
+                >
+                  <span>
+                    {s.name}
+                    {s.handle && (
+                      <span className="text-muted-foreground"> @{s.handle}</span>
+                    )}
+                  </span>
+                  <span className="text-foreground/80">
+                    {formatPaiseMarket(s.amountPaise, code)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="mt-10">
           <h2 className="mb-3 font-display text-lg">Recent activity</h2>
