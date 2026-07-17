@@ -101,14 +101,13 @@ export default function MyEarnings() {
             Your earnings, points, and reach.
           </h1>
           <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
-            Everyone on Mycelium can earn — through tips, annotation rewards,
-            and Insight Points.
-            <strong className="text-foreground">
-              {" "}
-              {IP_PER_RUPEE} Insight Points = ₹1.
-            </strong>{" "}
-            Payouts start at{" "}
+            Cash comes from tips and sales — payouts start at{" "}
             <strong className="text-foreground">₹{PAYOUT_MIN_INR}</strong>.
+            Insight Points are a separate reward for reading and contributing:
+            spend them on perks, not withdrawable to cash.{" "}
+            <strong className="text-foreground">
+              {IP_PER_RUPEE} Insight Points = ₹1 in reward value.
+            </strong>
           </p>
         </header>
 
@@ -127,7 +126,8 @@ export default function MyEarnings() {
           <Stat
             icon={<Sparkles className="size-4" />}
             label="Insight Points"
-            value={`${formatCompactNumber(data.points)} (~${formatPaiseMarket(pointsAsRupees * 100, code)})`}
+            value={formatCompactNumber(data.points)}
+            sub={`~${formatPaiseMarket(pointsAsRupees * 100, code)} reward · not withdrawable`}
           />
           <Stat
             icon={<Flame className="size-4" />}

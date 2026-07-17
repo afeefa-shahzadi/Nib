@@ -247,7 +247,7 @@ export default function LeaderboardPage() {
   const earnReaderCols: Col<RRow>[] = [
     {
       key: "earningsPaise",
-      label: "Earnings",
+      label: "Reward value",
       numeric: true,
       render: (r) => formatPaiseMarket(r.earningsPaise, code),
     },
