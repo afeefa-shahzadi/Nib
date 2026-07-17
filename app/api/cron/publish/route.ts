@@ -47,6 +47,25 @@ export async function GET(request: Request) {
     }
 
     const publishedIds: string[] = []
+    const revertedIds: string[] = []
+
+    // Authors restricted (temp freeze or permanent ban) at publish time: their
+    // scheduled pieces revert to draft rather than auto-publishing. Batched to one
+    // query rather than a per-piece restriction lookup.
+    const authorIds = [...new Set(readyPieces.map((p) => p.author_id))]
+    const restrictedAuthors = new Set<string>()
+    if (authorIds.length) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select("id, restricted_until")
+        .in("id", authorIds)
+      const now = Date.now()
+      for (const p of profs ?? []) {
+        const raw = p.restricted_until as string | null
+        if (raw === "infinity" || (raw && new Date(raw).getTime() > now))
+          restrictedAuthors.add(p.id)
+      }
+    }
 
     // 2. Process each piece
     for (const piece of readyPieces) {
@@ -54,6 +73,17 @@ export async function GET(request: Request) {
         display_name: string
         handle: string
       } | null
+
+      if (restrictedAuthors.has(piece.author_id)) {
+        const { error: revertError } = await supabaseAdmin
+          .from("content_objects")
+          .update({ status: "draft" })
+          .eq("id", piece.id)
+        if (revertError)
+          console.error(`[Cron Publish] Failed to revert restricted piece ${piece.id}:`, revertError)
+        else revertedIds.push(piece.id)
+        continue
+      }
 
       // Update piece status to published
       const { error: updateError } = await supabaseAdmin
@@ -119,6 +149,7 @@ export async function GET(request: Request) {
       success: true,
       count: publishedIds.length,
       publishedIds,
+      revertedIds,
     })
   } catch (err) {
     console.error("[Cron Publish] Unexpected error:", err)

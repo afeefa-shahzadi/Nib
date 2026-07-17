@@ -1,24 +1,36 @@
 import { redirect } from "next/navigation"
 import { ShieldAlert } from "lucide-react"
 import { getMyRole } from "@/actions/content/profile"
-import { listReports } from "@/actions/moderation"
+import { listReports, listAppeals } from "@/actions/moderation"
 import { ModerationQueue, type ModerationReport } from "./moderation-queue"
+import { AppealsQueue } from "./appeals-queue"
 
 export default async function ModerationPage() {
   const { primary } = await getMyRole()
   if (primary !== "admin") redirect("/")
 
   const reports = (await listReports()) as ModerationReport[]
+  const appeals = await listAppeals()
 
   return (
-    <div className="mx-auto w-full max-w-350 p-6 md:p-8">
-      <header className="mb-6">
+    <div className="mx-auto w-full max-w-350 space-y-8 p-6 md:p-8">
+      <header>
         <p className="mb-2 inline-flex items-center gap-2 text-xs tracking-[0.2em] text-muted-foreground uppercase">
           <ShieldAlert className="size-3.5" /> Admin
         </p>
         <h1 className="font-display text-3xl tracking-tight">Moderation queue</h1>
       </header>
-      <ModerationQueue reports={reports} />
+
+      <section>
+        <ModerationQueue reports={reports} />
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-display text-xl tracking-tight">
+          Restriction appeals
+        </h2>
+        <AppealsQueue appeals={appeals} />
+      </section>
     </div>
   )
 }

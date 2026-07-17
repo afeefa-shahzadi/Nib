@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { revalidatePath } from "next/cache"
 import { CO_COLS, slugify, ensureUserWorkspace } from "../../helpers"
+import { assertNotRestricted } from "@/lib/restrictions"
 
 // ---------- CREATOR: create a new draft ----------
 export async function createPiece(args: { data?: any } = {}) {
@@ -255,6 +256,8 @@ export async function updatePiece(args: { data?: any } = {}) {
     let authorDetails: { display_name: string; handle: string } | null = null
 
     if (data.status === "published") {
+      // Reputation gate: a restricted creator cannot publish.
+      await assertNotRestricted(context.supabase, context.userId!, "publish")
       // Get current piece to see if it was already published
       const { data: currentPiece } = await context.supabase
         .from("content_objects")
@@ -422,8 +425,10 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const patch: Record<string, unknown> = { ...data.patch }
-    if (data.patch.status === "published")
+    if (data.patch.status === "published") {
+      await assertNotRestricted(context.supabase, context.userId!, "publish")
       patch.published_at = new Date().toISOString()
+    }
 
     const { error } = await context.supabase
       .from("content_objects")

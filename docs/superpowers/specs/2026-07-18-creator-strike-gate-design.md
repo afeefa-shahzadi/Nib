@@ -67,15 +67,29 @@ report is resolved, apply a strike to the piece's author.
 
 ```
 restrictionForStrike(n): { until: timestamptz | null }
-  n <= 1 -> null            // warning: email only, no freeze
-  n == 2 -> now + 7 days
-  n == 3 -> now + 30 days
-  n >= 4 -> 'infinity'      // permanent ban
+  n <= 3 -> null            // warning: no account freeze
+  n == 4 -> now + 7 days
+  n == 5 -> now + 30 days
+  n >= 6 -> 'infinity'      // permanent ban
 ```
 
-This is the one unit worth isolating and unit-testing. Durations are constants
-at the top of the module (`ponytail:` tunable — a stricter/looser policy is a
-one-line edit, not a config system).
+This is the one unit worth isolating and unit-testing. Durations and the
+warning count are constants at the top of the module (`ponytail:` tunable — a
+stricter/looser policy is a one-line edit, not a config system).
+
+### Warning tier (strikes 1–3) — piece unpublished, account free
+
+A warning adds **no** account-level freeze (`restricted_until` stays null), so
+Feature 2's gate does not block the creator. The offending *piece* is still
+unpublished — `takedownContent` already archives it. Because the author is not
+restricted, they can revise that piece and republish it themselves ("until
+resolved and republished"). No new unpublish code: the takedown is the
+unpublish, and the absence of a restriction is what permits republishing.
+
+The admin's archived-vs-deleted choice in `takedownContent` is unchanged and
+orthogonal: illegal content that was *deleted* is not republishable by nature; a
+plain rule violation should be *archived* (recoverable) so the warning path
+works. The strike is applied either way.
 
 ### `applyStrike(admin, authorId, reportId | null)`
 
@@ -181,7 +195,7 @@ binding.
 
 ## Testing (node:test + tests/unit/fake-supabase)
 
-- `restrictionForStrike`: 1 → null, 2 → ~now+7d, 3 → ~now+30d, 4 → `'infinity'` (pure, exact).
+- `restrictionForStrike`: 1–3 → null, 4 → ~now+7d, 5 → ~now+30d, 6 → `'infinity'` (pure, exact).
 - `applyStrike`: increments strikes and sets the right `restricted_until` for the rung; idempotent — a takedown against an already-resolved report writes no second strike.
 - `getRestriction` / `assertNotRestricted`: throws when `restricted_until` is future or `'infinity'`; passes when null or already-past.
 - `requestPayout`: rejected (no row inserted) when the caller is restricted.

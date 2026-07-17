@@ -30,7 +30,7 @@ export const SECTIONS = [
   },
   {
     h: "8. Moderation and termination",
-    b: "We may remove content or suspend accounts that violate these Terms, applicable law, or the safety of other users. We may also discontinue features. Where possible, we'll give notice and let you export your work.",
+    b: "We may remove content or suspend accounts that violate these Terms, applicable law, or the safety of other users. When we confirm a violation we remove the piece and record a strike against the account. Enforcement escalates: the first strikes are warnings — the piece is unpublished and you may revise and republish it — while repeated violations lead to a temporary restriction on publishing, and continued violations to a permanent one. While a restriction is active, publishing and payouts are paused. You may appeal a restriction from your Studio, and we review appeals before a restriction is lifted or upheld. We may also discontinue features. Where possible, we'll give notice and let you export your work.",
   },
   {
     h: "9. Intellectual property",

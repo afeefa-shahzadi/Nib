@@ -26,7 +26,7 @@ export const SECTIONS = [
   },
   {
     h: "7. Data retention",
-    b: "Account data is retained while your account is active. Deleted pieces and accounts are removed from production systems within 30 days, except where retention is required for legal, tax, or security reasons.",
+    b: "Account data is retained while your account is active. Deleted pieces and accounts are removed from production systems within 30 days, except where retention is required for legal, tax, or security reasons. Moderation and enforcement records — including reports, strikes, restriction reasons, and appeals — are retained for legal and safety purposes even after the related content or account is deleted.",
   },
   {
     h: "8. Security",

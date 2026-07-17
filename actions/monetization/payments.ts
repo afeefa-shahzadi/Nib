@@ -4,6 +4,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { tickQuest } from "@/lib/quests.server"
 import { assertMonetizable } from "@/lib/nsfw"
+import { assertNotRestricted } from "@/lib/restrictions"
 import { SupabaseClient } from "@supabase/supabase-js"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
@@ -620,6 +621,8 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     data: { amountPaise: number; destination?: string }
     context: ActionContext
   }) => {
+    // Reputation gate: a restricted creator can't withdraw while penalized.
+    await assertNotRestricted(supabaseAdmin, context.userId!, "payout")
     const { availablePaise, hasOpenRequest } =
       await computeWithdrawableBalancePaise(supabaseAdmin, context.userId!)
     if (!Number.isInteger(data.amountPaise) || data.amountPaise < MIN_PAYOUT_PAISE)

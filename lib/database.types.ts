@@ -1971,6 +1971,9 @@ export type Database = {
           id: string
           level: number | null
           plan: string | null
+          restricted_reason: string | null
+          restricted_until: string | null
+          strikes: number
           stripe_customer_id: string | null
           studio_credit_until: string | null
           updated_at: string
@@ -1999,6 +2002,9 @@ export type Database = {
           id: string
           level?: number | null
           plan?: string | null
+          restricted_reason?: string | null
+          restricted_until?: string | null
+          strikes?: number
           stripe_customer_id?: string | null
           studio_credit_until?: string | null
           updated_at?: string
@@ -2027,10 +2033,43 @@ export type Database = {
           id?: string
           level?: number | null
           plan?: string | null
+          restricted_reason?: string | null
+          restricted_until?: string | null
+          strikes?: number
           stripe_customer_id?: string | null
           studio_credit_until?: string | null
           updated_at?: string
           xp?: number | null
+        }
+        Relationships: []
+      }
+      restriction_appeals: {
+        Row: {
+          created_at: string | null
+          id: string
+          reason: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          reason: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          reason?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id?: string
         }
         Relationships: []
       }

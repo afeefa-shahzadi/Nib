@@ -1,6 +1,7 @@
 "use server"
 
 import { createAdminClient } from "@/lib/supabase/server"
+import { applyStrike, clearRestriction } from "@/lib/restrictions"
 
 // Asserts the caller has the 'admin' role. Returns the admin client + caller id.
 async function requireAdmin() {
@@ -76,18 +77,34 @@ export async function takedownContent({
   // For CSAM/illegal content, evidence MUST be preserved and reported per
   // docs/moderation-plan.md §2.B (IT Rules / POCSO duties) BEFORE hard-deleting —
   // complete the legal-hold step first; never silently delete.
-  const { error } = await supabaseAdmin
+  const { data: piece, error } = await supabaseAdmin
     .from("content_objects")
     .update({ status: action })
     .eq("id", contentObjectId)
+    .select("author_id")
+    .maybeSingle()
   if (error) {
     console.error("[server] Takedown failed:", error)
     return { success: false, error: "Failed to update content" }
   }
 
+  // Idempotency for the strike: a report-driven takedown only strikes if THIS
+  // report actually transitioned pending -> resolved. A piece can be taken down
+  // twice (archive then delete); the second pass finds the report already
+  // resolved (null row) and skips the strike. A direct takedown (no reportId) is
+  // a single admin act and always strikes.
+  let shouldStrike = true
   if (reportId) {
-    await supabaseAdmin.from("content_reports").update({ status: "resolved" }).eq("id", reportId)
+    const { data: resolved } = await supabaseAdmin
+      .from("content_reports")
+      .update({ status: "resolved" })
+      .eq("id", reportId)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle()
+    if (!resolved) shouldStrike = false
   }
+
   const { error: auditError } = await supabaseAdmin.from("moderation_actions").insert({
     moderator_id: userId,
     content_object_id: contentObjectId,
@@ -95,6 +112,16 @@ export async function takedownContent({
     action: action === "archived" ? "takedown_archived" : "takedown_deleted",
   })
   if (auditError) console.error("[server] Failed to write audit row:", auditError)
+
+  const authorId = (piece as { author_id?: string } | null)?.author_id
+  if (shouldStrike && authorId) {
+    await applyStrike(supabaseAdmin, {
+      authorId,
+      moderatorId: userId,
+      contentObjectId,
+      reportId: reportId ?? null,
+    })
+  }
 
   return { success: true }
 }
@@ -121,6 +148,86 @@ export async function dismissReport({ reportId }: { reportId: string }) {
   })
   if (auditError) console.error("[server] Failed to write audit row:", auditError)
 
+  return { success: true }
+}
+
+// ---------- Restrictions & appeals (admin surface) ----------
+
+export type PendingAppeal = {
+  id: string
+  user_id: string
+  reason: string
+  created_at: string | null
+  handle: string | null
+  strikes: number | null
+  restricted_until: string | null
+  restricted_reason: string | null
+}
+
+// Pending appeals for the admin to review, joined to the appellant's penalty state.
+export async function listAppeals(): Promise<PendingAppeal[]> {
+  const { supabaseAdmin } = await requireAdmin()
+
+  const { data: appeals, error } = await supabaseAdmin
+    .from("restriction_appeals")
+    .select("id, user_id, reason, created_at")
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+  if (error) {
+    console.error("[server] listAppeals failed:", error)
+    throw new Error("Request failed. Please try again.")
+  }
+
+  const ids = [...new Set((appeals ?? []).map((a: { user_id: string }) => a.user_id))]
+  const byId = new Map<string, { handle: string | null; strikes: number | null; restricted_until: string | null; restricted_reason: string | null }>()
+  if (ids.length) {
+    const { data: profs } = await supabaseAdmin
+      .from("profiles")
+      .select("id, handle, strikes, restricted_until, restricted_reason")
+      .in("id", ids)
+    for (const p of profs ?? []) byId.set(p.id, p)
+  }
+
+  return (appeals ?? []).map((a: { id: string; user_id: string; reason: string; created_at: string | null }) => ({
+    ...a,
+    handle: byId.get(a.user_id)?.handle ?? null,
+    strikes: byId.get(a.user_id)?.strikes ?? null,
+    restricted_until: byId.get(a.user_id)?.restricted_until ?? null,
+    restricted_reason: byId.get(a.user_id)?.restricted_reason ?? null,
+  }))
+}
+
+// Decide an appeal. 'lift' clears the restriction (+ resets strikes) and reuses
+// the same clearRestriction path as a manual lift; 'deny' leaves the restriction
+// to run out its own timer. Gated so a double-submit can't re-decide.
+export async function resolveAppeal(args: { data: { id: string; decision: "lift" | "deny" } }) {
+  const { supabaseAdmin, userId } = await requireAdmin()
+  const { id, decision } = args.data
+  if (decision !== "lift" && decision !== "deny") throw new Error("Invalid decision")
+
+  const { data: appeal } = await supabaseAdmin
+    .from("restriction_appeals")
+    .update({
+      status: decision === "lift" ? "lifted" : "denied",
+      reviewed_by: userId,
+      reviewed_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("user_id")
+    .maybeSingle()
+  if (!appeal) throw new Error("Appeal not found or already resolved.")
+
+  if (decision === "lift") {
+    await clearRestriction(supabaseAdmin, (appeal as { user_id: string }).user_id, userId)
+  }
+  return { success: true }
+}
+
+// Manual lift, independent of any appeal (admin acts directly on a user).
+export async function liftRestriction(args: { data: { userId: string } }) {
+  const { supabaseAdmin, userId } = await requireAdmin()
+  await clearRestriction(supabaseAdmin, args.data.userId, userId)
   return { success: true }
 }
 

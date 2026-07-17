@@ -110,6 +110,28 @@ test("requestPayout inserts a requested row when valid", async () => {
   assert.equal(inserts[0].rows.destination, "creator@upi", "destination trimmed + stored")
 })
 
+test("requestPayout rejects when the creator is restricted", async () => {
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+  currentFake = makeFakeClient(({ table }: ResolveCtx): any => {
+    if (table === "profiles")
+      return { data: { restricted_until: future, restricted_reason: "violation" } }
+    if (table === "earnings_ledger") return { data: [{ net_paise: 5_000_000 }] }
+    if (table === "tips") return { data: [] }
+    if (table === "payout_requests") return { data: [] }
+    return { data: [] }
+  })
+  await assert.rejects(
+    () =>
+      payments.requestPayout({ data: { amountPaise: 40_000, destination: "a@upi" } }),
+    /restricted/i
+  )
+  assert.equal(
+    currentFake.calls.filter((c) => c.table === "payout_requests" && c.op === "insert").length,
+    0,
+    "no payout inserted while restricted"
+  )
+})
+
 test("requestPayout rejects when destination is missing", async () => {
   currentFake = payoutFake(50_000)
   await assert.rejects(
