@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { hasStudioAccess } from "@/lib/plan"
 import JSZip from "jszip"
 
@@ -52,8 +52,11 @@ export async function GET() {
   try {
     const profileId = session.user.id
 
-    // Fetch Profile
-    const { data: profile } = await supabase
+    // Fetch Profile via the admin client: sensitive columns (BYOK key, DOB,
+    // disability flags, Stripe id) are revoked from the user-facing client, and
+    // exporting one's own data legitimately includes them.
+    const admin = await createAdminClient()
+    const { data: profile } = await admin
       .from("profiles")
       .select("*")
       .eq("id", profileId)
