@@ -2,10 +2,65 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { SupabaseClient } from "@supabase/supabase-js"
 
-// PUBLIC (RLS-filtered): list rooms accessible to the caller for a piece
+type RoomAccess = {
+  id: string
+  is_public: boolean | null
+  access_mode: string | null
+  created_by: string | null
+  org_id: string | null
+  required_tier_id: string | null
+}
+
+// Admin client bypasses RLS, so gated-room access must be resolved here.
+async function canAccessRoom(
+  supabase: SupabaseClient,
+  room: RoomAccess,
+  userId: string | null
+): Promise<boolean> {
+  if (room.is_public || room.access_mode === "public") return true
+  if (!userId) return false
+  if (room.created_by === userId) return true
+  if (room.access_mode === "invite") {
+    const { data } = await supabase
+      .from("debate_room_invites")
+      .select("user_id")
+      .eq("room_id", room.id)
+      .eq("user_id", userId)
+      .maybeSingle()
+    return !!data
+  }
+  if (room.access_mode === "org" && room.org_id) {
+    const { data } = await supabase
+      .from("org_members")
+      .select("user_id")
+      .eq("org_id", room.org_id)
+      .eq("user_id", userId)
+      .maybeSingle()
+    return !!data
+  }
+  if (room.access_mode === "tier" && room.required_tier_id) {
+    const { data } = await supabase
+      .from("memberships")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("tier_id", room.required_tier_id)
+      .eq("status", "active")
+      .maybeSingle()
+    return !!data
+  }
+  return false
+}
+
+const ROOM_ACCESS_COLS =
+  "id, title, prompt, access_mode, required_tier_id, branch_id, created_at, is_public, created_by, org_id"
+
+// PUBLIC: list rooms accessible to the caller for a piece
 export async function listRoomsForPiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const userId = _auth?.user?.id ?? null
 
   const __handler = async ({
     data,
@@ -15,25 +70,37 @@ export async function listRoomsForPiece(args: { data?: any } = {}) {
     const client = supabaseAdmin
     const { data: rooms, error } = await client
       .from("debate_rooms")
-      .select(
-        "id, title, prompt, access_mode, required_tier_id, branch_id, created_at"
-      )
+      .select(ROOM_ACCESS_COLS)
       .eq("content_object_id", data.content_object_id)
       .order("created_at", { ascending: false })
     if (error) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
     }
-    return rooms ?? []
+    const accessible = []
+    for (const room of rooms ?? []) {
+      if (await canAccessRoom(client, room as RoomAccess, userId))
+        accessible.push(room)
+    }
+    return accessible
   }
   return await __handler({ data: args?.data as { content_object_id: string } })
 }
 
 export async function listMessages(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const userId = _auth?.user?.id ?? null
 
   const __handler = async ({ data }: { data: { room_id: string } }) => {
     const client = supabaseAdmin
+    const { data: room } = await client
+      .from("debate_rooms")
+      .select(ROOM_ACCESS_COLS)
+      .eq("id", data.room_id)
+      .maybeSingle()
+    if (!room || !(await canAccessRoom(client, room as RoomAccess, userId)))
+      throw new Error("Not authorized")
     const { data: msgs, error } = await client
       .from("debate_messages")
       .select("id, user_id, stance, body, created_at")
@@ -180,6 +247,7 @@ export async function deleteRoom(args: { data?: any } = {}) {
       .from("debate_rooms")
       .delete()
       .eq("id", data.id)
+      .eq("created_by", context.userId!)
     if (error) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")

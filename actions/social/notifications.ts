@@ -17,6 +17,7 @@ export async function listNotifications() {
     const { data, error } = await context.supabase
       .from("notifications")
       .select("id, type, payload, read_at, created_at")
+      .eq("user_id", context.userId!)
       .order("created_at", { ascending: false })
       .limit(50)
     if (error) {
@@ -29,6 +30,7 @@ export async function listNotifications() {
       const p = (n.payload ?? {}) as Record<string, unknown>
       if (typeof p.follower_id === "string") actorIds.add(p.follower_id)
       if (typeof p.author_id === "string") actorIds.add(p.author_id)
+      if (typeof p.sender_id === "string") actorIds.add(p.sender_id)
     }
     let actors: Record<string, { handle: string; display_name: string }> = {}
     if (actorIds.size > 0) {
@@ -48,6 +50,7 @@ export async function listNotifications() {
     const { count: unread } = await context.supabase
       .from("notifications")
       .select("*", { count: "exact", head: true })
+      .eq("user_id", context.userId!)
       .is("read_at", null)
 
     return { notifications: data ?? [], actors, unread: unread ?? 0 }
@@ -68,6 +71,7 @@ export async function unreadCount() {
     const { count } = await context.supabase
       .from("notifications")
       .select("*", { count: "exact", head: true })
+      .eq("user_id", context.userId!)
       .is("read_at", null)
     return { unread: count ?? 0 }
   }
@@ -87,6 +91,7 @@ export async function markAllNotificationsRead() {
     const { error } = await context.supabase
       .from("notifications")
       .update({ read_at: new Date().toISOString() })
+      .eq("user_id", context.userId!)
       .is("read_at", null)
     if (error) {
       console.error("[server]", error)
@@ -117,6 +122,7 @@ export async function markNotificationRead(args: { data?: any } = {}) {
       .from("notifications")
       .update({ read_at: new Date().toISOString() })
       .eq("id", data.id)
+      .eq("user_id", context.userId!)
     if (error) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")

@@ -7,7 +7,14 @@ import {
 } from "@/actions/social"
 import { supabase } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
-import { Bell, Check, UserPlus, FileText, Loader2 } from "lucide-react"
+import {
+  Bell,
+  Check,
+  UserPlus,
+  FileText,
+  Loader2,
+  IndianRupee,
+} from "lucide-react"
 import { toast } from "sonner"
 import Link from "next/link"
 import { Actor, Notif } from "@/lib/types/content"
@@ -181,9 +188,11 @@ export default function NotificationsPage() {
                 const p = n.payload as {
                   author_id?: string
                   follower_id?: string
+                  sender_id?: string
                   piece_id?: string
                   title?: string
                   slug?: string
+                  amount_paise?: number
                 }
                 const isUnread = !n.read_at
                 if (n.type === "new_piece") {
@@ -233,6 +242,38 @@ export default function NotificationsPage() {
                           </span>{" "}
                           <span className="text-muted-foreground">
                             started following you
+                          </span>
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {relTime(n.created_at)}
+                        </p>
+                      </div>
+                      {isUnread && (
+                        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
+                      )}
+                    </Link>
+                  )
+                }
+                if (n.type === "tip_received") {
+                  const sender = p.sender_id ? actors[p.sender_id] : undefined
+                  return (
+                    <Link
+                      key={n.id}
+                      href="/studio/earnings"
+                      onClick={() => markOne(n.id)}
+                      className={`flex gap-3 px-4 py-3 transition-colors hover:bg-accent/40 ${isUnread ? "bg-primary/5" : ""}`}
+                    >
+                      <IndianRupee className="mt-1 size-4 shrink-0 text-primary" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm">
+                          <span className="font-medium">
+                            {sender?.display_name ?? "Someone"}
+                          </span>{" "}
+                          <span className="text-muted-foreground">
+                            tipped you
+                          </span>{" "}
+                          <span className="font-medium">
+                            ₹{((p.amount_paise ?? 0) / 100).toLocaleString("en-IN")}
                           </span>
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">

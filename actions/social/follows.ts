@@ -77,6 +77,12 @@ export async function followAuthor(args: { data?: any } = {}) {
     // Revenue Strategy & Email logic (only if this was a new follow)
     if (!error) {
       try {
+        await context.supabase.from("notifications").insert({
+          user_id: data.author_id,
+          type: "new_follower",
+          payload: { follower_id: context.userId },
+        })
+
         // Fetch author details
         const { data: author } = await context.supabase
           .from("profiles")

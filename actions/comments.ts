@@ -100,22 +100,29 @@ export async function postComment(args: { data?: any } = {}) {
   })
 }
 
-export async function deleteComment(commentId: string, pieceAuthorId?: string) {
+export async function deleteComment(commentId: string, _pieceAuthorId?: string) {
   const supabaseAdmin = await createAdminClient()
   const { data: authData } = await supabaseAdmin.auth.getUser()
   if (!authData?.user) throw new Error("Unauthorized")
 
-  // Fetch comment to verify ownership
+  // Fetch comment to verify ownership. Resolve the piece author server-side —
+  // never trust a client-supplied pieceAuthorId (caller could pass their own id).
   const { data: comment } = await supabaseAdmin
     .from("piece_responses")
-    .select("user_id")
+    .select("user_id, piece_id")
     .eq("id", commentId)
     .single()
 
   if (!comment) throw new Error("Comment not found")
 
+  const { data: piece } = await supabaseAdmin
+    .from("content_objects")
+    .select("author_id")
+    .eq("id", comment.piece_id)
+    .maybeSingle()
+
   const isCommentAuthor = comment.user_id === authData.user.id
-  const isPieceAuthor = pieceAuthorId && authData.user.id === pieceAuthorId
+  const isPieceAuthor = !!piece && piece.author_id === authData.user.id
   if (!isCommentAuthor && !isPieceAuthor) throw new Error("Unauthorized")
 
   const { error } = await supabaseAdmin
@@ -154,6 +161,21 @@ export async function togglePinComment(commentId: string, isPinned: boolean) {
   const supabaseAdmin = await createAdminClient()
   const { data: authData } = await supabaseAdmin.auth.getUser()
   if (!authData?.user) throw new Error("Unauthorized")
+
+  // Pinning is a moderation action reserved for the piece's author.
+  const { data: comment } = await supabaseAdmin
+    .from("piece_responses")
+    .select("piece_id")
+    .eq("id", commentId)
+    .single()
+  if (!comment) throw new Error("Comment not found")
+  const { data: piece } = await supabaseAdmin
+    .from("content_objects")
+    .select("author_id")
+    .eq("id", comment.piece_id)
+    .maybeSingle()
+  if (!piece || piece.author_id !== authData.user.id)
+    throw new Error("Unauthorized")
 
   const { error } = await supabaseAdmin
     .from("piece_responses")
