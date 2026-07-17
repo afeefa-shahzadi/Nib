@@ -20,7 +20,7 @@ export function useYjsSupabase(pieceId: string, yDoc: Y.Doc | null) {
       },
     })
 
-    const onUpdate = (update: Uint8Array, origin: any) => {
+    const onUpdate = (update: Uint8Array, origin: unknown) => {
       if (origin !== "supabase") {
         channel.send({
           type: "broadcast",
@@ -32,7 +32,14 @@ export function useYjsSupabase(pieceId: string, yDoc: Y.Doc | null) {
       }
     }
 
-    const onAwarenessUpdate = ({ added, updated, removed }: any, origin: any) => {
+    const onAwarenessUpdate = (
+      {
+        added,
+        updated,
+        removed,
+      }: { added: number[]; updated: number[]; removed: number[] },
+      origin: unknown
+    ) => {
       if (origin !== "supabase") {
         const changedClients = added.concat(updated, removed)
         const update = awarenessProtocol.encodeAwarenessUpdate(awarenessInst, changedClients)

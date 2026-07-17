@@ -159,8 +159,8 @@ export function MyceliumComposer({ pieceId }: Props) {
   useEffect(() => { activeUidRef.current = activeUid }, [activeUid])
 
   const [yDoc] = useState(() => new Y.Doc())
-  const { awareness, connected } = useYjsSupabase(pieceId, yDoc)
-  const yBlocks = useMemo(() => yDoc.getArray<Y.Map<any>>("blocks"), [yDoc])
+  const { awareness } = useYjsSupabase(pieceId, yDoc)
+  const yBlocks = useMemo(() => yDoc.getArray<Y.Map<unknown>>("blocks"), [yDoc])
   const yUndoManager = useMemo(() => new Y.UndoManager(yBlocks), [yBlocks])
 
   const onUndo = useCallback(() => yUndoManager.undo(), [yUndoManager])

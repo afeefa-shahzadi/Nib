@@ -12,18 +12,17 @@ test.describe('Studio Flows', () => {
   // We mock out the structure for now based on the Phase 16 E2E CI/CD requirement.
 
   test.describe('Authenticated Studio Access', () => {
-    test.beforeEach(async ({ page }) => {
-      // Setup authenticated state (pseudo-code)
-      // await setupAuthSession(page, "e2e_test_user");
-    });
+    // Unimplemented: needs authenticated state (globalSetup/beforeAll seeding a
+    // session, e.g. setupAuthSession(page, "e2e_test_user")). test.fixme keeps
+    // them visible as pending instead of silently passing empty bodies.
 
-    test('can view dashboard and recent activity', async ({ page }) => {
+    test.fixme('can view dashboard and recent activity', async () => {
       // await page.goto('/studio');
       // await expect(page.getByText('E2E Test Workspace')).toBeVisible();
       // await expect(page.getByText('E2E Test Draft')).toBeVisible();
     });
 
-    test('can open composer and use retrieval assistant', async ({ page }) => {
+    test.fixme('can open composer and use retrieval assistant', async () => {
       // await page.goto('/studio/drafts/e2e-test-draft');
       // await expect(page.locator('.ProseMirror')).toBeVisible();
       // await page.getByRole('button', { name: 'Archive' }).click();
