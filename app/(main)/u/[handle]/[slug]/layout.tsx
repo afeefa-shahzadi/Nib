@@ -39,20 +39,54 @@ export default async function Layout({
   params: Promise<{ handle: string; slug: string }>
 }) {
   const { handle, slug } = await params
+  const base = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
   let jsonLd = null
   try {
     const data = await getPieceBySlug({ data: { slug } })
     if (data && !data.piece.is_nsfw) {
+      const pieceUrl = `${base}/u/${handle}/${slug}`
+      // @graph so answer engines get the article, its author, and breadcrumbs in
+      // one payload — the structured signals GEO/AEO leans on.
       jsonLd = {
         "@context": "https://schema.org",
-        "@type": "Article",
-        headline: data.piece.title,
-        description: data.piece.summary ?? undefined,
-        datePublished: data.piece.published_at ?? undefined,
-        author: data.author
-          ? { "@type": "Person", name: data.author.display_name }
-          : undefined,
-        url: `https://mycelium.app/u/${handle}/${slug}`,
+        "@graph": [
+          {
+            "@type": "Article",
+            "@id": `${pieceUrl}#article`,
+            headline: data.piece.title,
+            description: data.piece.summary ?? undefined,
+            datePublished: data.piece.published_at ?? undefined,
+            image: `${base}/api/og/${handle}/${slug}`,
+            mainEntityOfPage: pieceUrl,
+            url: pieceUrl,
+            isAccessibleForFree: true,
+            author: data.author
+              ? {
+                  "@type": "Person",
+                  name: data.author.display_name,
+                  url: `${base}/u/${handle}`,
+                }
+              : undefined,
+            publisher: {
+              "@type": "Organization",
+              name: "Mycelium",
+              url: base,
+            },
+          },
+          {
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Mycelium", item: base },
+              {
+                "@type": "ListItem",
+                position: 2,
+                name: data.author?.display_name ?? handle,
+                item: `${base}/u/${handle}`,
+              },
+              { "@type": "ListItem", position: 3, name: data.piece.title, item: pieceUrl },
+            ],
+          },
+        ],
       }
     }
   } catch {}
