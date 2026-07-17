@@ -806,3 +806,77 @@ export async function calculateAuthorNetPaise(
   }
 }
 
+// ============== Apply earnings to Studio (pay ₹499 from balance) ==============
+// Win-win alternative to withdrawing: the creator spends ₹499 of their
+// withdrawable earnings on a month of Studio instead of a card charge. The
+// money stays cash (a negative ledger row deducts it) — never converted to a
+// non-cashable token. Access is time-boxed by profiles.studio_credit_until and
+// honoured by getMyPlan, which lazily downgrades when it lapses (no cron).
+const STUDIO_MONTH_PAISE = 49_900
+export async function redeemStudioFromEarnings() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({ context }: { context: ActionContext }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("plan, studio_credit_until")
+      .eq("id", context.userId)
+      .maybeSingle()
+    if (profile?.plan === "org") {
+      throw new Error("Org members already have Studio access.")
+    }
+
+    // ponytail: check-then-insert, same double-spend window as requestPayout.
+    // Acceptable for a single-user click; move to a DB-side atomic debit only
+    // if concurrent redemptions ever become a real risk.
+    const { availablePaise } = await computeWithdrawableBalancePaise(
+      supabaseAdmin,
+      context.userId
+    )
+    if (availablePaise < STUDIO_MONTH_PAISE) {
+      throw new Error(
+        `You need ₹${STUDIO_MONTH_PAISE / 100} in available earnings to pay for a month of Studio.`
+      )
+    }
+
+    // 1. Deduct ₹499 as a negative money row (stays cash, not IP).
+    const { error: debitErr } = await supabaseAdmin
+      .from("earnings_ledger")
+      .insert({
+        user_id: context.userId,
+        source: "studio_credit",
+        gross_paise: -STUDIO_MONTH_PAISE,
+        net_paise: -STUDIO_MONTH_PAISE,
+        status: "available",
+      })
+    if (debitErr) {
+      console.error("[studio-credit] debit failed", debitErr)
+      throw new Error("Could not apply earnings. Please try again.")
+    }
+
+    // 2. Extend the credit window by 30 days, stacking on any unused credit.
+    const now = new Date()
+    const existing = profile?.studio_credit_until
+      ? new Date(profile.studio_credit_until)
+      : null
+    const base = existing && existing > now ? existing : now
+    const until = new Date(base.getTime() + 30 * 24 * 60 * 60 * 1000)
+
+    await supabaseAdmin
+      .from("profiles")
+      .update({ studio_credit_until: until.toISOString(), plan: "studio" })
+      .eq("id", context.userId)
+
+    return { studioUntil: until.toISOString() }
+  }
+  return await __handler({ context })
+}
+

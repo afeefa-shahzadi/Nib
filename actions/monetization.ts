@@ -20,6 +20,7 @@ export {
   verifySponsorshipPayment,
   getMyEarnings,
   requestPayout,
+  redeemStudioFromEarnings,
 } from "./monetization/payments"
 
 export {

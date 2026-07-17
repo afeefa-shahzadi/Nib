@@ -5,6 +5,7 @@ import {
   getMyEarnings,
   requestPayout,
   getMyCreatorPoolImpact,
+  redeemStudioFromEarnings,
 } from "@/actions/monetization"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -28,6 +29,7 @@ export default function EarningsPage() {
   > | null>(null)
   const [amount, setAmount] = useState(400)
   const [busy, setBusy] = useState(false)
+  const [redeeming, setRedeeming] = useState(false)
 
   const reload = useCallback(
     () =>
@@ -53,6 +55,24 @@ export default function EarningsPage() {
       toast.error((e as Error).message)
     } finally {
       setBusy(false)
+    }
+  }
+
+  const redeem = async () => {
+    setRedeeming(true)
+    try {
+      const res = await redeemStudioFromEarnings()
+      const d = new Date(res.studioUntil).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+      toast.success(`Studio paid from earnings — active until ${d}.`)
+      reload()
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setRedeeming(false)
     }
   }
 
@@ -140,6 +160,21 @@ export default function EarningsPage() {
           </p>
         )}
       </section>
+
+      {data.available >= 49900 && (
+        <section className="surface rounded-md p-5">
+          <h2 className="mb-1 font-display text-lg">Pay Studio from earnings</h2>
+          <p className="mb-3 text-sm text-muted-foreground">
+            Use <strong className="text-foreground">₹499</strong> of your
+            available earnings for one month of Studio instead of your card. Your
+            balance stays cash — this just spends ₹499 of it, and stacks on any
+            time you already have.
+          </p>
+          <Button size="sm" variant="outline" onClick={redeem} disabled={redeeming}>
+            {redeeming ? "Applying…" : "Apply ₹499 to Studio (1 month)"}
+          </Button>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-3 font-display text-lg">Recent activity</h2>
