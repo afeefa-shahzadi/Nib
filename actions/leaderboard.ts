@@ -2,6 +2,7 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { SupabaseClient } from "@supabase/supabase-js"
+import { ipToPaise } from "@/lib/tier"
 
 type ProfileLite = {
   id: string
@@ -82,9 +83,9 @@ export async function readerLeaderboard(args: { data?: any } = {}) {
     for (const r of fo ?? [])
       follows.set(r.follower_id, (follows.get(r.follower_id) ?? 0) + 1)
 
-    // Streaks
+    // Streaks (canonical table is user_stats — reading_streaks is legacy/unwritten)
     const { data: st } = await supabaseAdmin
-      .from("reading_streaks")
+      .from("user_stats")
       .select("user_id, current_streak, longest_streak")
     const streak = new Map<string, { current: number; longest: number }>()
     for (const r of st ?? [])
@@ -116,7 +117,7 @@ export async function readerLeaderboard(args: { data?: any } = {}) {
         avatarUrl: p?.avatar_url ?? null,
         points: pt,
         tier: getReaderTier(pt),
-        earningsPaise: pt * 10, // 10 IP = ₹1 = 10 paise per point
+        earningsPaise: ipToPaise(pt),
         claps: claps.get(id) ?? 0,
         annotations: ann.get(id) ?? 0,
         follows: follows.get(id) ?? 0,
