@@ -211,3 +211,43 @@ export async function getMyReaderImpact() {
   }
   return await __handler({ context })
 }
+
+/**
+ * Creator-facing transparency: how much did Reader Pass members send me last
+ * settled period, and how many members. The other half of "both wins
+ * celebrated" — the creator sees who valued them.
+ */
+export async function getMyCreatorPoolImpact() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const context: ActionContext = {
+    user: _auth?.user,
+    userId: _auth?.user?.id,
+    supabase: supabaseAdmin,
+  }
+
+  const __handler = async ({ context }: { context: ActionContext }) => {
+    if (!context.userId) return { periodEnd: null, total: 0, members: 0 }
+
+    const { data: latest } = await supabaseAdmin
+      .from("reader_pool_distributions")
+      .select("period_end")
+      .eq("creator_id", context.userId)
+      .order("period_end", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (!latest) return { periodEnd: null, total: 0, members: 0 }
+
+    const { data: rows } = await supabaseAdmin
+      .from("reader_pool_distributions")
+      .select("amount_paise, reader_id")
+      .eq("creator_id", context.userId)
+      .eq("period_end", latest.period_end)
+
+    const list = (rows ?? []) as { amount_paise: number; reader_id: string }[]
+    const total = list.reduce((s, r) => s + r.amount_paise, 0)
+    const members = new Set(list.map((r) => r.reader_id)).size
+    return { periodEnd: latest.period_end as string, total, members }
+  }
+  return await __handler({ context })
+}

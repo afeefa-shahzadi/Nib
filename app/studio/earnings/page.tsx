@@ -1,7 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { getMyEarnings, requestPayout } from "@/actions/monetization"
+import {
+  getMyEarnings,
+  requestPayout,
+  getMyCreatorPoolImpact,
+} from "@/actions/monetization"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -19,6 +23,9 @@ export default function EarningsPage() {
   const fetchFn = getMyEarnings
   const payoutFn = requestPayout
   const [data, setData] = useState<Data | null>(null)
+  const [pool, setPool] = useState<Awaited<
+    ReturnType<typeof getMyCreatorPoolImpact>
+  > | null>(null)
   const [amount, setAmount] = useState(400)
   const [busy, setBusy] = useState(false)
 
@@ -31,6 +38,9 @@ export default function EarningsPage() {
   )
   useEffect(() => {
     reload()
+    getMyCreatorPoolImpact()
+      .then(setPool)
+      .catch(() => {})
   }, [reload])
 
   const submit = async () => {
@@ -85,6 +95,22 @@ export default function EarningsPage() {
           value={formatCompactNumber(data.points)}
         />
       </div>
+
+      {pool && pool.periodEnd && pool.members > 0 && (
+        <section className="surface rounded-md p-5">
+          <h2 className="mb-1 font-display text-lg">Reader Pass support</h2>
+          <p className="text-sm text-muted-foreground">
+            Last month{" "}
+            <strong className="text-foreground">{rs(pool.total)}</strong> came
+            from{" "}
+            <strong className="text-foreground">
+              {pool.members} Reader Pass{" "}
+              {pool.members === 1 ? "member" : "members"}
+            </strong>{" "}
+            who clapped for your work — their subscription, directed to you.
+          </p>
+        </section>
+      )}
 
       <section className="surface rounded-md p-5">
         <h2 className="mb-3 font-display text-lg">Request payout</h2>
