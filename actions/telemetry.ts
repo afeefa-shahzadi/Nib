@@ -6,7 +6,8 @@ import { ActionContext } from "@/lib/types/actions"
 // PUBLIC: record one telemetry event. Anonymous OK. Cheap, non-blocking on the client side.
 export async function recordTelemetry(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
+  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const authUserId = authData?.user?.id ?? null
 
   const __handler = async ({
     data,
@@ -44,9 +45,11 @@ export async function recordTelemetry(args: { data?: any } = {}) {
       }
       return { ok: false }
     }
-    if (data.event === "view" && data.viewer_id) {
+    // Award the read quest only to the authenticated caller — never trust a
+    // client-supplied viewer_id (it would inflate arbitrary users' progress).
+    if (data.event === "view" && authUserId && data.viewer_id === authUserId) {
       const { checkReadThreshold } = await import("@/lib/quests.server")
-      await checkReadThreshold(data.viewer_id)
+      await checkReadThreshold(authUserId)
     }
     return { ok: true }
   }
