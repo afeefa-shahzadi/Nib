@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       achievements: {
@@ -129,6 +124,38 @@ export type Database = {
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      author_subscribers: {
+        Row: {
+          author_id: string
+          created_at: string
+          id: string
+          subscriber_email: string
+          subscriber_id: string | null
+        }
+        Insert: {
+          author_id: string
+          created_at?: string
+          id?: string
+          subscriber_email: string
+          subscriber_id?: string | null
+        }
+        Update: {
+          author_id?: string
+          created_at?: string
+          id?: string
+          subscriber_email?: string
+          subscriber_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "author_subscribers_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -683,6 +710,7 @@ export type Database = {
       }
       content_objects: {
         Row: {
+          allow_inline_comments: boolean | null
           author_id: string
           canonical_thesis: string | null
           challenging_count: number
@@ -711,6 +739,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          allow_inline_comments?: boolean | null
           author_id: string
           canonical_thesis?: string | null
           challenging_count?: number
@@ -739,6 +768,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          allow_inline_comments?: boolean | null
           author_id?: string
           canonical_thesis?: string | null
           challenging_count?: number
@@ -793,6 +823,48 @@ export type Database = {
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      content_reports: {
+        Row: {
+          content_object_id: string
+          created_at: string
+          id: string
+          reason: string
+          status: string
+          user_id: string | null
+        }
+        Insert: {
+          content_object_id: string
+          created_at?: string
+          id?: string
+          reason: string
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          content_object_id?: string
+          created_at?: string
+          id?: string
+          reason?: string
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_reports_content_object_id_fkey"
+            columns: ["content_object_id"]
+            isOneToOne: false
+            referencedRelation: "content_objects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_reports_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1135,6 +1207,51 @@ export type Database = {
           },
         ]
       }
+      leads: {
+        Row: {
+          created_at: string | null
+          details: string | null
+          email: string
+          expected_seats: string | null
+          full_name: string
+          id: string
+          intent: string
+          organization_name: string
+          phone_number: string | null
+          status: string
+          timeline: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          details?: string | null
+          email: string
+          expected_seats?: string | null
+          full_name: string
+          id?: string
+          intent: string
+          organization_name: string
+          phone_number?: string | null
+          status?: string
+          timeline?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          details?: string | null
+          email?: string
+          expected_seats?: string | null
+          full_name?: string
+          id?: string
+          intent?: string
+          organization_name?: string
+          phone_number?: string | null
+          status?: string
+          timeline?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       membership_tiers: {
         Row: {
           author_id: string | null
@@ -1439,6 +1556,41 @@ export type Database = {
           },
         ]
       }
+      org_workspaces: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          org_id: string
+          slug: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          org_id: string
+          slug: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          org_id?: string
+          slug?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_workspaces_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organizations: {
         Row: {
           created_at: string
@@ -1635,13 +1787,55 @@ export type Database = {
           },
         ]
       }
+      piece_response_votes: {
+        Row: {
+          created_at: string
+          id: string
+          response_id: string
+          user_id: string
+          vote_type: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          response_id: string
+          user_id: string
+          vote_type: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          response_id?: string
+          user_id?: string
+          vote_type?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "piece_response_votes_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "piece_responses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "piece_response_votes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       piece_responses: {
         Row: {
           body: string
           created_at: string
           id: string
+          is_pinned: boolean
           parent_id: string | null
           piece_id: string
+          quoted_text: string | null
+          serialized_range: Json | null
           sources: Json | null
           user_id: string
         }
@@ -1649,8 +1843,11 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          is_pinned?: boolean
           parent_id?: string | null
           piece_id: string
+          quoted_text?: string | null
+          serialized_range?: Json | null
           sources?: Json | null
           user_id: string
         }
@@ -1658,8 +1855,11 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          is_pinned?: boolean
           parent_id?: string | null
           piece_id?: string
+          quoted_text?: string | null
+          serialized_range?: Json | null
           sources?: Json | null
           user_id?: string
         }
@@ -1738,6 +1938,7 @@ export type Database = {
           byok_model: string | null
           byok_provider: string | null
           created_at: string
+          credits: number | null
           date_of_birth: string | null
           disability_cognitive: boolean | null
           disability_hearing: boolean | null
@@ -1749,6 +1950,7 @@ export type Database = {
           level: number | null
           plan: string | null
           stripe_customer_id: string | null
+          studio_credit_until: string | null
           updated_at: string
           xp: number | null
         }
@@ -1764,13 +1966,19 @@ export type Database = {
           byok_model?: string | null
           byok_provider?: string | null
           created_at?: string
+          credits?: number | null
           date_of_birth?: string | null
+          disability_cognitive?: boolean | null
+          disability_hearing?: boolean | null
+          disability_motor?: boolean | null
+          disability_visual?: boolean | null
           display_name?: string | null
           handle?: string | null
           id: string
           level?: number | null
           plan?: string | null
           stripe_customer_id?: string | null
+          studio_credit_until?: string | null
           updated_at?: string
           xp?: number | null
         }
@@ -1786,13 +1994,19 @@ export type Database = {
           byok_model?: string | null
           byok_provider?: string | null
           created_at?: string
+          credits?: number | null
           date_of_birth?: string | null
+          disability_cognitive?: boolean | null
+          disability_hearing?: boolean | null
+          disability_motor?: boolean | null
+          disability_visual?: boolean | null
           display_name?: string | null
           handle?: string | null
           id?: string
           level?: number | null
           plan?: string | null
           stripe_customer_id?: string | null
+          studio_credit_until?: string | null
           updated_at?: string
           xp?: number | null
         }
@@ -1917,6 +2131,177 @@ export type Database = {
         }
         Relationships: []
       }
+      reader_annotations: {
+        Row: {
+          created_at: string
+          highlight_id: string
+          id: string
+          note: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          highlight_id: string
+          id?: string
+          note: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          highlight_id?: string
+          id?: string
+          note?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reader_annotations_highlight_id_fkey"
+            columns: ["highlight_id"]
+            isOneToOne: false
+            referencedRelation: "reader_highlights"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reader_annotations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reader_highlights: {
+        Row: {
+          block_id: string | null
+          created_at: string
+          id: string
+          piece_id: string
+          text_content: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          block_id?: string | null
+          created_at?: string
+          id?: string
+          piece_id: string
+          text_content: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          block_id?: string | null
+          created_at?: string
+          id?: string
+          piece_id?: string
+          text_content?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reader_highlights_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "content_objects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reader_highlights_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reader_pool_distributions: {
+        Row: {
+          amount_paise: number
+          created_at: string
+          creator_id: string
+          id: string
+          period_end: string
+          reader_id: string
+          weight: number
+        }
+        Insert: {
+          amount_paise: number
+          created_at?: string
+          creator_id: string
+          id?: string
+          period_end: string
+          reader_id: string
+          weight?: number
+        }
+        Update: {
+          amount_paise?: number
+          created_at?: string
+          creator_id?: string
+          id?: string
+          period_end?: string
+          reader_id?: string
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reader_pool_distributions_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reader_pool_distributions_reader_id_fkey"
+            columns: ["reader_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reader_subscriptions: {
+        Row: {
+          created_at: string | null
+          current_period_end: string | null
+          id: string
+          ip_granted_until: string | null
+          pool_settled_until: string | null
+          razorpay_plan_id: string
+          razorpay_subscription_id: string
+          status: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          current_period_end?: string | null
+          id?: string
+          ip_granted_until?: string | null
+          pool_settled_until?: string | null
+          razorpay_plan_id: string
+          razorpay_subscription_id: string
+          status?: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          current_period_end?: string | null
+          id?: string
+          ip_granted_until?: string | null
+          pool_settled_until?: string | null
+          razorpay_plan_id?: string
+          razorpay_subscription_id?: string
+          status?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       reader_telemetry: {
         Row: {
           content_object_id: string
@@ -1980,6 +2365,45 @@ export type Database = {
             foreignKeyName: "reading_streaks_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recommendation_feedback: {
+        Row: {
+          created_at: string
+          id: string
+          is_like: boolean
+          piece_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_like: boolean
+          piece_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_like?: boolean
+          piece_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recommendation_feedback_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "content_objects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recommendation_feedback_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -2293,6 +2717,7 @@ export type Database = {
           author_id: string | null
           created_at: string
           id: string
+          net_paise: number
           razorpay_order_id: string
           razorpay_payment_id: string | null
           recipient_id: string
@@ -2304,6 +2729,7 @@ export type Database = {
           author_id?: string | null
           created_at?: string
           id?: string
+          net_paise: number
           razorpay_order_id: string
           razorpay_payment_id?: string | null
           recipient_id: string
@@ -2315,6 +2741,7 @@ export type Database = {
           author_id?: string | null
           created_at?: string
           id?: string
+          net_paise?: number
           razorpay_order_id?: string
           razorpay_payment_id?: string | null
           recipient_id?: string
@@ -2411,10 +2838,15 @@ export type Database = {
           created_at: string
           current_streak: number | null
           followers_count: number | null
+          has_seen_newsletter_modal: boolean | null
           last_active_date: string | null
           longest_streak: number | null
           pieces_read: number | null
           pieces_written: number | null
+          streak_broken_at: string | null
+          streak_broken_value: number | null
+          streak_restores_month: string | null
+          streak_restores_used: number | null
           tips_received: number | null
           updated_at: string
           user_id: string
@@ -2423,10 +2855,15 @@ export type Database = {
           created_at?: string
           current_streak?: number | null
           followers_count?: number | null
+          has_seen_newsletter_modal?: boolean | null
           last_active_date?: string | null
           longest_streak?: number | null
           pieces_read?: number | null
           pieces_written?: number | null
+          streak_broken_at?: string | null
+          streak_broken_value?: number | null
+          streak_restores_month?: string | null
+          streak_restores_used?: number | null
           tips_received?: number | null
           updated_at?: string
           user_id: string
@@ -2435,10 +2872,15 @@ export type Database = {
           created_at?: string
           current_streak?: number | null
           followers_count?: number | null
+          has_seen_newsletter_modal?: boolean | null
           last_active_date?: string | null
           longest_streak?: number | null
           pieces_read?: number | null
           pieces_written?: number | null
+          streak_broken_at?: string | null
+          streak_broken_value?: number | null
+          streak_restores_month?: string | null
+          streak_restores_used?: number | null
           tips_received?: number | null
           updated_at?: string
           user_id?: string
@@ -2744,3 +3186,4 @@ export const Constants = {
     },
   },
 } as const
+
