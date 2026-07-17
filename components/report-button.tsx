@@ -29,12 +29,16 @@ type Props = {
   pieceId: string
   authed: boolean
   className?: string
+  /** Report something other than the piece itself (e.g. a comment). pieceId stays the containing piece. */
+  targetType?: "comment" | "profile"
+  targetId?: string
 }
 
 const BTN =
   "text-xs px-1.5 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/60 inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 
-export function ReportButton({ pieceId, authed, className }: Props) {
+export function ReportButton({ pieceId, authed, className, targetType, targetId }: Props) {
+  const noun = targetType === "comment" ? "comment" : targetType === "profile" ? "profile" : "piece"
   const router = useRouter()
   const [reportOpen, setReportOpen] = useState(false)
   const [reportType, setReportType] = useState("")
@@ -65,7 +69,11 @@ export function ReportButton({ pieceId, authed, className }: Props) {
 
     setReporting(true)
     try {
-      const res = await reportContent(pieceId, finalReason.trim())
+      const res = await reportContent(
+        pieceId,
+        finalReason.trim(),
+        targetType && targetId ? { type: targetType, id: targetId } : undefined
+      )
       if (res.success) {
         toast.success("Report submitted successfully")
         setReportOpen(false)
@@ -81,14 +89,14 @@ export function ReportButton({ pieceId, authed, className }: Props) {
 
   return (
     <>
-      <button onClick={openReport} aria-label="Report this piece" title="Report this piece" className={cn(BTN, className)}>
+      <button onClick={openReport} aria-label={`Report this ${noun}`} title={`Report this ${noun}`} className={cn(BTN, className)}>
         <Flag className="size-3.5" /> Report
       </button>
 
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Report this piece</DialogTitle>
+            <DialogTitle>Report this {noun}</DialogTitle>
             <DialogDescription>
               Please let us know why you are reporting this content.
             </DialogDescription>
@@ -105,6 +113,10 @@ export function ReportButton({ pieceId, authed, className }: Props) {
                   <SelectItem value="harassment">Harassment or bullying</SelectItem>
                   <SelectItem value="hate_speech">Hate speech or symbols</SelectItem>
                   <SelectItem value="violence">Violence or threat of violence</SelectItem>
+                  <SelectItem value="nsfw_unflagged">NSFW not flagged</SelectItem>
+                  <SelectItem value="csam">CSAM / sexualizes minors</SelectItem>
+                  <SelectItem value="medical_misinformation">Medical misinformation</SelectItem>
+                  <SelectItem value="illegal">Illegal content</SelectItem>
                   <SelectItem value="other">Other</SelectItem>
                 </SelectContent>
               </Select>

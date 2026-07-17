@@ -175,6 +175,7 @@ export function CommentsSheet({
           comment={c}
           viewerId={viewerId}
           pieceAuthorId={pieceAuthorId}
+          pieceId={pieceId}
           onDeleted={() => {
             setComments(comments.filter(x => x.id !== c.id))
           }}

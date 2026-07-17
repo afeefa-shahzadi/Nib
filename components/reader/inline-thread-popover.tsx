@@ -124,6 +124,7 @@ export function InlineThreadPopover({
               comment={parentComment}
               viewerId={viewerId}
               pieceAuthorId={pieceAuthorId}
+              pieceId={pieceId}
               onDeleted={() => onCommentDeleted?.()}
               onRefresh={onCommentPosted}
               onReply={viewerId ? () => {
@@ -154,6 +155,7 @@ export function InlineThreadPopover({
               comment={reply}
               viewerId={viewerId}
               pieceAuthorId={pieceAuthorId}
+              pieceId={pieceId}
               onDeleted={() => onCommentDeleted?.()}
               onRefresh={onCommentPosted}
               onReply={viewerId ? () => {

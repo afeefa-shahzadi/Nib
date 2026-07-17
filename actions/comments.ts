@@ -100,7 +100,7 @@ export async function postComment(args: { data?: any } = {}) {
   })
 }
 
-export async function deleteComment(commentId: string, _pieceAuthorId?: string) {
+export async function deleteComment(commentId: string) {
   const supabaseAdmin = await createAdminClient()
   const { data: authData } = await supabaseAdmin.auth.getUser()
   if (!authData?.user) throw new Error("Unauthorized")

@@ -3,6 +3,7 @@ import { useState } from "react"
 import { ThumbsUp, ThumbsDown, Trash2, Pin, PinOff, Reply } from "lucide-react"
 import { toggleCommentVote, togglePinComment, deleteComment } from "@/actions/comments"
 import { toast } from "sonner"
+import { ReportButton } from "./report-button"
 
 export type CommentData = {
   id: string
@@ -22,6 +23,7 @@ export function CommentActions({
   comment,
   viewerId,
   pieceAuthorId,
+  pieceId,
   onDeleted,
   onRefresh,
   onReply,
@@ -29,6 +31,7 @@ export function CommentActions({
   comment: CommentData
   viewerId: string | null | undefined
   pieceAuthorId: string | null | undefined
+  pieceId?: string
   onDeleted: () => void
   onRefresh: () => void
   onReply?: () => void
@@ -62,7 +65,7 @@ export function CommentActions({
 
   async function handleDelete() {
     try {
-      await deleteComment(comment.id, pieceAuthorId ?? undefined)
+      await deleteComment(comment.id)
       onDeleted()
     } catch (e: Error | unknown) {
       toast.error((e as Error).message || "Failed to delete")
@@ -113,6 +116,15 @@ export function CommentActions({
 
       <span className="flex-1" />
 
+      {pieceId && !isCommentAuthor && (
+        <ReportButton
+          pieceId={pieceId}
+          authed={!!viewerId}
+          targetType="comment"
+          targetId={comment.id}
+          className="text-[11px] px-1 py-0.5"
+        />
+      )}
       {canPin && (
         <button
           onClick={handlePin}
