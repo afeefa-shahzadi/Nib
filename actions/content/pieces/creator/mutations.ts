@@ -307,6 +307,18 @@ export async function updatePiece(args: { data?: any } = {}) {
           )
 
           if (followerIds.length > 0) {
+            await context.supabase.from("notifications").insert(
+              followerIds.map((fid: string) => ({
+                user_id: fid,
+                type: "new_piece",
+                payload: {
+                  author_id: context.userId,
+                  title: pieceDetails!.title,
+                  slug: pieceDetails!.slug,
+                },
+              }))
+            )
+
             // Get emails from auth.users using admin client
             const { data: users } = await supabase.auth.admin.listUsers()
             // In a real prod with many users we'd use a better query, but listUsers covers local dev

@@ -2,6 +2,20 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { SupabaseClient } from "@supabase/supabase-js"
+
+async function assertBundleOwner(
+  supabase: SupabaseClient,
+  bundleId: string,
+  userId: string | undefined
+) {
+  const { data: bundle } = await supabase
+    .from("bundles")
+    .select("author_id")
+    .eq("id", bundleId)
+    .maybeSingle()
+  if (!bundle || bundle.author_id !== userId) throw new Error("Not authorized")
+}
 
 // ---------- CREATOR: bundles ----------
 export async function listMyBundles() {
@@ -195,6 +209,7 @@ export async function listBundleItems(args: { data?: any } = {}) {
     data: { bundle_id: string }
     context: ActionContext
   }) => {
+    await assertBundleOwner(context.supabase, data.bundle_id, context.userId)
     const { data: items, error } = await context.supabase
       .from("bundle_items")
       .select("*")
@@ -285,6 +300,13 @@ export async function removeBundleItem(args: { data?: any } = {}) {
     data: { id: string }
     context: ActionContext
   }) => {
+    const { data: item } = await context.supabase
+      .from("bundle_items")
+      .select("bundle_id")
+      .eq("id", data.id)
+      .maybeSingle()
+    if (!item) throw new Error("Not authorized")
+    await assertBundleOwner(context.supabase, item.bundle_id, context.userId)
     const { error } = await context.supabase
       .from("bundle_items")
       .delete()

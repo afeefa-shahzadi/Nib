@@ -103,6 +103,13 @@ export async function savePiece(args: { data?: any } = {}) {
       throw new Error("Request failed. Please try again.")
     }
     if (data.collection_id) {
+      const { data: collection } = await supabaseAdmin
+        .from("collections")
+        .select("curator_id")
+        .eq("id", data.collection_id)
+        .maybeSingle()
+      if (!collection || collection.curator_id !== context.userId)
+        throw new Error("Not authorized")
       await supabaseAdmin.from("collection_items").insert({
         collection_id: data.collection_id,
         content_object_id: data.content_object_id,

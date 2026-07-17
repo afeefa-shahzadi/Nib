@@ -27,10 +27,14 @@ export async function repostPiece(args: { data?: any } = {}) {
   }) => {
     const { data: original } = await supabaseAdmin
       .from("content_objects")
-      .select("id, title, slug, author_id, repost_credits_required, summary")
+      .select("id, title, slug, author_id, repost_credits_required, summary, status, visibility")
       .eq("id", data.original_piece_id)
       .single()
     if (!original) throw new Error("Original piece not found")
+    // Only public, published pieces can be reposted — otherwise a draft's
+    // title/summary leak into a new public repost.
+    if (original.status !== "published" || original.visibility !== "public")
+      throw new Error("Only published public pieces can be reposted")
     const mustCredit = !!original.repost_credits_required
     const credited = mustCredit || data.add_credits
 

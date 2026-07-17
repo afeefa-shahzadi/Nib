@@ -125,6 +125,7 @@ export async function updateTier(args: { data?: any } = {}) {
       .from("membership_tiers")
       .update(patch)
       .eq("id", data.id)
+      .eq("author_id", context.userId!)
     if (error) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
@@ -168,6 +169,7 @@ export async function deleteTier(args: { data?: any } = {}) {
       .from("membership_tiers")
       .delete()
       .eq("id", data.id)
+      .eq("author_id", context.userId!)
     if (error) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")

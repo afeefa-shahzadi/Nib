@@ -46,6 +46,22 @@ export async function saveBlocks(args: { data?: any } = {}) {
     // 1. Determine payload IDs
     const payloadIds = data.blocks.map((b) => b.id).filter(Boolean) as string[]
 
+    // Reject any client-supplied block id that belongs to a different piece —
+    // otherwise the upsert below would reassign it into this piece (hijack).
+    if (payloadIds.length > 0) {
+      const { data: existing } = await context.supabase
+        .from("blocks")
+        .select("id, content_object_id")
+        .in("id", payloadIds)
+      if (
+        (existing ?? []).some(
+          (b: { content_object_id: string }) =>
+            b.content_object_id !== data.content_object_id
+        )
+      )
+        throw new Error("Not authorized")
+    }
+
     // 2. Delete blocks that were removed by the client
     if (payloadIds.length > 0) {
       const { error: delErr } = await context.supabase

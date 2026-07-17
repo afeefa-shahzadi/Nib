@@ -120,6 +120,7 @@ export async function deleteBlockAnnotation(args: { data?: any } = {}) {
       .from("block_annotations")
       .delete()
       .eq("id", data.id)
+      .eq("user_id", context.userId!)
     if (error) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")

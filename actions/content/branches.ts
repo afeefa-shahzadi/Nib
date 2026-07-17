@@ -2,6 +2,27 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { SupabaseClient } from "@supabase/supabase-js"
+
+// Branch ownership routes through its parent piece's author.
+async function assertBranchOwner(
+  supabase: SupabaseClient,
+  branchId: string,
+  userId: string | undefined
+) {
+  const { data: branch } = await supabase
+    .from("branches")
+    .select("parent_object_id")
+    .eq("id", branchId)
+    .maybeSingle()
+  if (!branch) throw new Error("Not authorized")
+  const { data: piece } = await supabase
+    .from("content_objects")
+    .select("author_id")
+    .eq("id", branch.parent_object_id)
+    .maybeSingle()
+  if (!piece || piece.author_id !== userId) throw new Error("Not authorized")
+}
 
 // ---------- CREATOR: branches ----------
 export async function createBranch(args: { data?: any } = {}) {
@@ -80,6 +101,7 @@ export async function deleteBranch(args: { data?: any } = {}) {
     data: { id: string }
     context: ActionContext
   }) => {
+    await assertBranchOwner(context.supabase, data.id, context.userId)
     const { error } = await context.supabase
       .from("branches")
       .delete()
@@ -123,6 +145,7 @@ export async function updateBranch(args: { data?: any } = {}) {
       if (data[k] !== undefined) patch[k] = data[k]
     }
 
+    await assertBranchOwner(context.supabase, data.id, context.userId)
     const { error } = await context.supabase
       .from("branches")
       .update(patch)

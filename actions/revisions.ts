@@ -19,6 +19,13 @@ export async function listRevisionsForPiece(args: { data?: any } = {}) {
     data: { content_object_id: string }
     context: ActionContext
   }) => {
+    const { data: piece } = await context.supabase
+      .from("content_objects")
+      .select("author_id")
+      .eq("id", data.content_object_id)
+      .maybeSingle()
+    if (!piece || piece.author_id !== context.userId)
+      throw new Error("Not authorized")
     const { data: rows, error } = await context.supabase
       .from("block_revisions")
       .select("id, block_id, type, content, semantic_role, created_at")
@@ -52,10 +59,17 @@ export async function restoreBlockRevision(args: { data?: any } = {}) {
   }) => {
     const { data: rev, error: e1 } = await context.supabase
       .from("block_revisions")
-      .select("block_id, type, content, semantic_role")
+      .select("block_id, type, content, semantic_role, content_object_id")
       .eq("id", data.revision_id)
       .maybeSingle()
     if (e1 || !rev) throw new Error("Revision not found")
+    const { data: piece } = await context.supabase
+      .from("content_objects")
+      .select("author_id")
+      .eq("id", rev.content_object_id)
+      .maybeSingle()
+    if (!piece || piece.author_id !== context.userId)
+      throw new Error("Not authorized")
     const { error: e2 } = await context.supabase
       .from("blocks")
       .update({ content: rev.content, semantic_role: rev.semantic_role })

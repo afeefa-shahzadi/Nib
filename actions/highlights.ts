@@ -36,6 +36,15 @@ export async function createAnnotation(highlightId: string, note: string) {
     return { success: false, error: "Unauthorized" }
   }
 
+  const { data: highlight } = await supabase
+    .from("reader_highlights")
+    .select("user_id")
+    .eq("id", highlightId)
+    .maybeSingle()
+  if (!highlight || highlight.user_id !== authData.user.id) {
+    return { success: false, error: "Not authorized" }
+  }
+
   const { error } = await supabase
     .from("reader_annotations")
     .insert({
