@@ -1,0 +1,139 @@
+"use server"
+
+import { createAdminClient } from "@/lib/supabase/server"
+import { sendEmail } from "@/lib/email/mailer"
+
+// ponytail: requireAdmin is duplicated from actions/moderation.ts. Extract to a
+// shared lib only when a third admin domain needs it — two copies of a 12-line
+// guard isn't worth a refactor yet.
+async function requireAdmin() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const userId = authData?.user?.id
+  if (!userId) throw new Error("Unauthorized")
+
+  const { data, error } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+  if (error || !(data ?? []).some((r: { role: string }) => r.role === "admin")) {
+    throw new Error("Unauthorized")
+  }
+  return { supabaseAdmin, userId }
+}
+
+export type PendingPayout = {
+  id: string
+  user_id: string | null
+  amount_paise: number | null
+  destination: string | null
+  status: string
+  created_at: string | null
+  handle: string | null
+}
+
+// Open payouts (requested / processing) for the admin to pay out-of-band.
+export async function listPendingPayouts(): Promise<PendingPayout[]> {
+  const { supabaseAdmin } = await requireAdmin()
+
+  const { data: rows, error } = await supabaseAdmin
+    .from("payout_requests")
+    .select("id, user_id, amount_paise, destination, status, created_at")
+    .in("status", ["requested", "processing"])
+    .order("created_at", { ascending: true })
+  if (error) {
+    console.error("[server] listPendingPayouts failed:", error)
+    throw new Error("Request failed. Please try again.")
+  }
+
+  const userIds = [
+    ...new Set((rows ?? []).map((r) => r.user_id).filter(Boolean)),
+  ] as string[]
+  const handleById = new Map<string, string | null>()
+  if (userIds.length) {
+    const { data: profiles } = await supabaseAdmin
+      .from("profiles")
+      .select("id, handle")
+      .in("id", userIds)
+    for (const p of profiles ?? []) handleById.set(p.id, p.handle)
+  }
+
+  return (rows ?? []).map((r) => ({
+    ...r,
+    handle: r.user_id ? (handleById.get(r.user_id) ?? null) : null,
+  }))
+}
+
+// Record the outcome of a manual payout. This is the whole state machine:
+// requested/processing -> paid | failed. On 'failed' the reserved funds return to
+// the creator's available balance automatically (computeWithdrawableBalancePaise
+// excludes failed rows) — no ledger write here.
+//
+// ponytail: manual settle. To automate, swap the body for a RazorpayX
+// /v1/payouts call and let its webhook drive paid/failed — the state machine and
+// admin surface stay the same.
+export async function settlePayout(args: {
+  data: {
+    id: string
+    status: "paid" | "failed"
+    reference?: string
+    failureReason?: string
+  }
+}) {
+  const { supabaseAdmin, userId } = await requireAdmin()
+  const { id, status, reference, failureReason } = args.data
+  if (status !== "paid" && status !== "failed")
+    throw new Error("Invalid status")
+  if (status === "paid" && !reference?.trim())
+    throw new Error("A payment reference (UTR / txn id) is required to mark a payout paid.")
+
+  // Gated transition: only an open row can be settled, so a double-submit can't
+  // re-settle or flip an already-paid payout. Same idempotency shape as
+  // settlePaidPurchase's created->paid guard.
+  const { data: row, error } = await supabaseAdmin
+    .from("payout_requests")
+    .update({
+      status,
+      reference: status === "paid" ? reference!.trim() : null,
+      failure_reason: status === "failed" ? failureReason?.trim() || null : null,
+      processed_by: userId,
+      processed_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .in("status", ["requested", "processing"])
+    .select("user_id, amount_paise, status")
+    .maybeSingle()
+  if (error) {
+    console.error("[server] settlePayout failed:", error)
+    throw new Error("Settle failed. Please try again.")
+  }
+  if (!row) throw new Error("Payout not found or already settled.")
+
+  // Best-effort creator notification. Never block or fail settlement on email.
+  try {
+    const { data: u } = await supabaseAdmin.auth.admin.getUserById(
+      row.user_id as string
+    )
+    const email = u?.user?.email
+    if (email) {
+      const rs = `₹${((row.amount_paise ?? 0) / 100).toLocaleString("en-IN")}`
+      const [subject, html] =
+        status === "paid"
+          ? [
+              `Your ${rs} payout is on its way`,
+              `<p>Your payout of <strong>${rs}</strong> has been sent.</p><p>Reference: ${reference!.trim()}</p>`,
+            ]
+          : [
+              `Your ${rs} payout couldn't be processed`,
+              `<p>Your payout of <strong>${rs}</strong> was not processed; the amount is back in your available balance.</p>${
+                failureReason?.trim() ? `<p>Reason: ${failureReason.trim()}</p>` : ""
+              }`,
+            ]
+      await sendEmail(email, subject, html)
+    }
+  } catch (e) {
+    console.error("[server] payout notify failed (non-blocking):", e)
+  }
+
+  return { success: true }
+}

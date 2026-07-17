@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "crypto"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { tickQuest } from "@/lib/quests.server"
+import { assertMonetizable } from "@/lib/nsfw"
 import { SupabaseClient } from "@supabase/supabase-js"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
@@ -63,6 +64,7 @@ export async function createBoostOrder(args: { data?: unknown } = {}) {
     if (!piece) throw new Error("Piece not found")
     if (piece.author_id !== userId) throw new Error("Only the author can boost")
     if (piece.status !== "published") throw new Error("Publish before boosting")
+    await assertMonetizable(supabaseAdmin, data.contentObjectId)
 
     const order = (await rz("/orders", {
       method: "POST",
@@ -401,6 +403,8 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
   }) => {
     if (!context.userId) throw new Error("Must be logged in to sponsor")
     if (data.amountPaise < 100000) throw new Error("Minimum sponsorship is ₹1,000")
+    const supabaseAdmin = await createAdminClient()
+    await assertMonetizable(supabaseAdmin, data.contentObjectId)
 
     // rz() already returns parsed JSON and throws on API error.
     const order = (await rz("/orders", {
@@ -412,7 +416,6 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
       }),
     })) as { id: string; amount: number; currency: string }
 
-    const supabaseAdmin = await createAdminClient()
     const { error } = await supabaseAdmin.from("sponsorships").insert({
       content_object_id: data.contentObjectId,
       amount_paise: data.amountPaise,
@@ -614,7 +617,7 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     data,
     context,
   }: {
-    data: { amountPaise: number }
+    data: { amountPaise: number; destination?: string }
     context: ActionContext
   }) => {
     const { availablePaise, hasOpenRequest } =
@@ -623,6 +626,13 @@ export async function requestPayout(args: { data?: unknown } = {}) {
       throw new Error(`Minimum payout is ₹${MIN_PAYOUT_PAISE / 100}`)
     if (data.amountPaise > availablePaise)
       throw new Error(`Only ₹${(availablePaise / 100).toFixed(0)} available`)
+    // Where to send the money. Payouts are settled manually (out-of-band) by an
+    // admin, so this is free text (UPI id or bank details) the admin reads — no
+    // structured beneficiary until disbursement is automated.
+    const destination =
+      typeof data.destination === "string" ? data.destination.trim() : ""
+    if (!destination)
+      throw new Error("Add a UPI ID or bank account to receive the payout.")
     // One open payout at a time. This app-level check is racy on its own; the
     // partial unique index (migration 20260717000000) is what actually prevents
     // two concurrent requests from both draining the same balance.
@@ -631,6 +641,7 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     const { error } = await supabaseAdmin.from("payout_requests").insert({
       user_id: context.userId!,
       amount_paise: data.amountPaise,
+      destination,
       status: "requested",
     })
     if (error) {
@@ -642,7 +653,7 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     return { success: true }
   }
   return await __handler({
-    data: args?.data as { amountPaise: number },
+    data: args?.data as { amountPaise: number; destination?: string },
     context,
   })
 }

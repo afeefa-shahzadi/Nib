@@ -7,12 +7,13 @@ import { sendPublishEmail } from "@/lib/email"
 export const dynamic = "force-dynamic"
 
 export async function GET(request: Request) {
-  // Optional security: Ensure the request comes from Vercel Cron or local dev with secret
+  // Fail closed: an unset CRON_SECRET must not leave this route public.
   const authHeader = request.headers.get("authorization")
   const cronSecret = process.env.CRON_SECRET
-
-  // We only require authorization if a CRON_SECRET is set in the environment
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+  if (!cronSecret) {
+    return NextResponse.json({ error: "Cron not configured" }, { status: 500 })
+  }
+  if (authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 

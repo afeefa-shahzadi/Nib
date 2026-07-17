@@ -28,6 +28,7 @@ export default function EarningsPage() {
     ReturnType<typeof getMyCreatorPoolImpact>
   > | null>(null)
   const [amount, setAmount] = useState(400)
+  const [destination, setDestination] = useState("")
   const [busy, setBusy] = useState(false)
   const [redeeming, setRedeeming] = useState(false)
 
@@ -48,7 +49,7 @@ export default function EarningsPage() {
   const submit = async () => {
     setBusy(true)
     try {
-      await payoutFn({ data: { amountPaise: amount * 100 } })
+      await payoutFn({ data: { amountPaise: amount * 100, destination } })
       toast.success("Payout requested. We'll process within 3 business days.")
       reload()
     } catch (e) {
@@ -137,8 +138,8 @@ export default function EarningsPage() {
         <p className="mb-3 text-xs text-muted-foreground">
           Minimum ₹400 to avoid fees eating your earnings.
         </p>
-        <div className="flex items-end gap-3">
-          <div className="max-w-50 flex-1">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="max-w-40 flex-1">
             <Label className="text-xs">Amount (₹)</Label>
             <Input
               type="number"
@@ -150,7 +151,18 @@ export default function EarningsPage() {
               }
             />
           </div>
-          <Button onClick={submit} disabled={busy || data.available < 40000}>
+          <div className="min-w-50 flex-1">
+            <Label className="text-xs">UPI ID or bank account</Label>
+            <Input
+              placeholder="you@upi or A/C + IFSC"
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+            />
+          </div>
+          <Button
+            onClick={submit}
+            disabled={busy || data.available < 40000 || !destination.trim()}
+          >
             {busy ? "Requesting…" : "Request payout"}
           </Button>
         </div>

@@ -1,0 +1,191 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { test, before, mock } from "node:test"
+import assert from "node:assert/strict"
+import { makeFakeClient, ResolveCtx } from "./fake-supabase"
+
+// requestPayout and redeemStudioFromEarnings build their own admin client via
+// createAdminClient() (which needs Supabase creds and would network). Intercept
+// that factory so both run against our fake — no creds, no network. mock.module
+// must be registered before payments.ts is first imported, so we do the import
+// inside before() after installing the mock.
+let currentFake: ReturnType<typeof makeFakeClient>
+mock.module("@/lib/supabase/server", {
+  namedExports: {
+    createAdminClient: async () => currentFake,
+    createClient: async () => currentFake,
+    createServiceRoleClient: async () => currentFake,
+  },
+})
+
+let payments: typeof import("@/actions/monetization/payments")
+before(async () => {
+  payments = await import("@/actions/monetization/payments")
+})
+
+const DAY = 24 * 60 * 60 * 1000
+
+// ---------- computeWithdrawableBalancePaise: available = net - reserved ----------
+
+test("computeWithdrawableBalancePaise: available = lifetime net minus reserved (paid+open, not failed)", async () => {
+  const resolve = ({ table }: ResolveCtx): any => {
+    if (table === "tips") return { data: [{ net_paise: 5000 }] }
+    if (table === "earnings_ledger")
+      return { data: [{ net_paise: 90000 }, { net_paise: -49900 }] }
+    if (table === "payout_requests")
+      return {
+        data: [
+          { amount_paise: 40000, status: "paid" },
+          { amount_paise: 10000, status: "failed" }, // failed does NOT reserve
+          { amount_paise: 20000, status: "requested" }, // open reserves
+        ],
+      }
+    return { data: [] }
+  }
+  const fake = makeFakeClient(resolve)
+  const r = await payments.computeWithdrawableBalancePaise(fake as any, "u1")
+
+  assert.equal(r.lifetimeNet, 5000 + (90000 - 49900)) // 45100
+  assert.equal(r.reservedPaise, 40000 + 20000) // 60000 (failed excluded)
+  assert.equal(r.availablePaise, 45100 - 60000) // -14900
+  assert.equal(r.hasOpenRequest, true)
+})
+
+// ---------- requestPayout: min / above-available / open-request guards ----------
+
+// Balance backed by ledger net only; payouts drive reserved/open state.
+function payoutFake(ledgerNet: number, payouts: any[] = []) {
+  return makeFakeClient(({ table }: ResolveCtx): any => {
+    if (table === "tips") return { data: [] }
+    if (table === "earnings_ledger") return { data: [{ net_paise: ledgerNet }] }
+    if (table === "payout_requests") return { data: payouts }
+    return { data: [] }
+  })
+}
+
+test("requestPayout rejects below the ₹400 minimum", async () => {
+  currentFake = payoutFake(1_000_000)
+  await assert.rejects(
+    () => payments.requestPayout({ data: { amountPaise: 39_999 } }),
+    /Minimum payout/
+  )
+  assert.equal(
+    currentFake.calls.filter((c) => c.table === "payout_requests").length,
+    0,
+    "no payout row inserted on rejection"
+  )
+})
+
+test("requestPayout rejects amount above available", async () => {
+  currentFake = payoutFake(45_100) // available 45100
+  await assert.rejects(
+    () => payments.requestPayout({ data: { amountPaise: 100_000 } }),
+    /available/
+  )
+})
+
+test("requestPayout rejects a second request while one is open", async () => {
+  currentFake = payoutFake(200_000, [{ amount_paise: 10_000, status: "requested" }])
+  await assert.rejects(
+    () =>
+      payments.requestPayout({
+        data: { amountPaise: 40_000, destination: "a@upi" },
+      }),
+    /pending payout/
+  )
+})
+
+test("requestPayout inserts a requested row when valid", async () => {
+  currentFake = payoutFake(50_000)
+  const r = await payments.requestPayout({
+    data: { amountPaise: 40_000, destination: "  creator@upi  " },
+  })
+  assert.deepEqual(r, { success: true })
+  const inserts = currentFake.calls.filter(
+    (c) => c.table === "payout_requests" && c.op === "insert"
+  ) as any[]
+  assert.equal(inserts.length, 1)
+  assert.equal(inserts[0].rows.amount_paise, 40_000)
+  assert.equal(inserts[0].rows.status, "requested")
+  assert.equal(inserts[0].rows.user_id, "u1")
+  assert.equal(inserts[0].rows.destination, "creator@upi", "destination trimmed + stored")
+})
+
+test("requestPayout rejects when destination is missing", async () => {
+  currentFake = payoutFake(50_000)
+  await assert.rejects(
+    () => payments.requestPayout({ data: { amountPaise: 40_000 } }),
+    /UPI ID or bank account/
+  )
+  assert.equal(
+    currentFake.calls.filter((c) => c.table === "payout_requests" && c.op === "insert").length,
+    0,
+    "no row inserted when destination missing"
+  )
+})
+
+// ---------- redeemStudioFromEarnings: stacking, debit sign, coverage guard ----------
+
+// available = ledgerNet; profile controls plan + existing credit window.
+function redeemFake(ledgerNet: number, profile: any) {
+  return makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "profiles" && op === "select") return { data: profile }
+    if (table === "profiles" && op === "update") return { error: null }
+    if (table === "tips") return { data: [] }
+    if (table === "earnings_ledger" && op === "select") return { data: [{ net_paise: ledgerNet }] }
+    if (table === "earnings_ledger" && op === "insert") return { error: null }
+    return { data: [], error: null }
+  })
+}
+
+test("redeemStudioFromEarnings: unused future credit stacks from its existing end", async () => {
+  const existing = new Date(Date.now() + 10 * DAY) // credit still active
+  currentFake = redeemFake(90_000, {
+    plan: "studio",
+    studio_credit_until: existing.toISOString(),
+  })
+  const r = await payments.redeemStudioFromEarnings()
+  // base = existing (it's in the future) -> until = existing + 30d, exactly.
+  assert.equal(
+    new Date(r.studioUntil).getTime(),
+    existing.getTime() + 30 * DAY,
+    "stacks 30d onto the unused credit window"
+  )
+  const update = currentFake.calls.find(
+    (c) => c.table === "profiles" && c.op === "update"
+  ) as any
+  assert.equal(update.vals.plan, "studio")
+})
+
+test("redeemStudioFromEarnings: lapsed credit restarts from now", async () => {
+  const lapsed = new Date(Date.now() - 5 * DAY) // expired
+  currentFake = redeemFake(90_000, {
+    plan: "free",
+    studio_credit_until: lapsed.toISOString(),
+  })
+  const r = await payments.redeemStudioFromEarnings()
+  // base = now (existing is in the past) -> until ≈ now + 30d.
+  const drift = Math.abs(new Date(r.studioUntil).getTime() - (Date.now() + 30 * DAY))
+  assert.ok(drift < 5000, `restarts from now, not backward (drift ${drift}ms)`)
+})
+
+test("redeemStudioFromEarnings: writes a NEGATIVE studio_credit debit (stays cash)", async () => {
+  currentFake = redeemFake(90_000, { plan: "free", studio_credit_until: null })
+  await payments.redeemStudioFromEarnings()
+  const debit = currentFake.calls.find(
+    (c) => c.table === "earnings_ledger" && c.op === "insert"
+  ) as any
+  assert.equal(debit.rows.source, "studio_credit")
+  assert.equal(debit.rows.net_paise, -49_900)
+  assert.equal(debit.rows.gross_paise, -49_900)
+  assert.equal(debit.rows.status, "available")
+})
+
+test("redeemStudioFromEarnings: rejects when available < ₹499 and writes nothing", async () => {
+  currentFake = redeemFake(40_000, { plan: "free", studio_credit_until: null }) // ₹400 < ₹499
+  await assert.rejects(() => payments.redeemStudioFromEarnings(), /available earnings/)
+  assert.equal(
+    currentFake.calls.filter((c) => c.table === "earnings_ledger").length,
+    0,
+    "no debit written when coverage guard fails"
+  )
+})

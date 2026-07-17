@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
-import { settleReaderPools } from "@/actions/monetization/reader-pool"
+import { settleReaderPools } from "@/lib/reader-pool"
+import { alertOps } from "@/lib/alerts"
 
 // Dynamic: runs queries + mutates on each invocation.
 export const dynamic = "force-dynamic"
@@ -8,9 +9,13 @@ export const dynamic = "force-dynamic"
 // Settle the reader-directed pool for the most recently completed calendar
 // month. Idempotent (pool_settled_until claim), so a duplicate fire is a no-op.
 export async function GET(request: Request) {
+  // Fail closed: an unset CRON_SECRET must not leave a money route public.
   const authHeader = request.headers.get("authorization")
   const cronSecret = process.env.CRON_SECRET
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+  if (!cronSecret) {
+    return NextResponse.json({ error: "Cron not configured" }, { status: 500 })
+  }
+  if (authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
@@ -37,6 +42,10 @@ export async function GET(request: Request) {
     })
   } catch (err) {
     console.error("[Cron ReaderPool] settlement failed:", err)
+    await alertOps("[Cron ReaderPool] settlement run failed", {
+      error: String(err),
+      period: { start: periodStart.toISOString(), end: periodEnd.toISOString() },
+    })
     return NextResponse.json({ error: "Settlement failed" }, { status: 500 })
   }
 }

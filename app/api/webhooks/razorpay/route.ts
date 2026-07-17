@@ -1,6 +1,7 @@
-import { createHmac, timingSafeEqual } from "crypto"
 import { NextRequest } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
+import { verifyRazorpaySignature } from "@/lib/razorpay/verify"
+import { alertOps } from "@/lib/alerts"
 
 const READER_PASS_MONTHLY_IP = 2500
 
@@ -11,10 +12,7 @@ export async function POST(request: NextRequest) {
   if (!secret) return new Response("Webhook not configured", { status: 500 })
   if (!signature) return new Response("Missing signature", { status: 401 })
 
-  const expected = createHmac("sha256", secret).update(body).digest("hex")
-  const a = Buffer.from(expected)
-  const b = Buffer.from(signature)
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+  if (!verifyRazorpaySignature(body, signature, secret)) {
     return new Response("Invalid signature", { status: 401 })
   }
 
@@ -193,6 +191,9 @@ export async function POST(request: NextRequest) {
     }
   } catch (e) {
     console.error("razorpay webhook handler error", e)
+    await alertOps(`razorpay webhook handler error for event ${event}`, {
+      error: String(e),
+    })
     return new Response("Handler error", { status: 500 })
   }
 

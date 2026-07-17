@@ -1,0 +1,90 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// Minimal fake of the Supabase chained query builder — enough for the money
+// paths under test. Every builder method returns the same stub (so `.from().
+// select().eq()...` chains), the stub is thenable, and `.maybeSingle()/.single()`
+// also resolve. What a chain resolves to is decided by the test-supplied
+// `resolve({ table, op, filters, payload })`. Every insert/update is recorded in
+// `.calls` for assertions. No network, no creds.
+
+export type ResolveCtx = {
+  table: string
+  op: "select" | "insert" | "update" | "delete"
+  filters: [string, any][] // every .eq(col,val) seen on this chain
+  payload: any // rows for insert, values for update
+}
+export type Result = { data?: any; error?: any }
+export type FakeCall =
+  | { table: string; op: "insert"; rows: any }
+  | { table: string; op: "update"; vals: any; filters: [string, any][] }
+
+export function makeFakeClient(
+  resolve: (ctx: ResolveCtx) => Result,
+  userId: string | null = "u1"
+) {
+  const calls: FakeCall[] = []
+
+  function from(table: string) {
+    const state = {
+      op: "select" as ResolveCtx["op"],
+      payload: undefined as any,
+      filters: [] as [string, any][],
+    }
+    const settle = () =>
+      Promise.resolve(
+        resolve({ table, op: state.op, filters: state.filters, payload: state.payload })
+      )
+    const stub: any = {
+      select: () => stub,
+      eq: (col: string, val: any) => {
+        state.filters.push([col, val])
+        return stub
+      },
+      in: () => stub,
+      lt: () => stub,
+      gt: () => stub,
+      gte: () => stub,
+      or: () => stub,
+      order: () => stub,
+      limit: () => stub,
+      insert: (rows: any) => {
+        state.op = "insert"
+        state.payload = rows
+        calls.push({ table, op: "insert", rows })
+        return stub
+      },
+      update: (vals: any) => {
+        state.op = "update"
+        state.payload = vals
+        return stub
+      },
+      delete: () => {
+        state.op = "delete"
+        return stub
+      },
+      maybeSingle: () => settle(),
+      single: () => settle(),
+      // update captures filters lazily (they arrive after .update via .eq), so
+      // record the call at terminal time when they're known.
+      then: (onF: any, onR: any) => {
+        if (state.op === "update")
+          calls.push({ table, op: "update", vals: state.payload, filters: state.filters })
+        return settle().then(onF, onR)
+      },
+    }
+    // update chains that end in maybeSingle/single also need the call recorded.
+    const origMaybe = stub.maybeSingle
+    stub.maybeSingle = () => {
+      if (state.op === "update")
+        calls.push({ table, op: "update", vals: state.payload, filters: state.filters })
+      return origMaybe()
+    }
+    return stub
+  }
+
+  return {
+    from,
+    rpc: async () => ({ error: null }),
+    auth: { getUser: async () => ({ data: { user: userId ? { id: userId } : null } }) },
+    calls,
+  }
+}
