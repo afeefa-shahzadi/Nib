@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { hasStudioAccess } from "@/lib/plan"
 
 export async function GET() {
   const supabase = await createClient()
@@ -35,7 +36,7 @@ export async function GET() {
     .eq("id", profileId)
     .single()
 
-  const hasStudio = profile?.plan === "studio" || profile?.plan === "org"
+  const hasStudio = hasStudioAccess(profile?.plan)
   if (!hasStudio) {
     return NextResponse.json(
       { error: "Forbidden. Studio or Organizations plan required." },

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { hasStudioAccess } from "@/lib/plan"
 import JSZip from "jszip"
 
 function blocksToMarkdown(
@@ -58,7 +59,7 @@ export async function GET() {
       .eq("id", profileId)
       .single()
 
-    const hasStudio = profile?.plan === "studio" || profile?.plan === "org"
+    const hasStudio = hasStudioAccess(profile?.plan)
     if (!hasStudio) {
       return new NextResponse("Forbidden. Studio or Organizations plan required.", { status: 403 })
     }
