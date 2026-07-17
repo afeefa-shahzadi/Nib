@@ -1,7 +1,7 @@
 "use client"
 
 import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useMyRole, type StudioRole } from "@/hooks/use-my-role"
 import { useMyPlan } from "@/hooks/use-my-plan"
@@ -66,6 +66,15 @@ export default function StudioLayoutClient({
   const { isAuthor } = useMyRole(initialRole)
   const { plan } = useMyPlan()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const navRef = useRef<HTMLDivElement>(null)
+
+  // The nav can be taller than the sidebar; make sure the active item is
+  // scrolled into view instead of hidden at the bottom edge under the footer.
+  useEffect(() => {
+    navRef.current
+      ?.querySelector('[data-active="true"]')
+      ?.scrollIntoView({ block: "center" })
+  }, [pathname, isAuthor])
 
   const hasStudio = hasStudioAccess(plan)
   const hasOrg = plan === "org"
@@ -245,7 +254,8 @@ export default function StudioLayoutClient({
       </div>
 
       {/* Navigation Links */}
-      <div className="flex-1 space-y-6 overflow-y-auto px-4 py-6">
+      {/* min-h-0 lets this flex child actually shrink+scroll instead of pushing the footer over it. */}
+      <div ref={navRef} className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-6">
         {groups.map((group, idx) => (
           <div key={idx} className="space-y-1">
             {group.title && (
@@ -261,6 +271,7 @@ export default function StudioLayoutClient({
                   <Link
                     key={link.href}
                     href={link.href}
+                    data-active={isActive}
                     onClick={() => setMobileOpen(false)}
                     className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-all duration-150 ${isActive
                       ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-sm"
@@ -353,14 +364,14 @@ export default function StudioLayoutClient({
   return (
     <div className="animate-fade-in flex min-h-screen bg-background text-foreground">
       {/* Desktop Sidebar (Sticky, Left side) */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar select-none md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar select-none lg:flex">
         {renderSidebarContent()}
       </aside>
 
       {/* Main Content Pane */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Header (Sticky top, only visible on small viewports) */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-background px-4 md:hidden">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-background px-4 lg:hidden">
           <Link href="/" className="group flex items-center gap-2">
             <span className="size-2 rounded-full bg-primary shadow-[0_0_18px] shadow-primary/60" />
             <span className="font-display text-sm font-semibold tracking-tight">
