@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -1678,25 +1678,47 @@ export type Database = {
         Row: {
           amount_paise: number | null
           created_at: string | null
+          destination: string | null
+          failure_reason: string | null
           id: string
+          processed_at: string | null
+          processed_by: string | null
+          reference: string | null
           status: string
           user_id: string | null
         }
         Insert: {
           amount_paise?: number | null
           created_at?: string | null
+          destination?: string | null
+          failure_reason?: string | null
           id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          reference?: string | null
           status?: string
           user_id?: string | null
         }
         Update: {
           amount_paise?: number | null
           created_at?: string | null
+          destination?: string | null
+          failure_reason?: string | null
           id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          reference?: string | null
           status?: string
           user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "payout_requests_processed_by_fkey"
+            columns: ["processed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "payout_requests_user_id_fkey"
             columns: ["user_id"]

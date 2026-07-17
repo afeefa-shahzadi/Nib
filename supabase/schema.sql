@@ -176,6 +176,7 @@ ALTER FUNCTION "private"."is_piece_coauthor"("p_piece_id" "uuid") OWNER TO "post
 
 CREATE OR REPLACE FUNCTION "public"."handle_follow_stats"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
     AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
@@ -194,6 +195,7 @@ ALTER FUNCTION "public"."handle_follow_stats"() OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "public"."handle_new_user"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
     AS $$
 BEGIN
     INSERT INTO public.profiles (id, display_name, handle, avatar_url, bio, date_of_birth)
@@ -235,6 +237,7 @@ ALTER FUNCTION "public"."handle_new_user"() OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "public"."handle_new_user_stats"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
     AS $$
 BEGIN
   INSERT INTO public.user_stats (user_id) VALUES (NEW.id);
@@ -248,6 +251,7 @@ ALTER FUNCTION "public"."handle_new_user_stats"() OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "public"."handle_piece_written"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
     AS $$
 BEGIN
   -- Insert into stats if not exists (for older users without stats row)
@@ -588,7 +592,10 @@ CREATE TABLE IF NOT EXISTS "public"."content_reports" (
     "reason" "text" NOT NULL,
     "status" "text" DEFAULT 'pending'::"text" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "content_reports_status_check" CHECK (("status" = ANY (ARRAY['pending'::"text", 'reviewed'::"text", 'resolved'::"text", 'dismissed'::"text"])))
+    "target_type" "text",
+    "target_id" "uuid",
+    CONSTRAINT "content_reports_status_check" CHECK (("status" = ANY (ARRAY['pending'::"text", 'reviewed'::"text", 'resolved'::"text", 'dismissed'::"text"]))),
+    CONSTRAINT "content_reports_target_type_check" CHECK (("target_type" = ANY (ARRAY['piece'::"text", 'comment'::"text", 'profile'::"text"])))
 );
 
 
@@ -754,6 +761,21 @@ CREATE TABLE IF NOT EXISTS "public"."memberships" (
 ALTER TABLE "public"."memberships" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."moderation_actions" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "moderator_id" "uuid" NOT NULL,
+    "content_object_id" "uuid",
+    "report_id" "uuid",
+    "action" "text" NOT NULL,
+    "reason" "text",
+    "created_at" timestamp with time zone DEFAULT "now"(),
+    CONSTRAINT "moderation_actions_action_check" CHECK (("action" = ANY (ARRAY['takedown_archived'::"text", 'takedown_deleted'::"text", 'dismissed'::"text", 'restored'::"text"])))
+);
+
+
+ALTER TABLE "public"."moderation_actions" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."newsletter_dispatches" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "author_id" "uuid" NOT NULL,
@@ -868,7 +890,12 @@ CREATE TABLE IF NOT EXISTS "public"."payout_requests" (
     "user_id" "uuid",
     "amount_paise" integer DEFAULT 0,
     "status" "text" DEFAULT 'requested'::"text" NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"()
+    "created_at" timestamp with time zone DEFAULT "now"(),
+    "destination" "text",
+    "reference" "text",
+    "processed_by" "uuid",
+    "processed_at" timestamp with time zone,
+    "failure_reason" "text"
 );
 
 
@@ -1473,6 +1500,11 @@ ALTER TABLE ONLY "public"."memberships"
 
 
 
+ALTER TABLE ONLY "public"."moderation_actions"
+    ADD CONSTRAINT "moderation_actions_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."newsletter_dispatches"
     ADD CONSTRAINT "newsletter_dispatches_pkey" PRIMARY KEY ("id");
 
@@ -1755,6 +1787,14 @@ ALTER TABLE ONLY "public"."workspaces"
 
 ALTER TABLE ONLY "public"."workspaces"
     ADD CONSTRAINT "workspaces_slug_unique" UNIQUE ("slug");
+
+
+
+CREATE INDEX "author_subscribers_subscriber_id_idx" ON "public"."author_subscribers" USING "btree" ("subscriber_id");
+
+
+
+CREATE INDEX "content_reports_user_id_idx" ON "public"."content_reports" USING "btree" ("user_id");
 
 
 
@@ -2158,7 +2198,23 @@ CREATE INDEX "idx_workspaces_owner_id" ON "public"."workspaces" USING "btree" ("
 
 
 
+CREATE INDEX "moderation_actions_content_object_id_idx" ON "public"."moderation_actions" USING "btree" ("content_object_id");
+
+
+
+CREATE INDEX "moderation_actions_moderator_id_idx" ON "public"."moderation_actions" USING "btree" ("moderator_id");
+
+
+
+CREATE INDEX "moderation_actions_report_id_idx" ON "public"."moderation_actions" USING "btree" ("report_id");
+
+
+
 CREATE UNIQUE INDEX "payout_requests_one_open_per_user" ON "public"."payout_requests" USING "btree" ("user_id") WHERE ("status" = ANY (ARRAY['requested'::"text", 'processing'::"text"]));
+
+
+
+CREATE INDEX "payout_requests_processed_by_idx" ON "public"."payout_requests" USING "btree" ("processed_by");
 
 
 
@@ -2174,11 +2230,27 @@ CREATE INDEX "piece_responses_parent_id_idx" ON "public"."piece_responses" USING
 
 
 
+CREATE INDEX "piece_responses_piece_id_idx" ON "public"."piece_responses" USING "btree" ("piece_id");
+
+
+
+CREATE INDEX "piece_responses_user_id_idx" ON "public"."piece_responses" USING "btree" ("user_id");
+
+
+
 CREATE INDEX "piece_versions_author_id_idx" ON "public"."piece_versions" USING "btree" ("author_id");
 
 
 
 CREATE INDEX "piece_versions_piece_id_idx" ON "public"."piece_versions" USING "btree" ("piece_id");
+
+
+
+CREATE INDEX "reader_annotations_user_id_idx" ON "public"."reader_annotations" USING "btree" ("user_id");
+
+
+
+CREATE INDEX "reader_subscriptions_user_id_idx" ON "public"."reader_subscriptions" USING "btree" ("user_id");
 
 
 
@@ -2469,6 +2541,21 @@ ALTER TABLE ONLY "public"."memberships"
 
 
 
+ALTER TABLE ONLY "public"."moderation_actions"
+    ADD CONSTRAINT "moderation_actions_content_object_id_fkey" FOREIGN KEY ("content_object_id") REFERENCES "public"."content_objects"("id");
+
+
+
+ALTER TABLE ONLY "public"."moderation_actions"
+    ADD CONSTRAINT "moderation_actions_moderator_id_fkey" FOREIGN KEY ("moderator_id") REFERENCES "public"."profiles"("id");
+
+
+
+ALTER TABLE ONLY "public"."moderation_actions"
+    ADD CONSTRAINT "moderation_actions_report_id_fkey" FOREIGN KEY ("report_id") REFERENCES "public"."content_reports"("id");
+
+
+
 ALTER TABLE ONLY "public"."newsletter_dispatches"
     ADD CONSTRAINT "newsletter_dispatches_author_id_fkey" FOREIGN KEY ("author_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
@@ -2521,6 +2608,11 @@ ALTER TABLE ONLY "public"."payment_subscriptions"
 
 ALTER TABLE ONLY "public"."payment_subscriptions"
     ADD CONSTRAINT "payment_subscriptions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."payout_requests"
+    ADD CONSTRAINT "payout_requests_processed_by_fkey" FOREIGN KEY ("processed_by") REFERENCES "public"."profiles"("id");
 
 
 
@@ -2780,11 +2872,7 @@ CREATE POLICY "Anyone can insert telemetry" ON "public"."telemetry_events" FOR I
 
 
 
-CREATE POLICY "Anyone can submit reports" ON "public"."content_reports" FOR INSERT WITH CHECK (true);
-
-
-
-CREATE POLICY "Anyone can subscribe" ON "public"."author_subscribers" FOR INSERT WITH CHECK (true);
+CREATE POLICY "Anyone can subscribe" ON "public"."author_subscribers" FOR INSERT WITH CHECK ((("subscriber_id" IS NULL) OR ("subscriber_id" = ( SELECT "auth"."uid"() AS "uid"))));
 
 
 
@@ -2906,10 +2994,6 @@ CREATE POLICY "Members can view merge requests" ON "public"."branch_merge_reques
 
 
 
-CREATE POLICY "Members viewable by org members" ON "public"."org_members" FOR SELECT USING (true);
-
-
-
 CREATE POLICY "Org admins can manage invites" ON "public"."org_invites" USING ((EXISTS ( SELECT 1
    FROM "public"."org_members"
   WHERE (("org_members"."org_id" = "org_invites"."org_id") AND ("org_members"."user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ("org_members"."role" = 'admin'::"text"))))) WITH CHECK ((EXISTS ( SELECT 1
@@ -2921,10 +3005,6 @@ CREATE POLICY "Org admins can manage invites" ON "public"."org_invites" USING ((
 CREATE POLICY "Org members can read workspaces" ON "public"."org_workspaces" FOR SELECT USING ((EXISTS ( SELECT 1
    FROM "public"."org_members"
   WHERE (("org_members"."org_id" = "org_workspaces"."org_id") AND ("org_members"."user_id" = ( SELECT "auth"."uid"() AS "uid"))))));
-
-
-
-CREATE POLICY "Org subscriptions viewable by owner" ON "public"."org_subscriptions" FOR SELECT USING (true);
 
 
 
@@ -3036,7 +3116,7 @@ CREATE POLICY "Studio subscriptions viewable by subscriber" ON "public"."studio_
 
 
 
-CREATE POLICY "Subscribers can unsubscribe" ON "public"."author_subscribers" FOR DELETE USING (((("auth"."uid"() IS NOT NULL) AND ("auth"."uid"() = "subscriber_id")) OR ("auth"."uid"() = "author_id")));
+CREATE POLICY "Subscribers can unsubscribe" ON "public"."author_subscribers" FOR DELETE USING ((((( SELECT "auth"."uid"() AS "uid") IS NOT NULL) AND (( SELECT "auth"."uid"() AS "uid") = "subscriber_id")) OR (( SELECT "auth"."uid"() AS "uid") = "author_id")));
 
 
 
@@ -3073,7 +3153,7 @@ CREATE POLICY "Unified permissive update" ON "public"."content_objects" FOR UPDA
 
 
 
-CREATE POLICY "Users can claim rewards" ON "public"."user_reward_claims" FOR INSERT WITH CHECK (("auth"."uid"() = "user_id"));
+CREATE POLICY "Users can claim rewards" ON "public"."user_reward_claims" FOR INSERT WITH CHECK ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
 
 
 
@@ -3081,9 +3161,9 @@ CREATE POLICY "Users can create their own recommendations" ON "public"."recommen
 
 
 
-CREATE POLICY "Users can create versions of pieces they own" ON "public"."piece_versions" FOR INSERT WITH CHECK ((("author_id" = "auth"."uid"()) OR ("piece_id" IN ( SELECT "piece_coauthors"."piece_id"
+CREATE POLICY "Users can create versions of pieces they own" ON "public"."piece_versions" FOR INSERT WITH CHECK ((("author_id" = ( SELECT "auth"."uid"() AS "uid")) OR ("piece_id" IN ( SELECT "piece_coauthors"."piece_id"
    FROM "public"."piece_coauthors"
-  WHERE ("piece_coauthors"."user_id" = "auth"."uid"())))));
+  WHERE ("piece_coauthors"."user_id" = ( SELECT "auth"."uid"() AS "uid"))))));
 
 
 
@@ -3091,15 +3171,19 @@ CREATE POLICY "Users can delete follows" ON "public"."follows" FOR DELETE USING 
 
 
 
+CREATE POLICY "Users can delete their own claps" ON "public"."piece_claps" FOR DELETE USING ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
+
+
+
 CREATE POLICY "Users can delete their own recommendations" ON "public"."recommendations" FOR DELETE USING ((( SELECT "auth"."uid"() AS "uid") = "recommender_id"));
 
 
 
-CREATE POLICY "Users can delete their own roles" ON "public"."user_roles" FOR DELETE USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+CREATE POLICY "Users can delete their own versions" ON "public"."piece_versions" FOR DELETE USING (("author_id" = ( SELECT "auth"."uid"() AS "uid")));
 
 
 
-CREATE POLICY "Users can delete their own versions" ON "public"."piece_versions" FOR DELETE USING (("author_id" = "auth"."uid"()));
+CREATE POLICY "Users can delete their own votes" ON "public"."piece_response_votes" FOR DELETE USING ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
 
 
 
@@ -3115,19 +3199,19 @@ CREATE POLICY "Users can insert own payout requests" ON "public"."ad_payout_requ
 
 
 
+CREATE POLICY "Users can insert their own claps" ON "public"."piece_claps" FOR INSERT WITH CHECK ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
+
+
+
 CREATE POLICY "Users can insert their own dispatches" ON "public"."newsletter_dispatches" FOR INSERT WITH CHECK ((( SELECT "auth"."uid"() AS "uid") = "author_id"));
 
 
 
-CREATE POLICY "Users can insert their own roles" ON "public"."user_roles" FOR INSERT WITH CHECK (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+CREATE POLICY "Users can insert their own votes" ON "public"."piece_response_votes" FOR INSERT WITH CHECK ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
 
 
 
 CREATE POLICY "Users can manage their own annotations" ON "public"."reader_annotations" USING ((( SELECT "auth"."uid"() AS "uid") = "user_id")) WITH CHECK ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
-
-
-
-CREATE POLICY "Users can manage their own claps" ON "public"."piece_claps" USING ((( SELECT "auth"."uid"() AS "uid") = "user_id")) WITH CHECK ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
 
 
 
@@ -3136,10 +3220,6 @@ CREATE POLICY "Users can manage their own highlights" ON "public"."reader_highli
 
 
 CREATE POLICY "Users can manage their own progress" ON "public"."collection_progress" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
-
-
-
-CREATE POLICY "Users can manage their own votes" ON "public"."piece_response_votes" USING (("auth"."uid"() = "user_id")) WITH CHECK (("auth"."uid"() = "user_id"));
 
 
 
@@ -3159,7 +3239,15 @@ CREATE POLICY "Users can update own profile" ON "public"."profiles" FOR UPDATE U
 
 
 
+CREATE POLICY "Users can update their own claps" ON "public"."piece_claps" FOR UPDATE USING ((( SELECT "auth"."uid"() AS "uid") = "user_id")) WITH CHECK ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
+
+
+
 CREATE POLICY "Users can update their own notifications" ON "public"."notifications" FOR UPDATE USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+CREATE POLICY "Users can update their own votes" ON "public"."piece_response_votes" FOR UPDATE USING ((( SELECT "auth"."uid"() AS "uid") = "user_id")) WITH CHECK ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
 
 
 
@@ -3187,7 +3275,7 @@ CREATE POLICY "Users can view own payout requests" ON "public"."ad_payout_reques
 
 
 
-CREATE POLICY "Users can view their own claims" ON "public"."user_reward_claims" FOR SELECT USING (("auth"."uid"() = "user_id"));
+CREATE POLICY "Users can view their own claims" ON "public"."user_reward_claims" FOR SELECT USING ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
 
 
 
@@ -3207,13 +3295,13 @@ CREATE POLICY "Users can view their own roles" ON "public"."user_roles" FOR SELE
 
 
 
-CREATE POLICY "Users can view their own subscribers" ON "public"."author_subscribers" FOR SELECT USING (("auth"."uid"() = "author_id"));
+CREATE POLICY "Users can view their own subscribers" ON "public"."author_subscribers" FOR SELECT USING ((( SELECT "auth"."uid"() AS "uid") = "author_id"));
 
 
 
-CREATE POLICY "Users can view versions of pieces they own" ON "public"."piece_versions" FOR SELECT USING ((("author_id" = "auth"."uid"()) OR ("piece_id" IN ( SELECT "piece_coauthors"."piece_id"
+CREATE POLICY "Users can view versions of pieces they own" ON "public"."piece_versions" FOR SELECT USING ((("author_id" = ( SELECT "auth"."uid"() AS "uid")) OR ("piece_id" IN ( SELECT "piece_coauthors"."piece_id"
    FROM "public"."piece_coauthors"
-  WHERE ("piece_coauthors"."user_id" = "auth"."uid"())))));
+  WHERE ("piece_coauthors"."user_id" = ( SELECT "auth"."uid"() AS "uid"))))));
 
 
 
@@ -3253,19 +3341,7 @@ ALTER TABLE "public"."bundles" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."collection_items" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "collection_items_delete" ON "public"."collection_items" FOR DELETE USING ((( SELECT "auth"."uid"() AS "uid") IS NOT NULL));
-
-
-
-CREATE POLICY "collection_items_insert" ON "public"."collection_items" FOR INSERT WITH CHECK ((( SELECT "auth"."uid"() AS "uid") IS NOT NULL));
-
-
-
 CREATE POLICY "collection_items_read" ON "public"."collection_items" FOR SELECT USING (true);
-
-
-
-CREATE POLICY "collection_items_update" ON "public"."collection_items" FOR UPDATE USING ((( SELECT "auth"."uid"() AS "uid") IS NOT NULL));
 
 
 
@@ -3363,19 +3439,7 @@ CREATE POLICY "debate_rooms_update" ON "public"."debate_rooms" FOR UPDATE USING 
 ALTER TABLE "public"."earnings_ledger" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "earnings_ledger_delete" ON "public"."earnings_ledger" FOR DELETE USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
-
-
-
-CREATE POLICY "earnings_ledger_insert" ON "public"."earnings_ledger" FOR INSERT WITH CHECK (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
-
-
-
-CREATE POLICY "earnings_ledger_read" ON "public"."earnings_ledger" FOR SELECT USING (true);
-
-
-
-CREATE POLICY "earnings_ledger_update" ON "public"."earnings_ledger" FOR UPDATE USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+CREATE POLICY "earnings_ledger_read" ON "public"."earnings_ledger" FOR SELECT USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
 
 
 
@@ -3391,25 +3455,24 @@ ALTER TABLE "public"."insight_points" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."leads" ENABLE ROW LEVEL SECURITY;
 
 
+CREATE POLICY "leads_no_client_access" ON "public"."leads" TO "authenticated", "anon" USING (false) WITH CHECK (false);
+
+
+
 ALTER TABLE "public"."membership_tiers" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."memberships" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "memberships_delete" ON "public"."memberships" FOR DELETE USING ((("author_id" = ( SELECT "auth"."uid"() AS "uid")) OR ("user_id" = ( SELECT "auth"."uid"() AS "uid"))));
+CREATE POLICY "memberships_read" ON "public"."memberships" FOR SELECT USING ((("author_id" = ( SELECT "auth"."uid"() AS "uid")) OR ("user_id" = ( SELECT "auth"."uid"() AS "uid"))));
 
 
 
-CREATE POLICY "memberships_insert" ON "public"."memberships" FOR INSERT WITH CHECK ((("author_id" = ( SELECT "auth"."uid"() AS "uid")) OR ("user_id" = ( SELECT "auth"."uid"() AS "uid"))));
+ALTER TABLE "public"."moderation_actions" ENABLE ROW LEVEL SECURITY;
 
 
-
-CREATE POLICY "memberships_read" ON "public"."memberships" FOR SELECT USING (true);
-
-
-
-CREATE POLICY "memberships_update" ON "public"."memberships" FOR UPDATE USING ((("author_id" = ( SELECT "auth"."uid"() AS "uid")) OR ("user_id" = ( SELECT "auth"."uid"() AS "uid"))));
+CREATE POLICY "moderation_actions_no_client_access" ON "public"."moderation_actions" TO "authenticated", "anon" USING (false) WITH CHECK (false);
 
 
 
@@ -3422,26 +3485,20 @@ ALTER TABLE "public"."notifications" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."org_invites" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "org_invites_delete" ON "public"."org_invites" FOR DELETE USING ((( SELECT "auth"."uid"() AS "uid") IS NOT NULL));
-
-
-
-CREATE POLICY "org_invites_insert" ON "public"."org_invites" FOR INSERT WITH CHECK ((( SELECT "auth"."uid"() AS "uid") IS NOT NULL));
-
-
-
-CREATE POLICY "org_invites_read" ON "public"."org_invites" FOR SELECT USING (true);
-
-
-
-CREATE POLICY "org_invites_update" ON "public"."org_invites" FOR UPDATE USING ((( SELECT "auth"."uid"() AS "uid") IS NOT NULL));
-
-
-
 ALTER TABLE "public"."org_members" ENABLE ROW LEVEL SECURITY;
 
 
+CREATE POLICY "org_members_read_own" ON "public"."org_members" FOR SELECT USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
 ALTER TABLE "public"."org_subscriptions" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "org_subscriptions_read_admin" ON "public"."org_subscriptions" FOR SELECT USING (("org_id" IN ( SELECT "org_members"."org_id"
+   FROM "public"."org_members"
+  WHERE (("org_members"."user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ("org_members"."role" = ANY (ARRAY['owner'::"text", 'admin'::"text"]))))));
+
 
 
 ALTER TABLE "public"."org_workspaces" ENABLE ROW LEVEL SECURITY;
@@ -3487,6 +3544,13 @@ CREATE POLICY "piece_coauthors_update" ON "public"."piece_coauthors" FOR UPDATE 
 
 
 ALTER TABLE "public"."piece_response_votes" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."piece_responses" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "piece_responses_read" ON "public"."piece_responses" FOR SELECT USING (true);
+
 
 
 ALTER TABLE "public"."piece_versions" ENABLE ROW LEVEL SECURITY;
@@ -3550,19 +3614,7 @@ CREATE POLICY "saves_update" ON "public"."saves" FOR UPDATE USING (("user_id" = 
 ALTER TABLE "public"."sponsorships" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "sponsorships_delete" ON "public"."sponsorships" FOR DELETE USING ((( SELECT "auth"."uid"() AS "uid") IS NOT NULL));
-
-
-
-CREATE POLICY "sponsorships_insert" ON "public"."sponsorships" FOR INSERT WITH CHECK ((( SELECT "auth"."uid"() AS "uid") IS NOT NULL));
-
-
-
 CREATE POLICY "sponsorships_read" ON "public"."sponsorships" FOR SELECT USING (true);
-
-
-
-CREATE POLICY "sponsorships_update" ON "public"."sponsorships" FOR UPDATE USING ((( SELECT "auth"."uid"() AS "uid") IS NOT NULL));
 
 
 
@@ -4098,8 +4150,7 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."handle_follow_stats"() TO "anon";
-GRANT ALL ON FUNCTION "public"."handle_follow_stats"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."handle_follow_stats"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."handle_follow_stats"() TO "service_role";
 
 
@@ -4109,14 +4160,12 @@ GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."handle_new_user_stats"() TO "anon";
-GRANT ALL ON FUNCTION "public"."handle_new_user_stats"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."handle_new_user_stats"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."handle_new_user_stats"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."handle_piece_written"() TO "anon";
-GRANT ALL ON FUNCTION "public"."handle_piece_written"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."handle_piece_written"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."handle_piece_written"() TO "service_role";
 
 
@@ -4319,6 +4368,12 @@ GRANT ALL ON TABLE "public"."memberships" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."moderation_actions" TO "anon";
+GRANT ALL ON TABLE "public"."moderation_actions" TO "authenticated";
+GRANT ALL ON TABLE "public"."moderation_actions" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."newsletter_dispatches" TO "anon";
 GRANT ALL ON TABLE "public"."newsletter_dispatches" TO "authenticated";
 GRANT ALL ON TABLE "public"."newsletter_dispatches" TO "service_role";
@@ -4403,9 +4458,89 @@ GRANT ALL ON TABLE "public"."piece_versions" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."profiles" TO "anon";
-GRANT ALL ON TABLE "public"."profiles" TO "authenticated";
+GRANT INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE "public"."profiles" TO "anon";
+GRANT INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE "public"."profiles" TO "authenticated";
 GRANT ALL ON TABLE "public"."profiles" TO "service_role";
+
+
+
+GRANT SELECT("id") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("id") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("handle") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("handle") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("display_name") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("display_name") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("bio") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("bio") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("avatar_url") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("avatar_url") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("created_at") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("created_at") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("updated_at") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("updated_at") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("ads_opt_in") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("ads_opt_in") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("ads_preferred_domains") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("ads_preferred_domains") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("plan") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("plan") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("byok_provider") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("byok_provider") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("byok_model") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("byok_model") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("xp") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("xp") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("level") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("level") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("credits") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("credits") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("studio_credit_until") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("studio_credit_until") ON TABLE "public"."profiles" TO "authenticated";
 
 
 
