@@ -394,10 +394,13 @@ export function ReaderActions({
 
     setEli5Loading(true)
     try {
-      await canUseAISummary()
-      // If not allowed, we could prompt for credits, but for now we'll just check
-      // generateModeVariant does rate-limit checks if API key is not present.
-      
+      const allowed = await canUseAISummary()
+      if (!allowed) {
+        toast.error("AI summaries need a Studio plan or accessibility access.")
+        setEli5Open(false)
+        return
+      }
+
       let fullText = ""
       if (blocks && blocks.length) {
         fullText = blocks.map(b => textOf(b.content)).join(" ").trim()

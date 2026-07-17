@@ -319,12 +319,14 @@ export async function updatePiece(args: { data?: any } = {}) {
               }))
             )
 
-            // Get emails from auth.users using admin client
-            const { data: users } = await supabase.auth.admin.listUsers()
-            // In a real prod with many users we'd use a better query, but listUsers covers local dev
-            const recipientEmails = (users.users || [])
-              .filter((u) => followerIds.includes(u.id) && u.email)
-              .map((u) => u.email!)
+            // Followers + guest email subscribers (paginated + deduped).
+            const { getAuthorRecipientEmails } = await import(
+              "@/lib/newsletter-recipients"
+            )
+            const recipientEmails = await getAuthorRecipientEmails(
+              supabase,
+              context.userId!
+            )
 
             if (recipientEmails.length > 0) {
               const { sendPublishEmail } = await import("@/lib/email")

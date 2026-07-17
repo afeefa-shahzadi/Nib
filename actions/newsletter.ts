@@ -40,24 +40,11 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
   const pieceUrl = `${appUrl}/u/${authorHandle}/${piece.slug}`
 
-  // Fetch audience (emails of followers)
-  const { data: followers } = await supabase
-    .from("follows")
-    .select("follower_id")
-    .eq("author_id", user.id)
-
-  const followerIds = new Set(
-    (followers ?? []).map((f: { follower_id: string }) => f.follower_id)
+  // Fetch audience: followers + guest email subscribers.
+  const { getAuthorRecipientEmails } = await import(
+    "@/lib/newsletter-recipients"
   )
-  // ponytail: listUsers pages at 50 by default; move follower emails onto
-  // profiles or a proper join once audiences outgrow this
-  const { data: users } = await supabase.auth.admin.listUsers({
-    perPage: 1000,
-  })
-  const recipientEmails = (users?.users ?? [])
-    .filter((u) => followerIds.has(u.id) && u.email)
-    .map((u) => u.email!)
-
+  const recipientEmails = await getAuthorRecipientEmails(supabase, user.id)
   const recipientsCount = recipientEmails.length
 
   // Render the email template to HTML string

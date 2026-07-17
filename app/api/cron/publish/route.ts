@@ -86,12 +86,14 @@ export async function GET(request: Request) {
         )
 
         if (followerIds.length > 0) {
-          // Get emails from auth.users using admin client
-          const { data: users } = await supabaseAdmin.auth.admin.listUsers()
-
-          const recipientEmails = (users.users || [])
-            .filter((u) => followerIds.includes(u.id) && u.email)
-            .map((u) => u.email!)
+          // Followers + guest email subscribers (paginated + deduped).
+          const { getAuthorRecipientEmails } = await import(
+            "@/lib/newsletter-recipients"
+          )
+          const recipientEmails = await getAuthorRecipientEmails(
+            supabaseAdmin,
+            piece.author_id
+          )
 
           if (recipientEmails.length > 0 && authorDetails) {
             await sendPublishEmail({
