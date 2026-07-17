@@ -148,14 +148,14 @@ export async function getOrgDetail(args: { data?: any } = {}) {
     data: { org_id: string }
     context: ActionContext
   }) => {
-    const { error: callerError } = await context.supabase
+    const { data: caller } = await context.supabase
       .from("org_members")
       .select("role")
       .eq("org_id", data.org_id)
       .eq("user_id", context.userId!)
-      .single()
-      
-    if (callerError) console.error("[getOrgDetail] caller error:", callerError)
+      .maybeSingle()
+    // Only members may read org details (member list, invite tokens).
+    if (!caller) throw new Error("Not authorized")
 
     const { data: org } = await context.supabase
       .from("organizations")
