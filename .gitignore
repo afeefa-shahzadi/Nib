@@ -34,3 +34,11 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# generated reports & scratch
+/playwright-report/
+/test-results/
+loc.txt
+.md
+db_schema.sql
+/image*.png
