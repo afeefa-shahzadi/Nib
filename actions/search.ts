@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
+import { excludeNsfw } from "@/lib/nsfw"
 import { embed } from "ai"
 import { createMistral } from "@ai-sdk/mistral"
 
@@ -33,11 +34,13 @@ export async function searchPieces(args: { data?: any } = {}) {
     }> = []
 
     if (tsq) {
-      const { data: ftsData, error } = await supabaseAdmin
-        .from("content_objects")
-        .select("id, title, slug, summary, author_id, published_at")
-        .eq("status", "published")
-        .eq("visibility", "public")
+      const { data: ftsData, error } = await excludeNsfw(
+        supabaseAdmin
+          .from("content_objects")
+          .select("id, title, slug, summary, author_id, published_at")
+          .eq("status", "published")
+          .eq("visibility", "public")
+      )
         .textSearch("search_tsv", tsq, { config: "english" })
         .order("published_at", { ascending: false })
         .limit(30)
@@ -46,11 +49,13 @@ export async function searchPieces(args: { data?: any } = {}) {
 
     // Fallback / supplement with ilike on title
     if (rows.length < 10) {
-      const { data: ilikeData } = await supabaseAdmin
-        .from("content_objects")
-        .select("id, title, slug, summary, author_id, published_at")
-        .eq("status", "published")
-        .eq("visibility", "public")
+      const { data: ilikeData } = await excludeNsfw(
+        supabaseAdmin
+          .from("content_objects")
+          .select("id, title, slug, summary, author_id, published_at")
+          .eq("status", "published")
+          .eq("visibility", "public")
+      )
         .ilike("title", `%${q.replace(/[%_]/g, "")}%`)
         .order("published_at", { ascending: false })
         .limit(30)
@@ -132,12 +137,14 @@ export async function semanticSearchBlocks(args: { data?: any } = {}) {
       )
     )
     const { data: pieces } = pieceIds.length
-      ? await supabaseAdmin
-          .from("content_objects")
-          .select("id, title, slug, author_id")
-          .in("id", pieceIds)
-          .eq("status", "published")
-          .eq("visibility", "public")
+      ? await excludeNsfw(
+          supabaseAdmin
+            .from("content_objects")
+            .select("id, title, slug, author_id")
+            .in("id", pieceIds)
+            .eq("status", "published")
+            .eq("visibility", "public")
+        )
       : { data: [] }
 
     const pmap = new Map((pieces ?? []).map((p: { id: string }) => [p.id, p]))

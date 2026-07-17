@@ -243,10 +243,28 @@ export function ReaderBody({
                 </div>
               </div>
             )}
+            {isPremiumBlocked && !isNsfwBlocked && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center">
+                <Lock className="h-5 w-5 text-muted-foreground" />
+                <p className="mt-2 text-sm font-medium text-foreground">
+                  Premium content
+                </p>
+                {onUnlock && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3 pointer-events-auto"
+                    onClick={onUnlock}
+                  >
+                    Unlock
+                  </Button>
+                )}
+              </div>
+            )}
             <div className={
-              isNsfwBlocked 
-                ? "pointer-events-none opacity-10" 
-                : isPremiumBlocked 
+              isNsfwBlocked
+                ? "pointer-events-none opacity-10"
+                : isPremiumBlocked
                   ? "pointer-events-none blur-xs opacity-40 select-none transition-all duration-500" 
                   : ""
             }>

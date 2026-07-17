@@ -1,19 +1,22 @@
 import { createAdminClient } from "@/lib/supabase/server"
+import { excludeNsfw } from "@/lib/nsfw"
 
 export const dynamic = "force-dynamic"
 
 export async function GET() {
   const supabase = await createAdminClient()
 
-  const { data: pieces } = await supabase
-    .from("content_objects")
-    .select(
-      "title, summary, slug, published_at, profiles!inner(handle, display_name)"
-    )
-    .eq("status", "published")
-    .eq("visibility", "public")
-    .order("published_at", { ascending: false })
-    .limit(50)
+  const { data: pieces } = await excludeNsfw(
+    supabase
+      .from("content_objects")
+      .select(
+        "title, summary, slug, published_at, profiles!inner(handle, display_name)"
+      )
+      .eq("status", "published")
+      .eq("visibility", "public")
+      .order("published_at", { ascending: false })
+      .limit(50)
+  )
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
 

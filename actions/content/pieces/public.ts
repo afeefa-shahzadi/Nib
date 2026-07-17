@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
+import { excludeNsfw } from "@/lib/nsfw"
 import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess } from "../helpers"
 
 // ---------- PUBLIC: list latest published pieces ----------
@@ -9,13 +10,15 @@ export async function listPublishedPieces() {
   await supabaseAdmin.auth.getUser()
 
   const __handler = async () => {
-    const { data, error } = await supabaseAdmin
-      .from("content_objects")
-      .select("id, title, slug, summary, tags, published_at, author_id")
-      .eq("status", "published")
-      .eq("visibility", "public")
-      .order("published_at", { ascending: false })
-      .limit(24)
+    const { data, error } = await excludeNsfw(
+      supabaseAdmin
+        .from("content_objects")
+        .select("id, title, slug, summary, tags, published_at, author_id")
+        .eq("status", "published")
+        .eq("visibility", "public")
+        .order("published_at", { ascending: false })
+        .limit(24)
+    )
     if (error) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
@@ -181,13 +184,15 @@ export async function getAuthorByHandle(args: { data?: any } = {}) {
       throw new Error("Request failed. Please try again.")
     }
     if (!author) return null
-    const { data: pieces } = await supabaseAdmin
-      .from("content_objects")
-      .select("id, title, slug, summary, tags, published_at")
-      .eq("author_id", author.id)
-      .eq("status", "published")
-      .eq("visibility", "public")
-      .order("published_at", { ascending: false })
+    const { data: pieces } = await excludeNsfw(
+      supabaseAdmin
+        .from("content_objects")
+        .select("id, title, slug, summary, tags, published_at")
+        .eq("author_id", author.id)
+        .eq("status", "published")
+        .eq("visibility", "public")
+        .order("published_at", { ascending: false })
+    )
     const { data: tiers } = await supabaseAdmin
       .from("membership_tiers")
       .select("id, name, description, price_cents, perks")
@@ -226,13 +231,15 @@ export async function getRelatedPieces(args: { data?: any } = {}) {
         typeById.set(r.from_object_id, r.type)
     }
     if (ids.size === 0) return []
-    const { data: pieces } = await supabaseAdmin
-      .from("content_objects")
-      .select("id, title, slug, summary, author_id")
-      .in("id", Array.from(ids))
-      .eq("status", "published")
-      .eq("visibility", "public")
-      .limit(12)
+    const { data: pieces } = await excludeNsfw(
+      supabaseAdmin
+        .from("content_objects")
+        .select("id, title, slug, summary, author_id")
+        .in("id", Array.from(ids))
+        .eq("status", "published")
+        .eq("visibility", "public")
+        .limit(12)
+    )
     const authorIds = Array.from(
       new Set((pieces ?? []).map((p) => p.author_id))
     )

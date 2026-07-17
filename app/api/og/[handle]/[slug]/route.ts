@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
+import { excludeNsfw } from "@/lib/nsfw"
 
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -42,14 +43,16 @@ export async function GET(
     .maybeSingle()
   if (!author) return new Response("Not found", { status: 404 })
 
-  const { data: piece } = await supabaseAdmin
-    .from("content_objects")
-    .select("title, summary")
-    .eq("author_id", author.id)
-    .eq("slug", slug)
-    .eq("status", "published")
-    .eq("visibility", "public")
-    .maybeSingle()
+  // NSFW pieces get no OG preview (title/summary would leak into embeds).
+  const { data: piece } = await excludeNsfw(
+    supabaseAdmin
+      .from("content_objects")
+      .select("title, summary")
+      .eq("author_id", author.id)
+      .eq("slug", slug)
+      .eq("status", "published")
+      .eq("visibility", "public")
+  ).maybeSingle()
   if (!piece) return new Response("Not found", { status: 404 })
 
   const titleLines = wrap(piece.title, 32, 3)

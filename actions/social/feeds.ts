@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
+import { excludeNsfw } from "@/lib/nsfw"
 import { ActionContext } from "@/lib/types/actions"
 
 // ---------- FEED ----------
@@ -45,9 +46,9 @@ export async function getFollowingFeed() {
       .limit(50)
       
     if (!nsfwEnabled || !isAdult) {
-      query = query.neq("is_nsfw", true)
+      query = excludeNsfw(query)
     }
-    
+
     const { data: pieces } = await query
     const { data: profs } = await supabaseAdmin
       .from("profiles")
@@ -90,34 +91,18 @@ export async function getDiscoverFeed(args: { data?: any } = {}) {
   await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data?: { tag?: string; q?: string } }) => {
-    let nsfwEnabled = false
-    let isAdult = false
-    const { data: auth } = await supabaseAdmin.auth.getUser()
-    if (auth?.user) {
-      const { data: profile } = await supabaseAdmin
-        .from("profiles")
-        .select("nsfw_enabled, date_of_birth")
-        .eq("id", auth.user.id)
-        .single()
-      nsfwEnabled = profile?.nsfw_enabled === true
-      if (profile?.date_of_birth) {
-        const dob = new Date(profile.date_of_birth)
-        const age = new Date().getFullYear() - dob.getFullYear()
-        isAdult = age >= 18
-      }
-    }
-
-    let query = supabaseAdmin
-      .from("content_objects")
-      .select("id, title, slug, summary, tags, published_at, author_id, cover_image_url, is_nsfw")
-      .eq("status", "published")
-      .eq("visibility", "public")
-      .order("published_at", { ascending: false })
-      .limit(50)
-
-    if (!nsfwEnabled || !isAdult) {
-      query = query.neq("is_nsfw", true)
-    }
+    // §3.5: discover/trending is a public discovery surface — NSFW is excluded
+    // unconditionally, regardless of viewer opt-in (opt-in only applies to the
+    // followed-authors feed above).
+    let query = excludeNsfw(
+      supabaseAdmin
+        .from("content_objects")
+        .select("id, title, slug, summary, tags, published_at, author_id, cover_image_url, is_nsfw")
+        .eq("status", "published")
+        .eq("visibility", "public")
+        .order("published_at", { ascending: false })
+        .limit(50)
+    )
 
     if (data?.tag) query = query.contains("tags", [data.tag])
 

@@ -1,5 +1,6 @@
 import { MetadataRoute } from "next"
 import { createAdminClient } from "@/lib/supabase/server"
+import { excludeNsfw } from "@/lib/nsfw"
 
 export const dynamic = "force-dynamic"
 
@@ -7,11 +8,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createAdminClient()
 
   // Get all published pieces
-  const { data: pieces } = await supabase
-    .from("content_objects")
-    .select("slug, published_at, profiles!inner(handle)")
-    .eq("status", "published")
-    .eq("visibility", "public")
+  const { data: pieces } = await excludeNsfw(
+    supabase
+      .from("content_objects")
+      .select("slug, published_at, profiles!inner(handle)")
+      .eq("status", "published")
+      .eq("visibility", "public")
+  )
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
 

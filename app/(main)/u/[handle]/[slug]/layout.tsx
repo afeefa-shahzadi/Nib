@@ -10,6 +10,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const data = await getPieceBySlug({ data: { slug } })
     if (!data) return { title: "Mycelium" }
+    // Don't leak NSFW title/summary into OG tags scraped by embeds/crawlers.
+    if (data.piece.is_nsfw)
+      return { title: "Mycelium", robots: { index: false } }
     return {
       title: `${data.piece.title} — Mycelium`,
       description: data.piece.summary ?? undefined,
@@ -39,7 +42,7 @@ export default async function Layout({
   let jsonLd = null
   try {
     const data = await getPieceBySlug({ data: { slug } })
-    if (data) {
+    if (data && !data.piece.is_nsfw) {
       jsonLd = {
         "@context": "https://schema.org",
         "@type": "Article",

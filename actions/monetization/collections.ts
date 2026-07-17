@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
+import { excludeNsfw } from "@/lib/nsfw"
 import { ActionContext } from "@/lib/types/actions"
 import { awardAnnotationUpvotePoints } from "@/actions/gamification"
 
@@ -275,12 +276,14 @@ export async function getCollection(args: { data?: any } = {}) {
       (i: { content_object_id: string }) => i.content_object_id
     )
     const { data: pieces } = ids.length
-      ? await supabaseAdmin
-          .from("content_objects")
-          .select("id, title, slug, summary, author_id, published_at, tags")
-          .in("id", ids)
-          .eq("status", "published")
-          .eq("visibility", "public")
+      ? await excludeNsfw(
+          supabaseAdmin
+            .from("content_objects")
+            .select("id, title, slug, summary, author_id, published_at, tags")
+            .in("id", ids)
+            .eq("status", "published")
+            .eq("visibility", "public")
+        )
       : { data: [] }
     const { data: curator } = await supabaseAdmin
       .from("profiles")

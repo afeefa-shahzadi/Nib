@@ -4,6 +4,7 @@ import { createHmac, timingSafeEqual } from "crypto"
 import { createAdminClient } from "@/lib/supabase/server"
 import { createClient } from "@supabase/supabase-js"
 import { ActionContext } from "@/lib/types/actions"
+import { assertBundleMonetizable, assertMonetizable } from "@/lib/nsfw"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
 
@@ -68,6 +69,7 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
         .single()
       if (!b) throw new Error("Bundle not found")
       resolvedAuthorId = b.author_id
+      await assertBundleMonetizable(supabaseAdmin, data.bundleId)
     } else if (data.kind === "piece") {
       if (!data.contentObjectId) throw new Error("contentObjectId required")
       const { data: p } = await supabaseAdmin
@@ -77,6 +79,7 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
         .single()
       if (!p) throw new Error("Piece not found")
       resolvedAuthorId = p.author_id
+      await assertMonetizable(supabaseAdmin, data.contentObjectId)
     } else {
       if (!data.authorId) throw new Error("authorId required")
       const { data: prof } = await supabaseAdmin
@@ -85,6 +88,9 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
         .eq("id", data.authorId)
         .single()
       if (!prof) throw new Error("Recipient not found")
+      // Tip pinned to a specific piece: same NSFW rule applies.
+      if (data.contentObjectId)
+        await assertMonetizable(supabaseAdmin, data.contentObjectId)
     }
 
     const order = (await rzFetch("/orders", {
