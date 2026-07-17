@@ -94,12 +94,12 @@ export function levelProgress(currentXp: number): number {
 }
 
 /**
- * Insight Points redemption rate: 10,000 IP = ₹100.
- * So 1 IP = 1 paise. Single source of truth for IP→money conversion.
+ * Insight Points redemption rate: 10,000 IP = ₹100 (₹10,000 = 10,000 paise),
+ * so 1 IP = 1 paise. Single source of truth for IP→money conversion.
  */
-export const IP_PER_100_RUPEES = 10_000
+export const PAISE_PER_IP = 1
 export function ipToPaise(points: number): number {
-  return Math.floor((points * 10_000) / IP_PER_100_RUPEES)
+  return Math.floor(points * PAISE_PER_IP)
 }
 
 /** Credit cost to restore a streak, scaled by length. */
