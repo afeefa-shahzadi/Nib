@@ -52,48 +52,28 @@ export async function POST(request: NextRequest) {
     if (event === "payment.captured" || event === "payment.failed") {
       const p = payload.payload.payment?.entity
       if (p?.order_id) {
-        await supabaseAdmin
-          .from("purchases")
-          .update({
-            razorpay_payment_id: p.id,
-            status: event === "payment.captured" ? "paid" : "failed",
-          })
-          .eq("razorpay_order_id", p.order_id)
-        const tipUpdate: Record<string, unknown> = {
-          razorpay_payment_id: p.id,
-          status: event === "payment.captured" ? "paid" : "failed",
-        }
-        
-        if (event === "payment.captured") {
-          const { data: tip } = await supabaseAdmin
-            .from("tips")
-            .select("author_id, sender_id, amount_paise")
+        if (event === "payment.failed") {
+          await supabaseAdmin
+            .from("purchases")
+            .update({ razorpay_payment_id: p.id, status: "failed" })
             .eq("razorpay_order_id", p.order_id)
-            .maybeSingle()
+            .eq("status", "created")
+        } else {
+          // Idempotent settlement: credits the creator's ledger and notifies
+          // them exactly once, whether the client confirm or this webhook wins
+          // the created->paid transition.
+          const { settlePaidPurchase } = await import(
+            "@/actions/monetization/payments"
+          )
+          await settlePaidPurchase(supabaseAdmin, p.order_id, p.id)
 
-          if (tip) {
-            const { calculateAuthorNetPaise } = await import("@/actions/monetization/payments")
-            tipUpdate.net_paise = await calculateAuthorNetPaise(tip.author_id, tip.amount_paise, "tip", supabaseAdmin)
-            await supabaseAdmin.from("notifications").insert({
-              user_id: tip.author_id,
-              type: "tip_received",
-              payload: {
-                sender_id: tip.sender_id,
-                amount_paise: tip.amount_paise,
-              },
-            })
-          }
-        }
-
-        await supabaseAdmin
-          .from("tips")
-          .update(tipUpdate)
-          .eq("razorpay_order_id", p.order_id)
-        if (event === "payment.captured") {
+          // Activate a boost if this order was for one (guarded so a webhook
+          // retry can't re-stamp the boost window).
           const { data: boost } = await supabaseAdmin
             .from("boosts")
             .select("id, duration_hours")
             .eq("razorpay_order_id", p.order_id)
+            .eq("status", "created")
             .maybeSingle()
           if (boost) {
             const starts = new Date()
@@ -109,6 +89,7 @@ export async function POST(request: NextRequest) {
                 ends_at: ends.toISOString(),
               })
               .eq("id", boost.id)
+              .eq("status", "created")
           }
         }
       }

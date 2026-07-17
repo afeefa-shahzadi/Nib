@@ -175,22 +175,19 @@ export async function verifyRazorpayPayment(args: { data?: any } = {}) {
     if (a.length !== b.length || !timingSafeEqual(a, b)) {
       throw new Error("Invalid payment signature")
     }
+    if (!context.userId) throw new Error("Unauthorized")
 
-    const serviceClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SECRET_KEY!,
-      { auth: { persistSession: false, autoRefreshToken: false } }
+    // Settle via the shared helper so the ledger credit + notification happen
+    // exactly once, regardless of whether this confirm or the webhook wins the
+    // created->paid transition.
+    const { settlePaidPurchase } = await import(
+      "@/actions/monetization/payments"
     )
-
-    const { error } = await serviceClient
-      .from("purchases")
-      .update({ razorpay_payment_id: data.razorpay_payment_id, status: "paid" })
-      .eq("razorpay_order_id", data.razorpay_order_id)
-      .eq("user_id", context.userId!)
-    if (error) {
-      console.error("[payments] verify payment failed", error)
-      throw new Error("Request failed. Please try again.")
-    }
+    await settlePaidPurchase(
+      supabaseAdmin,
+      data.razorpay_order_id,
+      data.razorpay_payment_id
+    )
 
     return { success: true }
   }

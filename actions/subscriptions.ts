@@ -36,7 +36,14 @@ async function rz(path: string, init: RequestInit = {}) {
 async function ensurePlan(name: string, amountPaise: number, currency: CurrencyCode) {
   const localAmount = getServerLocalAmount(amountPaise, currency, true)
   
-  const plans = (await rz("/plans?count=100")).catch(() => ({ items: [] })) as { items?: any[] }
+  // rz() already returns parsed JSON and throws on error; tolerate a plan-list
+  // failure by treating it as "no existing plans" and creating a fresh one.
+  let plans: { items?: any[] } = { items: [] }
+  try {
+    plans = (await rz("/plans?count=100")) as { items?: any[] }
+  } catch (err) {
+    console.error("[ensurePlan] plan list failed, creating new", err)
+  }
   const existing = plans.items?.find(
     (p) => p.item.name === name && p.item.amount === localAmount && p.item.currency === currency
   )

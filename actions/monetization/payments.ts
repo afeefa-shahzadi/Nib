@@ -481,13 +481,20 @@ export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
       .single()
     if (!spons) throw new Error("Sponsorship not found")
 
+    // Idempotency: a valid Razorpay signature is static and replayable. Only a
+    // sponsorship still "pending" may be activated + credited; anything already
+    // active/settled returns success without crediting again.
+    if (spons.status !== "pending") {
+      return { success: true, endsAt: spons.ends_at ?? null }
+    }
+
     // Active for 7 days
     const ends = new Date(Date.now() + 7 * 24 * 3600_000)
-    
+
     // 80% to author, 20% to platform
     const gross = spons.amount_paise
     const authorId = Array.isArray(spons.piece) ? spons.piece[0].author_id : spons.piece.author_id
-    
+
     // Determine net via dynamic rules
     const net = await calculateAuthorNetPaise(authorId, gross, "sponsorship", supabaseAdmin)
 
@@ -501,21 +508,31 @@ export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
       p_net: net,
     })
 
-    // If RPC doesn't exist, we do it sequentially
+    // If the RPC doesn't exist, do it sequentially. The update is gated on the
+    // pending->active transition and only credits the ledger when THIS call
+    // performed the transition, so concurrent/replayed calls can't double-credit.
     if (error && error.code === "42883") {
-      await supabaseAdmin.from("sponsorships").update({
-        razorpay_payment_id: data.razorpay_payment_id,
-        status: "active",
-        ends_at: ends.toISOString(),
-      }).eq("id", spons.id)
+      const { data: activated } = await supabaseAdmin
+        .from("sponsorships")
+        .update({
+          razorpay_payment_id: data.razorpay_payment_id,
+          status: "active",
+          ends_at: ends.toISOString(),
+        })
+        .eq("id", spons.id)
+        .eq("status", "pending")
+        .select("id")
+        .maybeSingle()
 
-      await supabaseAdmin.from("earnings_ledger").insert({
-        user_id: authorId,
-        source: "sponsorship",
-        gross_paise: gross,
-        net_paise: net,
-        status: "available",
-      })
+      if (activated) {
+        await supabaseAdmin.from("earnings_ledger").insert({
+          user_id: authorId,
+          source: "sponsorship",
+          gross_paise: gross,
+          net_paise: net,
+          status: "available",
+        })
+      }
     } else if (error) {
       throw new Error("Activation failed")
     }
@@ -645,12 +662,22 @@ export async function requestPayout(args: { data?: unknown } = {}) {
       throw new Error(`Minimum payout is ₹${MIN_PAYOUT_PAISE / 100}`)
     if (data.amountPaise > available)
       throw new Error(`Only ₹${(available / 100).toFixed(0)} available`)
+    // One open payout at a time. This app-level check is racy on its own; the
+    // partial unique index (migration 20260717000000) is what actually prevents
+    // two concurrent requests from both draining the same balance.
+    const hasOpen = (payouts ?? []).some(
+      (p: { status: string }) => p.status === "requested" || p.status === "processing"
+    )
+    if (hasOpen)
+      throw new Error("You already have a pending payout. Wait for it to settle.")
     const { error } = await supabaseAdmin.from("payout_requests").insert({
       user_id: context.userId!,
       amount_paise: data.amountPaise,
       status: "requested",
     })
     if (error) {
+      if (error.code === "23505")
+        throw new Error("You already have a pending payout. Wait for it to settle.")
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
     }
@@ -662,10 +689,54 @@ export async function requestPayout(args: { data?: unknown } = {}) {
   })
 }
 
+// Settle a one-time purchase (piece / bundle / tip) exactly once. Both the
+// client confirm (verifyRazorpayPayment) and the Razorpay webhook call this;
+// the gated created->paid transition guarantees only the first caller credits
+// the creator's ledger and sends the notification. Returns true if it settled.
+export async function settlePaidPurchase(
+  supabaseAdmin: SupabaseClient,
+  orderId: string,
+  paymentId: string
+): Promise<boolean> {
+  const { data: paid } = await supabaseAdmin
+    .from("purchases")
+    .update({ razorpay_payment_id: paymentId, status: "paid" })
+    .eq("razorpay_order_id", orderId)
+    .eq("status", "created")
+    .select("author_id, user_id, amount_paise, kind")
+    .maybeSingle()
+  if (!paid?.author_id) return false
+
+  const feeType = paid.kind === "tip" ? "tip" : "purchase"
+  const net = await calculateAuthorNetPaise(
+    paid.author_id,
+    paid.amount_paise,
+    feeType,
+    supabaseAdmin
+  )
+  await supabaseAdmin.from("earnings_ledger").insert({
+    user_id: paid.author_id,
+    source: paid.kind ?? "purchase",
+    gross_paise: paid.amount_paise,
+    net_paise: net,
+    status: "available",
+  })
+  await supabaseAdmin.from("notifications").insert({
+    user_id: paid.author_id,
+    type: paid.kind === "tip" ? "tip_received" : "sale",
+    payload: {
+      sender_id: paid.user_id,
+      amount_paise: paid.amount_paise,
+      kind: paid.kind ?? "purchase",
+    },
+  })
+  return true
+}
+
 export async function calculateAuthorNetPaise(
   authorId: string,
   grossPaise: number,
-  type: "tip" | "sponsorship",
+  type: "tip" | "sponsorship" | "purchase",
   supabaseAdmin: SupabaseClient
 ): Promise<number> {
   // 1. Check if user is a Studio subscriber
