@@ -1,27 +1,41 @@
 import nodemailer from "nodemailer"
 
-// Lazily initialized Ethereal transporter
+// Lazily initialized transporter: real SMTP when SMTP_HOST is set,
+// Ethereal test account otherwise (dev/preview).
 let transporter: nodemailer.Transporter | null = null
 
-async function getTransporter() {
+export async function getTransporter() {
   if (transporter) return transporter
 
-  // Generate test SMTP service account from ethereal.email
-  // This is a free service provided by Nodemailer for development/testing
-  const testAccount = await nodemailer.createTestAccount()
+  if (process.env.SMTP_HOST) {
+    const port = Number(process.env.SMTP_PORT ?? 587)
+    transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port,
+      secure: port === 465,
+      auth: process.env.SMTP_USER
+        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+        : undefined,
+    })
+    return transporter
+  }
 
+  const testAccount = await nodemailer.createTestAccount()
   transporter = nodemailer.createTransport({
     host: "smtp.ethereal.email",
     port: 587,
-    secure: false, // true for 465, false for other ports
+    secure: false,
     auth: {
-      user: testAccount.user, // generated ethereal user
-      pass: testAccount.pass, // generated ethereal password
+      user: testAccount.user,
+      pass: testAccount.pass,
     },
   })
 
   return transporter
 }
+
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
+const EMAIL_FROM = process.env.EMAIL_FROM ?? "noreply@mycelium.com"
 
 /**
  * Sends an email notification to subscribers when a new piece is published.
@@ -47,12 +61,12 @@ export async function sendPublishEmail({
   try {
     const t = await getTransporter()
 
-    const pieceUrl = `https://${authorHandle}.mycelium.com/${pieceSlug}`
+    const pieceUrl = `${APP_URL}/u/${authorHandle}/${pieceSlug}`
 
     // Send one email to multiple Bcc recipients (standard newsletter pattern)
     // Or send individual emails if personalization is needed. Here we Bcc.
     const info = await t.sendMail({
-      from: `"${authorName} on Mycelium" <noreply@mycelium.com>`,
+      from: `"${authorName} on Mycelium" <${EMAIL_FROM}>`,
       bcc: recipientEmails, // use bcc for subscribers
       subject: `New piece: ${pieceTitle}`,
       text: `${authorName} published a new piece.\n\n${pieceTitle}\n\n${pieceSummary}\n\nRead it here: ${pieceUrl}`,
@@ -103,10 +117,10 @@ export async function sendSubscriptionEmail({
   try {
     const t = await getTransporter()
 
-    const authorUrl = `https://${authorHandle}.mycelium.com`
+    const authorUrl = `${APP_URL}/u/${authorHandle}`
 
     const info = await t.sendMail({
-      from: `"${authorName} on Mycelium" <noreply@mycelium.com>`,
+      from: `"${authorName} on Mycelium" <${EMAIL_FROM}>`,
       to: recipientEmail,
       subject: `You are now subscribed to ${authorName}`,
       text: `Hi there,\n\nYou have successfully subscribed to ${authorName} (@${authorHandle}). You will now receive their latest pieces directly in your inbox.\n\nVisit their studio: ${authorUrl}`,
