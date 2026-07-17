@@ -232,7 +232,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: "How much is an Insight Point worth?",
-    a: "10 Insight Points = ₹1. Points are earned from quests and streak milestones — they convert directly into your withdrawable balance.",
+    a: "100 Insight Points = ₹1. Points are earned from quests and streak milestones — they convert directly into your withdrawable balance.",
   },
   {
     q: "What's the payout threshold?",
