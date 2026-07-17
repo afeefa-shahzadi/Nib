@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { useState, useEffect } from "react"
 import { subscribeToAuthor, markNewsletterModalSeen, getNewsletterModalSeen } from "@/actions/social"
+import { supabase } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import Link from "next/link"
 
@@ -24,6 +25,12 @@ export function SubscribeModal({ authorId, authorHandle, authorName, authorAvata
     let active = true
 
     const checkAndShow = async () => {
+      // This is a guest-capture modal ("Join Mycelium for free / Create account").
+      // Logged-in readers already have an account and get the inline SubscribeCard,
+      // so never auto-pop it over the article for them.
+      const { data: { session } } = await supabase.auth.getSession()
+      if (session?.user) return
+
       // 1. Check local storage (fast path for guests)
       const key = `seen_subscribe_${authorId}`
       if (localStorage.getItem(key)) return
