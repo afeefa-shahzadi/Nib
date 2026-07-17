@@ -37,15 +37,28 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
   const authorName = profiles?.display_name || "Author"
   const authorHandle = profiles?.handle || "author"
   const authorAvatar = profiles?.avatar_url || ""
-  const pieceUrl = `http://localhost:3000/u/${authorHandle}/${piece.slug}`
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
+  const pieceUrl = `${appUrl}/u/${authorHandle}/${piece.slug}`
 
   // Fetch audience (emails of followers)
   const { data: followers } = await supabase
     .from("follows")
     .select("follower_id")
-    .eq("following_id", user.id)
+    .eq("author_id", user.id)
 
-  const recipientsCount = followers?.length || 1
+  const followerIds = new Set(
+    (followers ?? []).map((f: { follower_id: string }) => f.follower_id)
+  )
+  // ponytail: listUsers pages at 50 by default; move follower emails onto
+  // profiles or a proper join once audiences outgrow this
+  const { data: users } = await supabase.auth.admin.listUsers({
+    perPage: 1000,
+  })
+  const recipientEmails = (users?.users ?? [])
+    .filter((u) => followerIds.has(u.id) && u.email)
+    .map((u) => u.email!)
+
+  const recipientsCount = recipientEmails.length
 
   // Render the email template to HTML string
   const html = await render(
@@ -64,22 +77,17 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
     return { success: true, html, subject, recipientsCount }
   }
 
-  // Create test account using Ethereal
-  const testAccount = await nodemailer.createTestAccount()
-  const transporter = nodemailer.createTransport({
-    host: "smtp.ethereal.email",
-    port: 587,
-    secure: false,
-    auth: {
-      user: testAccount.user,
-      pass: testAccount.pass,
-    },
-  })
+  if (recipientEmails.length === 0) {
+    return { success: false, error: "No followers with email addresses yet." }
+  }
+
+  const { getTransporter } = await import("@/lib/email")
+  const transporter = await getTransporter()
 
   // Send the email
   const info = await transporter.sendMail({
-    from: `"Mycelium" <noreply@mycelium.network>`,
-    to: "audience@example.com", // In a real app, we would query auth.users to get the emails of all followers
+    from: `"${authorName} on Mycelium" <${process.env.EMAIL_FROM ?? "noreply@mycelium.com"}>`,
+    bcc: recipientEmails,
     subject,
     html,
   })
