@@ -561,50 +561,35 @@ export async function getMyEarnings() {
 
   const __handler = async ({ context }: { context: ActionContext }) => {
     const { userId } = context
-    const [
-      { data: ledger },
-      { data: tipsIn },
-      { data: payouts },
-      { data: pts },
-    ] = await Promise.all([
-      supabaseAdmin
-        .from("earnings_ledger")
-        .select("source, gross_paise, net_paise, status, created_at")
-        .eq("user_id", userId!)
-        .order("created_at", { ascending: false })
-        .limit(100),
-      supabaseAdmin
-        .from("tips")
-        .select("amount_paise, net_paise, status, created_at")
-        .eq("author_id", userId!)
-        .eq("status", "paid"),
-      supabaseAdmin
-        .from("payout_requests")
-        .select("id, amount_paise, status, created_at")
-        .eq("user_id", userId!)
-        .order("created_at", { ascending: false }),
-      supabaseAdmin
-        .from("insight_points")
-        .select("points")
-        .eq("user_id", userId!),
-    ])
-    const lifetimeNet =
-      (ledger ?? []).reduce(
-        (s: number, r: { net_paise: number }) => s + r.net_paise,
-        0
-      ) +
-      (tipsIn ?? []).reduce(
-        (s: number, r: { net_paise?: number }) => s + (r.net_paise || 0),
-        0
-      )
+    const [{ data: ledger }, { data: payouts }, { data: pts }, balance] =
+      await Promise.all([
+        supabaseAdmin
+          .from("earnings_ledger")
+          .select("source, gross_paise, net_paise, status, created_at")
+          .eq("user_id", userId!)
+          .order("created_at", { ascending: false })
+          .limit(100),
+        supabaseAdmin
+          .from("payout_requests")
+          .select("id, amount_paise, status, created_at")
+          .eq("user_id", userId!)
+          .order("created_at", { ascending: false }),
+        supabaseAdmin
+          .from("insight_points")
+          .select("points")
+          .eq("user_id", userId!),
+        computeWithdrawableBalancePaise(supabaseAdmin, userId!),
+      ])
     const paidOut = (payouts ?? [])
       .filter((p: { status: string }) => p.status === "paid")
       .reduce((s: number, r: { amount_paise: number }) => s + r.amount_paise, 0)
-    const available = lifetimeNet - paidOut
     return {
-      lifetimeNet,
-      available,
+      lifetimeNet: balance.lifetimeNet,
+      // Available already reserves pending/paid payouts — matches requestPayout.
+      available: balance.availablePaise,
       paidOut,
+      // Insight Points: a non-cashable reward score shown for motivation only.
+      // Deliberately NOT part of `available`.
       points: (pts ?? []).reduce(
         (s: number, r: { points: number }) => s + r.points,
         0
@@ -632,43 +617,16 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     data: { amountPaise: number }
     context: ActionContext
   }) => {
-    const { data: tipsIn } = await supabaseAdmin
-      .from("tips")
-      .select("amount_paise, net_paise")
-      .eq("author_id", context.userId!)
-      .eq("status", "paid")
-    const { data: ledger } = await supabaseAdmin
-      .from("earnings_ledger")
-      .select("net_paise")
-      .eq("user_id", context.userId!)
-    const { data: payouts } = await supabaseAdmin
-      .from("payout_requests")
-      .select("amount_paise, status")
-      .eq("user_id", context.userId!)
-    const lifetime =
-      (tipsIn ?? []).reduce(
-        (s: number, r: { net_paise: number }) => s + (r.net_paise || 0),
-        0
-      ) +
-      (ledger ?? []).reduce(
-        (s: number, r: { net_paise: number }) => s + r.net_paise,
-        0
-      )
-    const reserved = (payouts ?? [])
-      .filter((p: { status: string }) => p.status !== "failed")
-      .reduce((s: number, r: { amount_paise: number }) => s + r.amount_paise, 0)
-    const available = lifetime - reserved
+    const { availablePaise, hasOpenRequest } =
+      await computeWithdrawableBalancePaise(supabaseAdmin, context.userId!)
     if (!Number.isInteger(data.amountPaise) || data.amountPaise < MIN_PAYOUT_PAISE)
       throw new Error(`Minimum payout is ₹${MIN_PAYOUT_PAISE / 100}`)
-    if (data.amountPaise > available)
-      throw new Error(`Only ₹${(available / 100).toFixed(0)} available`)
+    if (data.amountPaise > availablePaise)
+      throw new Error(`Only ₹${(availablePaise / 100).toFixed(0)} available`)
     // One open payout at a time. This app-level check is racy on its own; the
     // partial unique index (migration 20260717000000) is what actually prevents
     // two concurrent requests from both draining the same balance.
-    const hasOpen = (payouts ?? []).some(
-      (p: { status: string }) => p.status === "requested" || p.status === "processing"
-    )
-    if (hasOpen)
+    if (hasOpenRequest)
       throw new Error("You already have a pending payout. Wait for it to settle.")
     const { error } = await supabaseAdmin.from("payout_requests").insert({
       user_id: context.userId!,
@@ -731,6 +689,67 @@ export async function settlePaidPurchase(
     },
   })
   return true
+}
+
+// SINGLE SOURCE OF TRUTH for a creator's withdrawable balance.
+//
+// INVARIANT: withdrawable money comes ONLY from creator sales — paid tips and
+// the earnings_ledger. Insight Points (insight_points.points) and game credits
+// (profiles.credits) are earned/granted, NOT cashable, and must NEVER be added
+// here. Every payout and every "available balance" readout goes through this
+// function so free currency can never leak into real money.
+export async function computeWithdrawableBalancePaise(
+  supabaseAdmin: SupabaseClient,
+  userId: string
+): Promise<{
+  lifetimeNet: number
+  reservedPaise: number
+  availablePaise: number
+  hasOpenRequest: boolean
+}> {
+  const [{ data: tipsIn }, { data: ledger }, { data: payouts }] =
+    await Promise.all([
+      supabaseAdmin
+        .from("tips")
+        .select("net_paise")
+        .eq("author_id", userId)
+        .eq("status", "paid"),
+      supabaseAdmin
+        .from("earnings_ledger")
+        .select("net_paise")
+        .eq("user_id", userId),
+      supabaseAdmin
+        .from("payout_requests")
+        .select("amount_paise, status")
+        .eq("user_id", userId),
+    ])
+
+  const lifetimeNet =
+    (tipsIn ?? []).reduce(
+      (s: number, r: { net_paise?: number }) => s + (r.net_paise || 0),
+      0
+    ) +
+    (ledger ?? []).reduce(
+      (s: number, r: { net_paise?: number }) => s + (r.net_paise || 0),
+      0
+    )
+  // A payout reserves funds unless it failed (requested/processing/paid all hold).
+  const reservedPaise = (payouts ?? [])
+    .filter((p: { status: string }) => p.status !== "failed")
+    .reduce(
+      (s: number, r: { amount_paise?: number }) => s + (r.amount_paise || 0),
+      0
+    )
+  const hasOpenRequest = (payouts ?? []).some(
+    (p: { status: string }) =>
+      p.status === "requested" || p.status === "processing"
+  )
+  return {
+    lifetimeNet,
+    reservedPaise,
+    availablePaise: lifetimeNet - reservedPaise,
+    hasOpenRequest,
+  }
 }
 
 export async function calculateAuthorNetPaise(
