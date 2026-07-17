@@ -14,7 +14,14 @@ const ALLOWED_LANGUAGES = [
   "sqlite3",
 ]
 
-const PISTON_API_URL = "http://localhost:2000/api/v2/execute"
+// Piston runs as a separate container (sandboxes untrusted user code); it must
+// never share a process with this app. Point PISTON_API_URL at wherever it's
+// deployed (default: local docker on :2000). When the box is reachable over the
+// public internet, set PISTON_AUTH_TOKEN to a shared secret and configure Piston
+// to require it — so only this app can hit /execute.
+const PISTON_BASE_URL = process.env.PISTON_API_URL ?? "http://localhost:2000"
+const PISTON_API_URL = `${PISTON_BASE_URL.replace(/\/$/, "")}/api/v2/execute`
+const PISTON_AUTH_TOKEN = process.env.PISTON_AUTH_TOKEN
 
 async function fetchWithRetry(url: string, options: RequestInit, retries = 3, backoffMs = 1000): Promise<Response> {
   let attempt = 0;
@@ -62,9 +69,12 @@ export async function executeCode(language: string, codeOrFiles: string | { name
       stdin: "",
     };
 
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (PISTON_AUTH_TOKEN) headers.Authorization = `Bearer ${PISTON_AUTH_TOKEN}`;
+
     const response = await fetchWithRetry(PISTON_API_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(payload),
     });
 
