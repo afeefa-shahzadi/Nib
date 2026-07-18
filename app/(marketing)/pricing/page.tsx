@@ -316,9 +316,12 @@ export default function Pricing() {
             <p className="mb-3 text-xs tracking-[0.22em] text-primary uppercase">
               Compare
             </p>
-            <h2 className="mb-8 font-display text-2xl md:mb-10 md:text-4xl">
+            <h2 className="mb-3 font-display text-2xl md:text-4xl">
               Feature by feature.
             </h2>
+            <p className="mb-8 text-xs text-muted-foreground md:mb-10 lg:hidden">
+              Scroll horizontally to compare all plans →
+            </p>
             <div className="-mx-4 overflow-x-auto px-4 pb-6">
               <table className="w-full min-w-225 text-sm">
                 <thead>
