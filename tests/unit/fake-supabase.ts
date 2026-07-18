@@ -16,6 +16,7 @@ export type Result = { data?: any; error?: any }
 export type FakeCall =
   | { table: string; op: "insert"; rows: any }
   | { table: string; op: "update"; vals: any; filters: [string, any][] }
+  | { table: string; op: "delete"; filters: [string, any][] }
 
 export function makeFakeClient(
   resolve: (ctx: ResolveCtx) => Result,
@@ -68,6 +69,8 @@ export function makeFakeClient(
       then: (onF: any, onR: any) => {
         if (state.op === "update")
           calls.push({ table, op: "update", vals: state.payload, filters: state.filters })
+        else if (state.op === "delete")
+          calls.push({ table, op: "delete", filters: state.filters })
         return settle().then(onF, onR)
       },
     }

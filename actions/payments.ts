@@ -63,33 +63,36 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
   }) => {
     const { userId } = context
 
-    if (!Number.isInteger(data.amountPaise) || data.amountPaise <= 0)
-      throw new Error("Invalid amount")
-    if (data.kind === "tip" && data.amountPaise < MIN_TIP_PAISE)
-      throw new Error(`Minimum tip is ₹${MIN_TIP_PAISE / 100}`)
-
+    // The charged amount is authoritative server-side. Only a tip takes its
+    // amount from the client; a bundle is priced from the DB. Never trust the
+    // request body for a paid unlock — the old code did, letting a caller pay
+    // ₹1 for a bundle and, via author-scoped access, unlock the whole catalog.
     let resolvedAuthorId = data.authorId
+    let chargePaise: number
     if (data.kind === "bundle") {
       if (!data.bundleId) throw new Error("bundleId required")
       const { data: b } = await supabaseAdmin
         .from("bundles")
-        .select("author_id")
+        .select("author_id, price")
         .eq("id", data.bundleId)
         .single()
       if (!b) throw new Error("Bundle not found")
+      if (!Number.isInteger(b.price) || b.price <= 0)
+        throw new Error("This bundle isn't for sale.")
       resolvedAuthorId = b.author_id
+      chargePaise = b.price
       await assertBundleMonetizable(supabaseAdmin, data.bundleId)
     } else if (data.kind === "piece") {
-      if (!data.contentObjectId) throw new Error("contentObjectId required")
-      const { data: p } = await supabaseAdmin
-        .from("content_objects")
-        .select("author_id")
-        .eq("id", data.contentObjectId)
-        .single()
-      if (!p) throw new Error("Piece not found")
-      resolvedAuthorId = p.author_id
-      await assertMonetizable(supabaseAdmin, data.contentObjectId)
+      // Single pieces were never priced (content_objects has no price column)
+      // and no UI creates these orders; the path existed only as a client-priced
+      // hole granting author-wide access. Reject until real per-piece pricing exists.
+      throw new Error("This item isn't available for purchase.")
     } else {
+      // tip: client-set amount, floored.
+      if (!Number.isInteger(data.amountPaise) || data.amountPaise <= 0)
+        throw new Error("Invalid amount")
+      if (data.amountPaise < MIN_TIP_PAISE)
+        throw new Error(`Minimum tip is ₹${MIN_TIP_PAISE / 100}`)
       if (!data.authorId) throw new Error("authorId required")
       const { data: prof } = await supabaseAdmin
         .from("profiles")
@@ -100,12 +103,13 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
       // Tip pinned to a specific piece: same NSFW rule applies.
       if (data.contentObjectId)
         await assertMonetizable(supabaseAdmin, data.contentObjectId)
+      chargePaise = data.amountPaise
     }
 
     const order = (await rzFetch("/orders", {
       method: "POST",
       body: JSON.stringify({
-        amount: data.amountPaise,
+        amount: chargePaise,
         currency: "INR",
         notes: { kind: data.kind, userId, authorId: resolvedAuthorId },
       }),
@@ -120,9 +124,7 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
     const item_id =
       data.kind === "bundle"
         ? data.bundleId!
-        : data.kind === "piece"
-          ? data.contentObjectId!
-          : data.contentObjectId ?? resolvedAuthorId!
+        : data.contentObjectId ?? resolvedAuthorId!
 
     const { error } = await serviceClient.from("purchases").insert({
       user_id: userId!,
@@ -132,7 +134,7 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
       kind: data.kind,
       bundle_id: data.bundleId ?? null,
       content_object_id: data.contentObjectId ?? null,
-      amount_paise: data.amountPaise,
+      amount_paise: chargePaise,
       currency: "INR",
       razorpay_order_id: order.id,
       status: "created",

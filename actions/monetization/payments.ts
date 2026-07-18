@@ -927,9 +927,7 @@ export async function redeemStudioFromEarnings() {
       throw new Error("Org members already have Studio access.")
     }
 
-    // ponytail: check-then-insert, same double-spend window as requestPayout.
-    // Acceptable for a single-user click; move to a DB-side atomic debit only
-    // if concurrent redemptions ever become a real risk.
+    // Fast pre-check for a clear message; the real guard is the recompute below.
     const { availablePaise } = await computeWithdrawableBalancePaise(
       supabaseAdmin,
       context.userId
@@ -940,8 +938,13 @@ export async function redeemStudioFromEarnings() {
       )
     }
 
-    // 1. Deduct ₹499 as a negative money row (stays cash, not IP).
-    const { error: debitErr } = await supabaseAdmin
+    // 1. Deduct ₹499 as a negative money row (stays cash, not IP). Insert first,
+    // then recompute: the debit lowers `available` immediately, so a concurrent
+    // redeem or payout (neither shares a lock with us) can't both drain the same
+    // balance — whoever recomputes negative rolls back its own row.
+    // ponytail: true concurrency where the user can afford one but not both may
+    // roll back BOTH (fail-safe, retryable). DB-side atomic debit only if it matters.
+    const { data: debit, error: debitErr } = await supabaseAdmin
       .from("earnings_ledger")
       .insert({
         user_id: context.userId,
@@ -950,9 +953,27 @@ export async function redeemStudioFromEarnings() {
         net_paise: -STUDIO_MONTH_PAISE,
         status: "available",
       })
-    if (debitErr) {
+      .select("id")
+      .single()
+    if (debitErr || !debit) {
       console.error("[studio-credit] debit failed", debitErr)
       throw new Error("Could not apply earnings. Please try again.")
+    }
+    const after = await computeWithdrawableBalancePaise(
+      supabaseAdmin,
+      context.userId
+    )
+    if (after.availablePaise < 0) {
+      const { error: rbErr } = await supabaseAdmin
+        .from("earnings_ledger")
+        .delete()
+        .eq("id", debit.id)
+      if (rbErr)
+        await alertOps("studio-credit debit stuck after failed rollback", {
+          id: debit.id,
+          err: rbErr,
+        })
+      throw new Error("Balance changed, please try again.")
     }
 
     // 2. Extend the credit window by 30 days, stacking on any unused credit.

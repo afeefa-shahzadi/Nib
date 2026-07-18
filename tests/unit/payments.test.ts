@@ -144,6 +144,44 @@ test("createRazorpayOrder rejects a tip below the ₹20 floor and creates no ord
   )
 })
 
+// ---------- createRazorpayOrder: server-authoritative pricing (P0-1) ----------
+
+test("createRazorpayOrder rejects a piece purchase (unpriced hole) and creates no order", async () => {
+  currentFake = makeFakeClient(() => ({ data: [] }))
+  await assert.rejects(
+    () =>
+      orders.createRazorpayOrder({
+        data: { kind: "piece", contentObjectId: "c1", amountPaise: 100 },
+      }),
+    /isn't available for purchase/
+  )
+  assert.equal(
+    currentFake.calls.filter((c) => c.table === "purchases").length,
+    0,
+    "no purchase row for a piece order"
+  )
+})
+
+test("createRazorpayOrder rejects a bundle whose server price is 0 (not for sale)", async () => {
+  currentFake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "bundles" && op === "select")
+      return { data: { author_id: "a1", price: 0 } }
+    return { data: [], error: null }
+  })
+  await assert.rejects(
+    () =>
+      orders.createRazorpayOrder({
+        data: { kind: "bundle", bundleId: "b1", amountPaise: 100 },
+      }),
+    /isn't for sale/
+  )
+  assert.equal(
+    currentFake.calls.filter((c) => c.table === "purchases").length,
+    0,
+    "no purchase row when a bundle carries no price"
+  )
+})
+
 // ---------- requestPayout: min / above-available / open-request guards ----------
 
 // Balance backed by ledger net only; payouts drive reserved/open state.
@@ -248,7 +286,7 @@ function redeemFake(ledgerNet: number, profile: any) {
     if (table === "profiles" && op === "update") return { error: null }
     if (table === "tips") return { data: [] }
     if (table === "earnings_ledger" && op === "select") return { data: [{ net_paise: ledgerNet }] }
-    if (table === "earnings_ledger" && op === "insert") return { error: null }
+    if (table === "earnings_ledger" && op === "insert") return { data: { id: "led1" }, error: null }
     return { data: [], error: null }
   })
 }
@@ -294,6 +332,37 @@ test("redeemStudioFromEarnings: writes a NEGATIVE studio_credit debit (stays cas
   assert.equal(debit.rows.net_paise, -49_900)
   assert.equal(debit.rows.gross_paise, -49_900)
   assert.equal(debit.rows.status, "available")
+})
+
+test("redeemStudioFromEarnings: rolls back its debit if the balance goes negative between check and write (race, P0-2)", async () => {
+  // 1st balance read (pre-check) is healthy so the debit is inserted; the 2nd
+  // read (post-insert recompute) sees the balance drained by a concurrent op, so
+  // the just-inserted row must be deleted and the redeem rejected.
+  let ledgerSelects = 0
+  currentFake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "profiles" && op === "select")
+      return { data: { plan: "free", studio_credit_until: null } }
+    if (table === "profiles" && op === "update") return { error: null }
+    if (table === "tips") return { data: [] }
+    if (table === "earnings_ledger" && op === "select") {
+      ledgerSelects++
+      return { data: [{ net_paise: ledgerSelects === 1 ? 90_000 : -1 }] }
+    }
+    if (table === "earnings_ledger" && op === "insert")
+      return { data: { id: "led1" }, error: null }
+    if (table === "earnings_ledger" && op === "delete") return { error: null }
+    return { data: [], error: null }
+  })
+  await assert.rejects(() => payments.redeemStudioFromEarnings(), /try again/)
+  const del = currentFake.calls.find(
+    (c) => c.table === "earnings_ledger" && c.op === "delete"
+  )
+  assert.ok(del, "the inserted debit is rolled back")
+  assert.equal(
+    currentFake.calls.filter((c) => c.table === "profiles" && c.op === "update").length,
+    0,
+    "no Studio credit granted when the debit is rolled back"
+  )
 })
 
 test("redeemStudioFromEarnings: rejects when available < ₹499 and writes nothing", async () => {
