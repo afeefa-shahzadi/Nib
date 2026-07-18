@@ -1949,11 +1949,6 @@ export type Database = {
       }
       profiles: {
         Row: {
-          ad_earnings_total_cents: number
-          ad_impressions_count: number
-          ad_revenue_balance_cents: number
-          ads_opt_in: boolean
-          ads_preferred_domains: string[]
           avatar_url: string | null
           bio: string | null
           byok_api_key: string | null
@@ -1980,11 +1975,6 @@ export type Database = {
           xp: number | null
         }
         Insert: {
-          ad_earnings_total_cents?: number
-          ad_impressions_count?: number
-          ad_revenue_balance_cents?: number
-          ads_opt_in?: boolean
-          ads_preferred_domains?: string[]
           avatar_url?: string | null
           bio?: string | null
           byok_api_key?: string | null
@@ -2011,11 +2001,6 @@ export type Database = {
           xp?: number | null
         }
         Update: {
-          ad_earnings_total_cents?: number
-          ad_impressions_count?: number
-          ad_revenue_balance_cents?: number
-          ads_opt_in?: boolean
-          ads_preferred_domains?: string[]
           avatar_url?: string | null
           bio?: string | null
           byok_api_key?: string | null

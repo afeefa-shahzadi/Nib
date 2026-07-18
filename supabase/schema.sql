@@ -980,11 +980,6 @@ CREATE TABLE IF NOT EXISTS "public"."profiles" (
     "avatar_url" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "ads_opt_in" boolean DEFAULT false NOT NULL,
-    "ads_preferred_domains" "text"[] DEFAULT ARRAY[]::"text"[] NOT NULL,
-    "ad_revenue_balance_cents" integer DEFAULT 0 NOT NULL,
-    "ad_impressions_count" integer DEFAULT 0 NOT NULL,
-    "ad_earnings_total_cents" integer DEFAULT 0 NOT NULL,
     "stripe_customer_id" "text",
     "plan" "text" DEFAULT 'free'::"text",
     "byok_api_key" "text",
@@ -4540,16 +4535,6 @@ GRANT SELECT("created_at") ON TABLE "public"."profiles" TO "authenticated";
 
 GRANT SELECT("updated_at") ON TABLE "public"."profiles" TO "anon";
 GRANT SELECT("updated_at") ON TABLE "public"."profiles" TO "authenticated";
-
-
-
-GRANT SELECT("ads_opt_in") ON TABLE "public"."profiles" TO "anon";
-GRANT SELECT("ads_opt_in") ON TABLE "public"."profiles" TO "authenticated";
-
-
-
-GRANT SELECT("ads_preferred_domains") ON TABLE "public"."profiles" TO "anon";
-GRANT SELECT("ads_preferred_domains") ON TABLE "public"."profiles" TO "authenticated";
 
 
 
