@@ -1,14 +1,21 @@
 import { redirect } from "next/navigation"
 import { Banknote } from "lucide-react"
 import { getMyRole } from "@/actions/content/profile"
-import { listPendingPayouts } from "@/actions/admin/payouts"
+import { listPendingPayouts, getTaxSummary } from "@/actions/admin/payouts"
 import { PayoutQueue } from "./payout-queue"
+
+function rs(p: number) {
+  return `₹${(p / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
+}
 
 export default async function PayoutsPage() {
   const { primary } = await getMyRole()
   if (primary !== "admin") redirect("/")
 
-  const payouts = await listPendingPayouts()
+  const [payouts, tax] = await Promise.all([
+    listPendingPayouts(),
+    getTaxSummary(),
+  ])
 
   return (
     <div className="mx-auto w-full max-w-350 p-6 md:p-8">
@@ -22,6 +29,29 @@ export default async function PayoutsPage() {
           result here. Marking failed returns the funds to their balance.
         </p>
       </header>
+
+      <div className="hairline mb-6 rounded-lg px-4 py-3">
+        <p className="text-xs tracking-[0.18em] text-muted-foreground uppercase">
+          {tax.quarter} — for your CA
+        </p>
+        <div className="mt-2 flex flex-wrap gap-x-8 gap-y-1 text-sm">
+          <span>
+            Platform fee <strong>{rs(tax.feePaise)}</strong>
+          </span>
+          <span>
+            GST on fee (18%, output liability){" "}
+            <strong>{rs(tax.gstOnFeePaise)}</strong>
+          </span>
+          <span>
+            TDS withheld (194-O) <strong>{rs(tax.tdsWithheldPaise)}</strong>
+          </span>
+        </div>
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Estimates for filing, not advice. Reader-Pass pool cut is taken
+          upstream and excluded — your CA adds it from pool volume.
+        </p>
+      </div>
+
       <PayoutQueue payouts={payouts} />
     </div>
   )

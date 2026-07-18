@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { settlePayout, type PendingPayout } from "@/actions/admin/payouts"
+import { tdsOnPayoutPaise } from "@/lib/tax"
 import { formatRelativeTime } from "@/lib/utils"
 
 function rs(p: number | null) {
@@ -62,6 +63,14 @@ export function PayoutQueue({ payouts }: { payouts: PendingPayout[] }) {
                 {p.destination || "no destination"} ·{" "}
                 {p.created_at ? formatRelativeTime(p.created_at) : "—"}
               </p>
+              {(() => {
+                const tds = tdsOnPayoutPaise(p.amount_paise ?? 0)
+                return (
+                  <p className="mt-0.5 text-xs font-medium text-primary">
+                    Send {rs((p.amount_paise ?? 0) - tds)} · {rs(tds)} TDS withheld
+                  </p>
+                )
+              })()}
             </div>
             <Input
               className="max-w-45"

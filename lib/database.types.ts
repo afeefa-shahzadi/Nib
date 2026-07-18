@@ -2775,6 +2775,54 @@ export type Database = {
           },
         ]
       }
+      tds_withholdings: {
+        Row: {
+          created_at: string
+          gross_paise: number
+          id: string
+          net_paise: number
+          payout_id: string
+          quarter: string
+          tds_paise: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          gross_paise: number
+          id?: string
+          net_paise: number
+          payout_id: string
+          quarter: string
+          tds_paise: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          gross_paise?: number
+          id?: string
+          net_paise?: number
+          payout_id?: string
+          quarter?: string
+          tds_paise?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tds_withholdings_payout_id_fkey"
+            columns: ["payout_id"]
+            isOneToOne: true
+            referencedRelation: "payout_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tds_withholdings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tips: {
         Row: {
           amount_paise: number
