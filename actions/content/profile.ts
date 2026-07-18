@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { encryptSecret } from "@/lib/crypto"
 
@@ -40,15 +40,21 @@ export async function getMyRole() {
 export async function getMyProfile() {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
+  // Authenticate via the cookie-aware client, but read the row via a true
+  // service-role client. createAdminClient forwards the user JWT, so it runs
+  // as the `authenticated` role and is subject to table grants/RLS — which is
+  // what produced "permission denied for table profiles". The query is scoped
+  // to the verified own userId, so service-role is safe here.
+  const db = await createServiceRoleClient()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
-    supabase: supabaseAdmin,
+    supabase: db,
   }
 
   const __handler = async ({ context }: { context: ActionContext }) => {
     if (!context.userId) return null
-    
+
     const { data, error } = await context.supabase
       .from("profiles")
       .select("*")
