@@ -33,7 +33,9 @@ export default function GraphPage() {
         </p>
       </div>
 
-      {graphQ.isLoading || profileQ.isLoading ? (
+      {/* Only gate on the graph query; the profile is just for the handle label
+          (has a fallback), so a slow/failed profile fetch must not block the graph. */}
+      {graphQ.isLoading ? (
         <div className="surface rounded-md p-8 text-center text-sm text-muted-foreground">
           Loading graph data...
         </div>
