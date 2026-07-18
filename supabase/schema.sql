@@ -769,7 +769,7 @@ CREATE TABLE IF NOT EXISTS "public"."moderation_actions" (
     "action" "text" NOT NULL,
     "reason" "text",
     "created_at" timestamp with time zone DEFAULT "now"(),
-    CONSTRAINT "moderation_actions_action_check" CHECK (("action" = ANY (ARRAY['takedown_archived'::"text", 'takedown_deleted'::"text", 'dismissed'::"text", 'restored'::"text"])))
+    CONSTRAINT "moderation_actions_action_check" CHECK (("action" = ANY (ARRAY['takedown_archived'::"text", 'takedown_deleted'::"text", 'dismissed'::"text", 'restored'::"text", 'strike'::"text", 'restriction_lifted'::"text"])))
 );
 
 
@@ -998,7 +998,10 @@ CREATE TABLE IF NOT EXISTS "public"."profiles" (
     "disability_cognitive" boolean DEFAULT false,
     "disability_hearing" boolean DEFAULT false,
     "disability_motor" boolean DEFAULT false,
-    "studio_credit_until" timestamp with time zone
+    "studio_credit_until" timestamp with time zone,
+    "strikes" integer DEFAULT 0 NOT NULL,
+    "restricted_until" timestamp with time zone,
+    "restricted_reason" "text"
 );
 
 
@@ -1165,6 +1168,21 @@ CREATE TABLE IF NOT EXISTS "public"."relationships" (
 
 
 ALTER TABLE "public"."relationships" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."restriction_appeals" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "reason" "text" NOT NULL,
+    "status" "text" DEFAULT 'pending'::"text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"(),
+    "reviewed_by" "uuid",
+    "reviewed_at" timestamp with time zone,
+    CONSTRAINT "restriction_appeals_status_check" CHECK (("status" = ANY (ARRAY['pending'::"text", 'lifted'::"text", 'denied'::"text"])))
+);
+
+
+ALTER TABLE "public"."restriction_appeals" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."saves" (
@@ -1707,6 +1725,11 @@ ALTER TABLE ONLY "public"."recommendations"
 
 ALTER TABLE ONLY "public"."relationships"
     ADD CONSTRAINT "relationships_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."restriction_appeals"
+    ADD CONSTRAINT "restriction_appeals_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2254,6 +2277,14 @@ CREATE INDEX "reader_subscriptions_user_id_idx" ON "public"."reader_subscription
 
 
 
+CREATE UNIQUE INDEX "restriction_appeals_one_pending_per_user" ON "public"."restriction_appeals" USING "btree" ("user_id") WHERE ("status" = 'pending'::"text");
+
+
+
+CREATE INDEX "restriction_appeals_status_idx" ON "public"."restriction_appeals" USING "btree" ("status");
+
+
+
 CREATE OR REPLACE TRIGGER "on_piece_published_insert" AFTER INSERT ON "public"."content_objects" FOR EACH ROW EXECUTE FUNCTION "public"."handle_piece_written"();
 
 
@@ -2763,6 +2794,16 @@ ALTER TABLE ONLY "public"."relationships"
 
 ALTER TABLE ONLY "public"."relationships"
     ADD CONSTRAINT "relationships_to_object_id_fkey" FOREIGN KEY ("to_object_id") REFERENCES "public"."content_objects"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."restriction_appeals"
+    ADD CONSTRAINT "restriction_appeals_reviewed_by_fkey" FOREIGN KEY ("reviewed_by") REFERENCES "public"."profiles"("id");
+
+
+
+ALTER TABLE ONLY "public"."restriction_appeals"
+    ADD CONSTRAINT "restriction_appeals_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id");
 
 
 
@@ -3590,6 +3631,9 @@ ALTER TABLE "public"."recommendations" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."relationships" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."restriction_appeals" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."saves" ENABLE ROW LEVEL SECURITY;
@@ -4607,6 +4651,12 @@ GRANT ALL ON TABLE "public"."recommendations" TO "service_role";
 GRANT ALL ON TABLE "public"."relationships" TO "anon";
 GRANT ALL ON TABLE "public"."relationships" TO "authenticated";
 GRANT ALL ON TABLE "public"."relationships" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."restriction_appeals" TO "anon";
+GRANT ALL ON TABLE "public"."restriction_appeals" TO "authenticated";
+GRANT ALL ON TABLE "public"."restriction_appeals" TO "service_role";
 
 
 
