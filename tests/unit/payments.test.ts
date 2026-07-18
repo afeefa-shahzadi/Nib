@@ -18,8 +18,10 @@ mock.module("@/lib/supabase/server", {
 })
 
 let payments: typeof import("@/actions/monetization/payments")
+let orders: typeof import("@/actions/payments")
 before(async () => {
   payments = await import("@/actions/monetization/payments")
+  orders = await import("@/actions/payments")
 })
 
 const DAY = 24 * 60 * 60 * 1000
@@ -121,6 +123,24 @@ test("reversePaidPurchase: legacy purchase without stored net credits nothing (m
     fake.calls.filter((c) => c.table === "earnings_ledger" && c.op === "insert").length,
     0,
     "unknown credit is never guessed"
+  )
+})
+
+// ---------- createRazorpayOrder: tip floor (Guard E) ----------
+
+test("createRazorpayOrder rejects a tip below the ₹20 floor and creates no order", async () => {
+  currentFake = makeFakeClient(() => ({ data: [] }))
+  await assert.rejects(
+    () =>
+      orders.createRazorpayOrder({
+        data: { kind: "tip", authorId: "a1", amountPaise: 1_000 },
+      }),
+    /Minimum tip is ₹20/
+  )
+  assert.equal(
+    currentFake.calls.filter((c) => c.table === "purchases").length,
+    0,
+    "no purchase row inserted below the floor"
   )
 })
 

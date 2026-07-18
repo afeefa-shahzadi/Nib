@@ -46,6 +46,12 @@ export function distributePool(
     assigned += amount
     out.push({ creatorId: w.creatorId, amount, weight: w.weight })
   }
+  // Invariant: the full budget is distributed, never leaked or overpaid. Holds
+  // by construction (last creator absorbs the remainder) — this makes it
+  // load-bearing so a future refactor can't silently start leaking pool money.
+  const sum = out.reduce((s, x) => s + x.amount, 0)
+  if (sum !== budget)
+    throw new Error(`pool split leak: distributed ${sum} !== budget ${budget}`)
   return out
 }
 

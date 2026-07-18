@@ -7,6 +7,10 @@ import { ActionContext } from "@/lib/types/actions"
 import { assertBundleMonetizable, assertMonetizable } from "@/lib/nsfw"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
+// ₹20 tip floor: below this the gateway's per-txn fee (~2% + GST, min ~₹2–3)
+// can exceed the platform cut, so the payment clears at a loss. Piece/bundle
+// prices are author-set and floored elsewhere; only free-amount tips need this.
+const MIN_TIP_PAISE = 2_000
 
 function rzAuthHeader() {
   const id = process.env.RAZORPAY_KEY_ID
@@ -58,6 +62,11 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { userId } = context
+
+    if (!Number.isInteger(data.amountPaise) || data.amountPaise <= 0)
+      throw new Error("Invalid amount")
+    if (data.kind === "tip" && data.amountPaise < MIN_TIP_PAISE)
+      throw new Error(`Minimum tip is ₹${MIN_TIP_PAISE / 100}`)
 
     let resolvedAuthorId = data.authorId
     if (data.kind === "bundle") {
