@@ -7,7 +7,12 @@ import { createAnthropic } from "@ai-sdk/anthropic"
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import { createMistral } from "@ai-sdk/mistral"
 import { checkRateLimit } from "@/lib/rate-limit.server"
-import { aiDailyTokenLimit, AI_TOKEN_WINDOW_SECONDS } from "@/lib/ai-limits"
+import {
+  aiDailyTokenLimit,
+  AI_TOKEN_WINDOW_SECONDS,
+  AI_MAX_OUTPUT_TOKENS,
+  AI_MAX_INPUT_CHARS,
+} from "@/lib/ai-limits"
 import { decryptSecret } from "@/lib/crypto"
 
 const DEFAULT_MODEL = "mistral-small-latest"
@@ -27,6 +32,12 @@ async function callAI(
 
   if (!key && provider !== "ollama")
     throw new Error("AI is not configured. Add an API key.")
+
+  // Per-request input ceiling: reject an oversized prompt before it ever hits
+  // the model, so one giant paste can't run up a single huge bill.
+  const inputChars = messages.reduce((n, m) => n + (m.content?.length ?? 0), 0)
+  if (inputChars > AI_MAX_INPUT_CHARS)
+    throw new Error("That's too much text for one AI request. Trim it and try again.")
 
   let aiModel
 
@@ -76,6 +87,8 @@ async function callAI(
       model: aiModel,
       system: systemMsg,
       messages: userMessages as ModelMessage[],
+      // Per-request output ceiling: bounds the expensive half of every call.
+      maxOutputTokens: AI_MAX_OUTPUT_TOKENS,
     })
 
     if (typeof text !== "string") throw new Error("AI returned no content")

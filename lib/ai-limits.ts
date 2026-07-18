@@ -30,6 +30,13 @@ function envNum(name: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null
 }
 
+// Per-REQUEST ceilings — bound a single AI call so one prompt can't blow a whole
+// day's budget (or run up a big one-shot bill) in one go. Output is capped hard
+// at the model; oversized input is rejected before the call is ever made. Both
+// env-overridable (read at boot). ~4 chars/token, so 24k chars ≈ 6k input tokens.
+export const AI_MAX_OUTPUT_TOKENS = envNum("AI_MAX_OUTPUT_TOKENS") ?? 2_000
+export const AI_MAX_INPUT_CHARS = envNum("AI_MAX_INPUT_CHARS") ?? 24_000
+
 // Resolve the per-day platform-funded token ceiling for a plan. Returns 0 when
 // the kill switch is on — callers block platform-funded AI on a 0 (the limiter
 // itself can't enforce a 0 ceiling on a fresh window).

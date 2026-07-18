@@ -1,6 +1,10 @@
 import { test, afterEach } from "node:test"
 import assert from "node:assert/strict"
-import { aiDailyTokenLimit } from "@/lib/ai-limits"
+import {
+  aiDailyTokenLimit,
+  AI_MAX_OUTPUT_TOKENS,
+  AI_MAX_INPUT_CHARS,
+} from "@/lib/ai-limits"
 
 // These env vars are read at call time; clear anything a case sets.
 afterEach(() => {
@@ -30,4 +34,9 @@ test("aiDailyTokenLimit: kill switch forces 0 for every plan", () => {
   assert.equal(aiDailyTokenLimit("free"), 0)
   assert.equal(aiDailyTokenLimit("studio"), 0)
   assert.equal(aiDailyTokenLimit("org"), 0)
+})
+
+test("per-request ceilings are positive and sane", () => {
+  assert.ok(AI_MAX_OUTPUT_TOKENS > 0, "output cap set")
+  assert.ok(AI_MAX_INPUT_CHARS > 0, "input cap set")
 })
