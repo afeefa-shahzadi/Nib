@@ -7,6 +7,7 @@ import { createAnthropic } from "@ai-sdk/anthropic"
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import { createMistral } from "@ai-sdk/mistral"
 import { checkRateLimit } from "@/lib/rate-limit.server"
+import { aiDailyTokenLimit, AI_TOKEN_WINDOW_SECONDS } from "@/lib/ai-limits"
 import { decryptSecret } from "@/lib/crypto"
 
 const DEFAULT_MODEL = "mistral-small-latest"
@@ -122,18 +123,29 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
 
   const { data: profile } = await supabaseAdmin
     .from("profiles")
-    .select("byok_api_key, byok_provider, byok_model")
+    .select("byok_api_key, byok_provider, byok_model, plan")
     .eq("id", user.id)
     .single()
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
+  const aiLimit = aiDailyTokenLimit(profile?.plan)
 
   if (!apiKey && provider !== "ollama") {
-    const preCheck = await checkRateLimit("ai_tokens", user.id, 50000, 86400, 0)
+    if (aiLimit <= 0)
+      throw new Error(
+        "Platform AI is currently off. Add your API key in Settings to continue."
+      )
+    const preCheck = await checkRateLimit(
+      "ai_tokens",
+      user.id,
+      aiLimit,
+      AI_TOKEN_WINDOW_SECONDS,
+      0
+    )
     if (!preCheck.ok)
       throw new Error(
-        "Free AI daily token limit reached. Add your API key in Settings."
+        "Daily AI limit reached. Add your API key in Settings for more."
       )
   }
 
@@ -167,7 +179,13 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
     )
 
     if (!apiKey && provider !== "ollama") {
-      await checkRateLimit("ai_tokens", user.id, 50000, 86400, tokens)
+      await checkRateLimit(
+        "ai_tokens",
+        user.id,
+        aiLimit,
+        AI_TOKEN_WINDOW_SECONDS,
+        tokens
+      )
     }
 
     if (data.blockId) {
@@ -219,18 +237,29 @@ export async function suggestPieceMeta(_args: { data?: any } = {}) {
 
   const { data: profile } = await supabaseAdmin
     .from("profiles")
-    .select("byok_api_key, byok_provider, byok_model")
+    .select("byok_api_key, byok_provider, byok_model, plan")
     .eq("id", user.id)
     .single()
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
+  const aiLimit = aiDailyTokenLimit(profile?.plan)
 
   if (!apiKey && provider !== "ollama") {
-    const preCheck = await checkRateLimit("ai_tokens", user.id, 50000, 86400, 0)
+    if (aiLimit <= 0)
+      throw new Error(
+        "Platform AI is currently off. Add your API key in Settings to continue."
+      )
+    const preCheck = await checkRateLimit(
+      "ai_tokens",
+      user.id,
+      aiLimit,
+      AI_TOKEN_WINDOW_SECONDS,
+      0
+    )
     if (!preCheck.ok)
       throw new Error(
-        "Free AI daily token limit reached. Add your API key in Settings."
+        "Daily AI limit reached. Add your API key in Settings for more."
       )
   }
 
@@ -262,7 +291,13 @@ export async function suggestPieceMeta(_args: { data?: any } = {}) {
     )
 
     if (!apiKey && provider !== "ollama") {
-      await checkRateLimit("ai_tokens", user.id, 50000, 86400, tokens)
+      await checkRateLimit(
+        "ai_tokens",
+        user.id,
+        aiLimit,
+        AI_TOKEN_WINDOW_SECONDS,
+        tokens
+      )
     }
 
     try {
@@ -297,18 +332,29 @@ export async function suggestCounterThesis(_args: { data?: any } = {}) {
 
   const { data: profile } = await supabaseAdmin
     .from("profiles")
-    .select("byok_api_key, byok_provider, byok_model")
+    .select("byok_api_key, byok_provider, byok_model, plan")
     .eq("id", user.id)
     .single()
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
+  const aiLimit = aiDailyTokenLimit(profile?.plan)
 
   if (!apiKey && provider !== "ollama") {
-    const preCheck = await checkRateLimit("ai_tokens", user.id, 50000, 86400, 0)
+    if (aiLimit <= 0)
+      throw new Error(
+        "Platform AI is currently off. Add your API key in Settings to continue."
+      )
+    const preCheck = await checkRateLimit(
+      "ai_tokens",
+      user.id,
+      aiLimit,
+      AI_TOKEN_WINDOW_SECONDS,
+      0
+    )
     if (!preCheck.ok)
       throw new Error(
-        "Free AI daily token limit reached. Add your API key in Settings."
+        "Daily AI limit reached. Add your API key in Settings for more."
       )
   }
 
@@ -336,7 +382,13 @@ export async function suggestCounterThesis(_args: { data?: any } = {}) {
     )
 
     if (!apiKey && provider !== "ollama") {
-      await checkRateLimit("ai_tokens", user.id, 50000, 86400, tokens)
+      await checkRateLimit(
+        "ai_tokens",
+        user.id,
+        aiLimit,
+        AI_TOKEN_WINDOW_SECONDS,
+        tokens
+      )
     }
 
     return { text }
