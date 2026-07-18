@@ -10,6 +10,12 @@ import { CheckCircle2, Circle } from "lucide-react"
 
 type Data = Awaited<ReturnType<typeof getCollection>>
 
+const COLLECTION_LABEL: Record<string, string> = {
+  list: "Reading List",
+  course: "Course",
+  playbook: "Playbook",
+}
+
 export default function CollectionDetail() {
   const { id } = useParams()
   const [d, setD] = useState<Data | null>(null)
@@ -58,7 +64,7 @@ export default function CollectionDetail() {
       <div className="flex items-center gap-3">
         <h1 className="font-display text-4xl">{d.collection.title}</h1>
         <span className="rounded-full bg-primary/10 px-3 py-1 text-xs tracking-wider text-primary uppercase">
-          Curriculum Bundle
+          {COLLECTION_LABEL[d.collection.collection_type] ?? "Collection"}
         </span>
       </div>
       {d.collection.description && (
@@ -67,6 +73,12 @@ export default function CollectionDetail() {
       <p className="mt-4 text-sm text-muted-foreground">
         Curated by @{d.curator?.handle}
       </p>
+
+      {d.pieces.length === 0 && (
+        <p className="mt-10 rounded-md border border-dashed border-border/60 p-8 text-center text-sm text-muted-foreground">
+          No pieces in this collection yet.
+        </p>
+      )}
 
       <ol className="mt-10 space-y-4">
         {d.pieces.map((p, i) => {

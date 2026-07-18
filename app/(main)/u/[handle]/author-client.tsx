@@ -138,13 +138,13 @@ export default function AuthorClient({
                 <span className="font-display text-xl text-foreground w-6 text-right leading-none">
                   {formatCompactNumber(pieces.length)}
                 </span>
-                <span className="leading-none">pieces</span>
+                <span className="leading-none">{pieces.length === 1 ? "piece" : "pieces"}</span>
               </div>
               <div className="flex items-center gap-2 h-9">
                 <span className="font-display text-xl text-foreground w-6 text-right leading-none">
                   {formatCompactNumber(tiers.length)}
                 </span>
-                <span className="leading-none">tiers</span>
+                <span className="leading-none">{tiers.length === 1 ? "tier" : "tiers"}</span>
               </div>
             </div>
             <div className="flex flex-col gap-3 justify-center">
@@ -152,7 +152,7 @@ export default function AuthorClient({
                 <span className="font-display text-xl text-foreground w-8 text-right leading-none">
                   {formatCompactNumber(allTags.length)}
                 </span>
-                <span className="leading-none">topics</span>
+                <span className="leading-none">{allTags.length === 1 ? "topic" : "topics"}</span>
               </div>
               <div className="flex items-center gap-2 h-9">
                 <span className="font-display text-xl text-foreground w-8 text-right leading-none">

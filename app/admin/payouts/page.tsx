@@ -17,7 +17,7 @@ export default async function PayoutsPage() {
           <Banknote className="size-3.5" /> Admin
         </p>
         <h1 className="font-display text-3xl tracking-tight">Payout queue</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
           Pay each creator out-of-band to their destination, then record the
           result here. Marking failed returns the funds to their balance.
         </p>

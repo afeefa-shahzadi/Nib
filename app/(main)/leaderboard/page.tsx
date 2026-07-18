@@ -137,7 +137,7 @@ function SortableTable<
                             className="size-7 rounded-full object-cover"
                           />
                         ) : (
-                          <span className="size-7 rounded-full bg-muted" />
+                          <Initials name={row.displayName} />
                         )}
                         <span className="truncate">
                           <span className="block truncate font-medium text-foreground">
@@ -150,7 +150,7 @@ function SortableTable<
                       </Link>
                     ) : (
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="size-7 rounded-full bg-muted" />
+                        <Initials name={row.displayName} />
                         <span className="truncate text-muted-foreground">
                           {row.displayName}
                         </span>
@@ -406,5 +406,14 @@ export default function LeaderboardPage() {
 function Skel() {
   return (
     <div className="surface h-64 animate-pulse rounded-xl border border-border/60" />
+  )
+}
+
+// Avatar fallback: initial letter instead of a blank gray circle.
+function Initials({ name }: { name: string }) {
+  return (
+    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
+      {(name?.trim()?.[0] ?? "?").toUpperCase()}
+    </span>
   )
 }
