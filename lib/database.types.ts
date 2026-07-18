@@ -2085,6 +2085,7 @@ export type Database = {
           item_id: string
           item_type: string
           kind: string | null
+          net_paise: number | null
           razorpay_order_id: string
           razorpay_payment_id: string | null
           status: string
@@ -2101,6 +2102,7 @@ export type Database = {
           item_id: string
           item_type: string
           kind?: string | null
+          net_paise?: number | null
           razorpay_order_id: string
           razorpay_payment_id?: string | null
           status?: string
@@ -2117,6 +2119,7 @@ export type Database = {
           item_id?: string
           item_type?: string
           kind?: string | null
+          net_paise?: number | null
           razorpay_order_id?: string
           razorpay_payment_id?: string | null
           status?: string

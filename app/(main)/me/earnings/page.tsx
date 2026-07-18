@@ -122,6 +122,11 @@ export default function MyEarnings() {
             icon={<Wallet className="size-4" />}
             label="Available"
             value={formatPaiseMarket(data.available, code)}
+            sub={
+              data.held > 0
+                ? `${formatPaiseMarket(data.held, code)} clearing (7 days)`
+                : undefined
+            }
             accent
           />
           <Stat

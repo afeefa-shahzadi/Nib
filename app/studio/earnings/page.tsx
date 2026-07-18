@@ -99,6 +99,7 @@ export default function EarningsPage() {
           icon={<Wallet className="size-4" />}
           label="Available"
           value={rs(data.available)}
+          sub={data.held > 0 ? `${rs(data.held)} clearing (7 days)` : undefined}
           accent
         />
         <Stat
@@ -226,11 +227,13 @@ function Stat({
   icon,
   label,
   value,
+  sub,
   accent,
 }: {
   icon: React.ReactNode
   label: string
   value: string
+  sub?: string
   accent?: boolean
 }) {
   return (
@@ -241,6 +244,7 @@ function Stat({
         {icon} {label}
       </div>
       <div className="mt-1 font-display text-2xl">{value}</div>
+      {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
     </div>
   )
 }

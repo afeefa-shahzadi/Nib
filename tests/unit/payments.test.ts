@@ -50,6 +50,80 @@ test("computeWithdrawableBalancePaise: available = lifetime net minus reserved (
   assert.equal(r.hasOpenRequest, true)
 })
 
+test("computeWithdrawableBalancePaise: earnings inside the 7-day hold are held, not available; fresh debits apply immediately", async () => {
+  const fresh = new Date(Date.now() - 1 * DAY).toISOString()
+  const old = new Date(Date.now() - 8 * DAY).toISOString()
+  const resolve = ({ table }: ResolveCtx): any => {
+    if (table === "tips")
+      return { data: [{ net_paise: 5000, created_at: fresh }] } // held
+    if (table === "earnings_ledger")
+      return {
+        data: [
+          { net_paise: 90000, created_at: old }, // matured
+          { net_paise: 10000, created_at: fresh }, // held
+          { net_paise: -49900, created_at: fresh }, // fresh debit must hit NOW (no double-spend window)
+        ],
+      }
+    if (table === "payout_requests") return { data: [] }
+    return { data: [] }
+  }
+  const fake = makeFakeClient(resolve)
+  const r = await payments.computeWithdrawableBalancePaise(fake as any, "u1")
+
+  assert.equal(r.heldPaise, 5000 + 10000)
+  assert.equal(r.availablePaise, 90000 - 49900) // held excluded, debit applied immediately
+  assert.equal(r.lifetimeNet, 90000 + 10000 + 5000 - 49900) // held still counts toward lifetime
+})
+
+// ---------- reversePaidPurchase: chargeback clawback ----------
+
+test("reversePaidPurchase: reverses the stored net once as a negative chargeback row", async () => {
+  const fake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "purchases" && op === "update")
+      return { data: { author_id: "a1", net_paise: 900, amount_paise: 1000 } }
+    if (table === "earnings_ledger" && op === "insert") return { error: null }
+    return { data: [], error: null }
+  })
+  const ok = await payments.reversePaidPurchase(fake as any, "order_1")
+  assert.equal(ok, true)
+  const claw = fake.calls.find(
+    (c) => c.table === "earnings_ledger" && c.op === "insert"
+  ) as any
+  assert.equal(claw.rows.source, "chargeback")
+  assert.equal(claw.rows.net_paise, -900)
+  assert.equal(claw.rows.gross_paise, -900)
+  assert.equal(claw.rows.user_id, "a1")
+})
+
+test("reversePaidPurchase: no-op when the gated paid->reversed update matches nothing (replay / never paid)", async () => {
+  const fake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "purchases" && op === "update") return { data: null }
+    return { data: [], error: null }
+  })
+  const ok = await payments.reversePaidPurchase(fake as any, "order_1")
+  assert.equal(ok, false)
+  assert.equal(
+    fake.calls.filter((c) => c.table === "earnings_ledger" && c.op === "insert").length,
+    0,
+    "no clawback row written"
+  )
+})
+
+test("reversePaidPurchase: legacy purchase without stored net credits nothing (manual review)", async () => {
+  const fake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "purchases" && op === "update")
+      return { data: { author_id: "a1", net_paise: null, amount_paise: 1000 } }
+    return { data: [], error: null }
+  })
+  const ok = await payments.reversePaidPurchase(fake as any, "order_1")
+  assert.equal(ok, false)
+  assert.equal(
+    fake.calls.filter((c) => c.table === "earnings_ledger" && c.op === "insert").length,
+    0,
+    "unknown credit is never guessed"
+  )
+})
+
 // ---------- requestPayout: min / above-available / open-request guards ----------
 
 // Balance backed by ledger net only; payouts drive reserved/open state.

@@ -91,6 +91,25 @@ export async function POST(request: NextRequest) {
           }
         }
       }
+    } else if (
+      event === "refund.processed" ||
+      event === "payment.dispute.created"
+    ) {
+      // Money went back to the buyer — claw the creator's credit back.
+      // Razorpay includes the payment entity on refund and dispute events, so
+      // the order id is right on the payload.
+      const orderId = payload.payload.payment?.entity?.order_id
+      if (orderId) {
+        const { reversePaidPurchase } = await import(
+          "@/actions/monetization/payments"
+        )
+        await reversePaidPurchase(supabaseAdmin, orderId)
+      } else {
+        await alertOps(
+          `razorpay ${event} arrived without payment.order_id — reverse manually`,
+          { event }
+        )
+      }
     } else if (event.startsWith("subscription.")) {
       const s = payload.payload.subscription?.entity
       if (s) {

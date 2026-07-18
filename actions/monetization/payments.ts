@@ -5,11 +5,16 @@ import { ActionContext } from "@/lib/types/actions"
 import { tickQuest } from "@/lib/quests.server"
 import { assertMonetizable } from "@/lib/nsfw"
 import { assertNotRestricted } from "@/lib/restrictions"
+import { alertOps } from "@/lib/alerts"
 import { SupabaseClient } from "@supabase/supabase-js"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
 // ₹400 minimum so Razorpay payout fees don't eat small balances
 const MIN_PAYOUT_PAISE = 40_000
+// Chargeback hold: sale/tip earnings mature this long after landing before
+// they become withdrawable, so a disputed payment is clawed back before the
+// cash can leave. ponytail: flat 7d for all methods; tune if dispute data says so.
+const HOLD_MS = 7 * 24 * 3600_000
 function rzAuth() {
   const id = process.env.RAZORPAY_KEY_ID
   const secret = process.env.RAZORPAY_KEY_SECRET
@@ -591,6 +596,8 @@ export async function getMyEarnings() {
       lifetimeNet: balance.lifetimeNet,
       // Available already reserves pending/paid payouts — matches requestPayout.
       available: balance.availablePaise,
+      // Earnings still inside the chargeback hold window (withdrawable soon).
+      held: balance.heldPaise,
       paidOut,
       // Insight Points: a non-cashable reward score shown for motivation only.
       // Deliberately NOT part of `available`.
@@ -686,6 +693,13 @@ export async function settlePaidPurchase(
     feeType,
     supabaseAdmin
   )
+  // Stamp the credited net on the purchase so a later refund/dispute can
+  // reverse exactly what was credited (fee tiers are GMV-dependent and can't
+  // be recomputed later) — see reversePaidPurchase.
+  await supabaseAdmin
+    .from("purchases")
+    .update({ net_paise: net })
+    .eq("razorpay_order_id", orderId)
   await supabaseAdmin.from("earnings_ledger").insert({
     user_id: paid.author_id,
     source: paid.kind ?? "purchase",
@@ -705,6 +719,56 @@ export async function settlePaidPurchase(
   return true
 }
 
+// Reverse a refunded/disputed purchase exactly once. The Razorpay webhook
+// (refund.processed / payment.dispute.created) calls this; the gated
+// paid->reversed transition makes replays no-ops. Writes a NEGATIVE
+// earnings_ledger row for the net credited at settlement, so the balance
+// self-corrects through computeWithdrawableBalancePaise. If the reversal
+// leaves the creator negative the money already left — alert ops for manual
+// recovery, never auto-recover. Returns true if this call reversed it.
+export async function reversePaidPurchase(
+  supabaseAdmin: SupabaseClient,
+  orderId: string
+): Promise<boolean> {
+  const { data: reversed } = await supabaseAdmin
+    .from("purchases")
+    .update({ status: "reversed" })
+    .eq("razorpay_order_id", orderId)
+    .eq("status", "paid")
+    .select("author_id, net_paise, amount_paise")
+    .maybeSingle()
+  if (!reversed?.author_id) return false
+
+  if (reversed.net_paise == null) {
+    // Settled before purchases.net_paise existed — the exact credit is unknown.
+    await alertOps(
+      `[chargeback] order ${orderId} reversed but has no stored net — reverse the creator's ledger manually`,
+      { orderId, authorId: reversed.author_id, amountPaise: reversed.amount_paise }
+    )
+    return false
+  }
+
+  await supabaseAdmin.from("earnings_ledger").insert({
+    user_id: reversed.author_id,
+    source: "chargeback",
+    gross_paise: -reversed.net_paise,
+    net_paise: -reversed.net_paise,
+    status: "available",
+  })
+
+  const { availablePaise } = await computeWithdrawableBalancePaise(
+    supabaseAdmin,
+    reversed.author_id
+  )
+  if (availablePaise < 0) {
+    await alertOps(
+      `[chargeback] creator ${reversed.author_id} balance ₹${(availablePaise / 100).toFixed(2)} after reversing order ${orderId} — funds already withdrawn, manual recovery needed`,
+      { orderId }
+    )
+  }
+  return true
+}
+
 // SINGLE SOURCE OF TRUTH for a creator's withdrawable balance.
 //
 // INVARIANT: withdrawable money comes ONLY from creator sales — paid tips and
@@ -717,6 +781,7 @@ export async function computeWithdrawableBalancePaise(
   userId: string
 ): Promise<{
   lifetimeNet: number
+  heldPaise: number
   reservedPaise: number
   availablePaise: number
   hasOpenRequest: boolean
@@ -725,12 +790,12 @@ export async function computeWithdrawableBalancePaise(
     await Promise.all([
       supabaseAdmin
         .from("tips")
-        .select("net_paise")
+        .select("net_paise, created_at")
         .eq("author_id", userId)
         .eq("status", "paid"),
       supabaseAdmin
         .from("earnings_ledger")
-        .select("net_paise")
+        .select("net_paise, created_at")
         .eq("user_id", userId),
       supabaseAdmin
         .from("payout_requests")
@@ -738,15 +803,27 @@ export async function computeWithdrawableBalancePaise(
         .eq("user_id", userId),
     ])
 
-  const lifetimeNet =
-    (tipsIn ?? []).reduce(
-      (s: number, r: { net_paise?: number }) => s + (r.net_paise || 0),
-      0
-    ) +
-    (ledger ?? []).reduce(
-      (s: number, r: { net_paise?: number }) => s + (r.net_paise || 0),
-      0
-    )
+  // Chargeback hold: positive earnings younger than HOLD_MS count toward
+  // lifetime but not toward withdrawable — a dispute inside the window reverses
+  // money that never left. Negative rows (studio_credit debit, chargeback
+  // reversal) always apply IMMEDIATELY: if a fresh debit sat in the held bucket
+  // it wouldn't reduce `available` for 7 days and could be double-spent.
+  // Rows with no created_at are legacy — treat as matured.
+  const cutoff = Date.now() - HOLD_MS
+  let maturedNet = 0
+  let heldPaise = 0
+  for (const r of [...(tipsIn ?? []), ...(ledger ?? [])] as {
+    net_paise?: number | null
+    created_at?: string | null
+  }[]) {
+    const net = r.net_paise || 0
+    if (net > 0 && r.created_at && new Date(r.created_at).getTime() > cutoff) {
+      heldPaise += net
+    } else {
+      maturedNet += net
+    }
+  }
+  const lifetimeNet = maturedNet + heldPaise
   // A payout reserves funds unless it failed (requested/processing/paid all hold).
   const reservedPaise = (payouts ?? [])
     .filter((p: { status: string }) => p.status !== "failed")
@@ -760,8 +837,10 @@ export async function computeWithdrawableBalancePaise(
   )
   return {
     lifetimeNet,
+    heldPaise,
     reservedPaise,
-    availablePaise: lifetimeNet - reservedPaise,
+    // Only matured money can leave — held earnings are still in the dispute window.
+    availablePaise: maturedNet - reservedPaise,
     hasOpenRequest,
   }
 }
