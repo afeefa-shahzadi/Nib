@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createHmac, timingSafeEqual } from "crypto"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { createClient } from "@supabase/supabase-js"
 import { ActionContext } from "@/lib/types/actions"
 import { assertBundleMonetizable, assertMonetizable } from "@/lib/nsfw"
@@ -86,6 +86,8 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
       if (!b) throw new Error("Bundle not found")
       if (!Number.isInteger(b.price) || b.price <= 0)
         throw new Error("This bundle isn't for sale.")
+      if (b.author_id === userId)
+        throw new Error("You already own this bundle.")
       resolvedAuthorId = b.author_id
       chargePaise = b.price
       await assertBundleMonetizable(supabaseAdmin, data.bundleId)
@@ -101,6 +103,10 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
       if (data.amountPaise < MIN_TIP_PAISE)
         throw new Error(`Minimum tip is ₹${MIN_TIP_PAISE / 100}`)
       if (!data.authorId) throw new Error("authorId required")
+      // Block self-tipping: it's a net loss after fees, but it inflates the
+      // creator's own GMV toward the reduced-fee cap — a self-wash. Not allowed.
+      if (data.authorId === userId)
+        throw new Error("You can't tip yourself.")
       const { data: prof } = await supabaseAdmin
         .from("profiles")
         .select("id")
@@ -203,12 +209,17 @@ export async function verifyRazorpayPayment(args: { data?: any } = {}) {
 
     // Settle via the shared helper so the ledger credit + notification happen
     // exactly once, regardless of whether this confirm or the webhook wins the
-    // created->paid transition.
+    // created->paid transition. Use a service-role client: purchases and
+    // earnings_ledger have RLS with no INSERT/UPDATE policy, so the buyer-bound
+    // client above can't flip the purchase or credit the author's ledger — it
+    // would silently no-op, leaving settlement entirely dependent on the webhook.
+    // The Razorpay signature is verified above, so elevated settlement is safe.
+    const svc = await createServiceRoleClient()
     const { settlePaidPurchase } = await import(
       "@/actions/monetization/payments"
     )
     await settlePaidPurchase(
-      supabaseAdmin,
+      svc,
       data.razorpay_order_id,
       data.razorpay_payment_id
     )
