@@ -44,3 +44,8 @@ db_schema.sql
 /image*.png
 screenshots/
 .env.development.local
+
+# local-only dev helpers (screenshot/seed harness)
+scripts/screenshots.mjs
+scripts/seed-users.mjs
+scripts/reverify.mjs
