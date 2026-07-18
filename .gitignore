@@ -42,3 +42,5 @@ loc.txt
 .md
 db_schema.sql
 /image*.png
+screenshots/
+.env.development.local
