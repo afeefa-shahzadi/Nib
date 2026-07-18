@@ -6,6 +6,7 @@ import { tickQuest } from "@/lib/quests.server"
 import { assertMonetizable } from "@/lib/nsfw"
 import { assertNotRestricted } from "@/lib/restrictions"
 import { alertOps } from "@/lib/alerts"
+import { checkRateLimit } from "@/lib/rate-limit.server"
 import { SupabaseClient } from "@supabase/supabase-js"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
@@ -628,6 +629,9 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     data: { amountPaise: number; destination?: string }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+    const rl = await checkRateLimit("payout_request", context.userId, 20, 3600)
+    if (!rl.ok) throw new Error("Too many payout attempts. Please wait.")
     // Reputation gate: a restricted creator can't withdraw while penalized.
     await assertNotRestricted(supabaseAdmin, context.userId!, "payout")
     const { availablePaise, hasOpenRequest } =
@@ -917,6 +921,8 @@ export async function redeemStudioFromEarnings() {
 
   const __handler = async ({ context }: { context: ActionContext }) => {
     if (!context.userId) throw new Error("Unauthorized")
+    const rl = await checkRateLimit("studio_redeem", context.userId, 10, 3600)
+    if (!rl.ok) throw new Error("Too many attempts. Please wait.")
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")

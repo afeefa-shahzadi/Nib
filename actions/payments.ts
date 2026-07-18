@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { createClient } from "@supabase/supabase-js"
 import { ActionContext } from "@/lib/types/actions"
 import { assertBundleMonetizable, assertMonetizable } from "@/lib/nsfw"
+import { checkRateLimit } from "@/lib/rate-limit.server"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
 // ₹20 tip floor: below this the gateway's per-txn fee (~2% + GST, min ~₹2–3)
@@ -62,6 +63,12 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { userId } = context
+    if (!userId) throw new Error("Sign in to continue.")
+    // Each order is a payment attempt; cap them per user to blunt card-testing
+    // and order spam through this endpoint.
+    const rl = await checkRateLimit("order_create", userId, 20, 600)
+    if (!rl.ok)
+      throw new Error("Too many payment attempts. Please wait a few minutes.")
 
     // The charged amount is authoritative server-side. Only a tip takes its
     // amount from the client; a bundle is priced from the DB. Never trust the

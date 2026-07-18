@@ -182,6 +182,26 @@ test("createRazorpayOrder rejects a bundle whose server price is 0 (not for sale
   )
 })
 
+test("createRazorpayOrder is rate-limited: a maxed-out window rejects and creates no order", async () => {
+  currentFake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "rate_limits" && op === "select")
+      return { data: { count: 20, window_start: new Date().toISOString() } }
+    return { data: [], error: null }
+  })
+  await assert.rejects(
+    () =>
+      orders.createRazorpayOrder({
+        data: { kind: "tip", authorId: "a1", amountPaise: 5_000 },
+      }),
+    /Too many payment attempts/
+  )
+  assert.equal(
+    currentFake.calls.filter((c) => c.table === "purchases").length,
+    0,
+    "no order created once the limit is hit"
+  )
+})
+
 // ---------- requestPayout: min / above-available / open-request guards ----------
 
 // Balance backed by ledger net only; payouts drive reserved/open state.
