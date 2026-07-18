@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react"
 import { driver } from "driver.js"
 import "driver.js/dist/driver.css"
 
-export function useComposerTour() {
+export function useComposerTour(autoStart = true) {
   const driverRef = useRef<ReturnType<typeof driver> | null>(null)
 
   useEffect(() => {
@@ -89,21 +89,25 @@ export function useComposerTour() {
       }
     })
 
-    // Auto-start if they haven't seen it
-    if (typeof window !== "undefined") {
+    // Auto-start if they haven't seen it — but only once the piece has loaded,
+    // so the tour never fires over an error/"Piece not found" screen where its
+    // target elements (#tour-canvas, etc.) don't exist.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    if (autoStart && typeof window !== "undefined") {
       const hasSeenTour = localStorage.getItem("mycelium:composer_tour_seen")
       if (!hasSeenTour) {
         // Slight delay to allow DOM to render and stabilize
-        setTimeout(() => {
+        timer = setTimeout(() => {
           driverRef.current?.drive()
         }, 500)
       }
     }
 
     return () => {
+      if (timer) clearTimeout(timer)
       driverRef.current?.destroy()
     }
-  }, [])
+  }, [autoStart])
 
   const startTour = () => {
     if (driverRef.current) {

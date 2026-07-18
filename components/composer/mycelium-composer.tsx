@@ -1,5 +1,7 @@
 "use client"
 import { useCallback, useEffect, useRef, useState, useMemo } from "react"
+import { ChevronLeft } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import * as Y from "yjs"
 import { useQuery } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
@@ -131,8 +133,9 @@ export function MyceliumComposer({ pieceId }: Props) {
   const [saving, setSaving] = useState(false)
   const [showMeta, setShowMeta] = useState(false)
   const [showMinimap, setShowMinimap] = useState(false)
-  // Guided Tour
-  const { startTour } = useComposerTour()
+  // Guided Tour — only auto-starts once the piece actually loads, so it never
+  // fires over the "Piece not found"/error state.
+  const { startTour } = useComposerTour(!!q.data?.piece)
   const [diffingUid, setDiffingUid] = useState<string | null>(null)
   const [diffingMode, setDiffingMode] = useState<ReadingMode | null>(null)
   const [showSchedule, setShowSchedule] = useState(false)
@@ -863,7 +866,19 @@ export function MyceliumComposer({ pieceId }: Props) {
       </div>
     )
   if (!q.data?.piece)
-    return <div className="p-8 text-muted-foreground">Piece not found.</div>
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-background p-8 text-center">
+        <div>
+          <h2 className="font-display text-2xl text-foreground">Piece not found</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            This draft doesn&apos;t exist or you don&apos;t have access to it.
+          </p>
+        </div>
+        <Button onClick={() => router.push("/studio/drafts")}>
+          <ChevronLeft className="mr-1 size-4" /> Back to drafts
+        </Button>
+      </div>
+    )
 
   const active = blocks.find((b) => b.uid === activeUid) ?? null
 

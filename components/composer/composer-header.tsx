@@ -139,7 +139,7 @@ export function ComposerHeader({
         </span>
         <div className="hairline-l mx-1 h-6" />
         {/* preview mode */}
-        <div className="hidden items-center gap-1 text-xs md:flex">
+        <div className="hidden items-center gap-1 text-xs lg:flex">
           <Eye className="size-3.5 text-muted-foreground" />
           <Select
             value={previewMode ?? "all"}
@@ -165,11 +165,11 @@ export function ComposerHeader({
           variant={readerPreview ? "default" : "ghost"}
           onClick={() => setReaderPreview(!readerPreview)}
           title="Toggle reader preview"
-          className="hidden md:inline-flex"
+          className="hidden lg:inline-flex"
         >
           {readerPreview ? "Edit" : "Preview"}
         </Button>
-        <Button id="tour-meta" size="sm" variant="ghost" onClick={() => setShowMeta(true)} className="hidden md:inline-flex">
+        <Button id="tour-meta" size="sm" variant="ghost" onClick={() => setShowMeta(true)} className="hidden lg:inline-flex">
           Meta
         </Button>
         <Button
@@ -186,7 +186,7 @@ export function ComposerHeader({
           variant="ghost"
           onClick={onShowMinimap}
           title="View document minimap"
-          className="hidden md:inline-flex"
+          className="hidden lg:inline-flex"
         >
           Minimap
         </Button>
@@ -195,7 +195,7 @@ export function ComposerHeader({
           variant="ghost"
           onClick={() => setShowSchedule(true)}
           title="Schedule publication"
-          className="hidden md:inline-flex"
+          className="hidden lg:inline-flex"
         >
           Schedule
         </Button>
@@ -242,11 +242,11 @@ export function ComposerHeader({
                 </DropdownMenuItem>
               )}
             
-            {/* Mobile Actions */}
-            <DropdownMenuSeparator className="md:hidden" />
-            
+            {/* Compact-toolbar actions (shown < lg, where the inline buttons are hidden) */}
+            <DropdownMenuSeparator className="lg:hidden" />
+
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="md:hidden">
+              <DropdownMenuSubTrigger className="lg:hidden">
                 <Eye className="mr-2 size-4" /> Reading Mode
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
@@ -264,19 +264,19 @@ export function ComposerHeader({
             </DropdownMenuSub>
 
             <DropdownMenuItem
-              className="md:hidden"
+              className="lg:hidden"
               onSelect={(e) => { e.preventDefault(); setReaderPreview(!readerPreview); }}
             >
               {readerPreview ? "Disable Preview" : "Preview Mode"}
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="md:hidden"
+              className="lg:hidden"
               onSelect={() => setShowMeta(true)}
             >
               Meta
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="md:hidden"
+              className="lg:hidden"
               onSelect={onShowMinimap}
             >
               Minimap
@@ -288,7 +288,7 @@ export function ComposerHeader({
               {heatmapEnabled ? "Disable Heatmap" : "Heatmap"}
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="md:hidden"
+              className="lg:hidden"
               onSelect={() => setShowSchedule(true)}
             >
               Schedule
