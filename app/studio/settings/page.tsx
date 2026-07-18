@@ -405,7 +405,7 @@ export default function SettingsPage() {
                 Your public URL: /u/{handle || "…"}
               </p>
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 md:col-span-2">
               <Label>Date of Birth</Label>
               <Input
                 value={dateOfBirth || "Not provided"}
