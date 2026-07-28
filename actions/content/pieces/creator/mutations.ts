@@ -262,7 +262,7 @@ export async function updatePiece(args: { data?: any } = {}) {
       const { data: currentPiece } = await context.supabase
         .from("content_objects")
         .select(
-          "status, title, summary, slug, author:profiles(display_name, handle)"
+          "status, visibility, title, summary, slug, author:profiles(display_name, handle)"
         )
         .eq("id", data.id)
         .single()
@@ -270,6 +270,12 @@ export async function updatePiece(args: { data?: any } = {}) {
       if (currentPiece && currentPiece.status !== "published") {
         isNewPublish = true
         patch.published_at = new Date().toISOString()
+        // 'private' is the column default, never a deliberate choice in the
+        // composer — publishing a private piece would 404 for every reader.
+        // Default it to public; an explicit visibility in the patch wins.
+        if (patch.visibility === undefined && currentPiece.visibility === "private") {
+          patch.visibility = "public"
+        }
         pieceDetails = currentPiece as any as {
           title: string
           summary: string | null
@@ -435,6 +441,16 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
     if (data.patch.status === "published") {
       await assertNotRestricted(context.supabase, context.userId!, "publish")
       patch.published_at = new Date().toISOString()
+      // Same default as updatePiece: publishing a default-'private' piece
+      // would 404 publicly, so bulk-publish flips those rows to public
+      // unless the caller chose a visibility.
+      if (patch.visibility === undefined) {
+        await context.supabase
+          .from("content_objects")
+          .update({ visibility: "public" })
+          .in("id", data.ids)
+          .eq("visibility", "private")
+      }
     }
 
     const { error } = await context.supabase
