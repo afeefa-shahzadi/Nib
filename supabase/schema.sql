@@ -996,7 +996,9 @@ CREATE TABLE IF NOT EXISTS "public"."profiles" (
     "studio_credit_until" timestamp with time zone,
     "strikes" integer DEFAULT 0 NOT NULL,
     "restricted_until" timestamp with time zone,
-    "restricted_reason" "text"
+    "restricted_reason" "text",
+    "custom_domain" "text",
+    "nsfw_enabled" boolean DEFAULT false
 );
 
 
@@ -1651,6 +1653,11 @@ ALTER TABLE ONLY "public"."profiles"
 
 ALTER TABLE ONLY "public"."profiles"
     ADD CONSTRAINT "profiles_username_unique" UNIQUE ("handle");
+
+
+
+ALTER TABLE ONLY "public"."profiles"
+    ADD CONSTRAINT "profiles_custom_domain_unique" UNIQUE ("custom_domain");
 
 
 
@@ -4635,6 +4642,11 @@ GRANT SELECT("credits") ON TABLE "public"."profiles" TO "authenticated";
 
 GRANT SELECT("studio_credit_until") ON TABLE "public"."profiles" TO "anon";
 GRANT SELECT("studio_credit_until") ON TABLE "public"."profiles" TO "authenticated";
+
+
+
+GRANT SELECT("custom_domain") ON TABLE "public"."profiles" TO "anon";
+GRANT SELECT("custom_domain") ON TABLE "public"."profiles" TO "authenticated";
 
 
 
