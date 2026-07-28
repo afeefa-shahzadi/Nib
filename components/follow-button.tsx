@@ -63,6 +63,20 @@ export function FollowButton({
       .catch(() => {})
   }, [me, authorId, checkFn])
 
+  // A page can render several FollowButtons for the same author (aside,
+  // inline card, mobile bar); each holds local state, so a click in one
+  // left the others stale. Broadcast changes so all instances stay in sync.
+  useEffect(() => {
+    const onSync = (e: Event) => {
+      const d = (e as CustomEvent<{ authorId: string; following: boolean; count: number }>).detail
+      if (d.authorId !== authorId) return
+      setFollowingState(d.following)
+      setFollowers(d.count)
+    }
+    window.addEventListener("mycelium:follow-change", onSync)
+    return () => window.removeEventListener("mycelium:follow-change", onSync)
+  }, [authorId])
+
   if (me === authorId) {
     return null
   }
@@ -80,12 +94,14 @@ export function FollowButton({
         const newCount = Math.max(0, (followers ?? 1) - 1)
         setFollowers(newCount)
         onFollowChange?.(false, newCount)
+        window.dispatchEvent(new CustomEvent("mycelium:follow-change", { detail: { authorId, following: false, count: newCount } }))
       } else {
         await followFn({ data: { author_id: authorId } })
         setFollowingState(true)
         const newCount = (followers ?? 0) + 1
         setFollowers(newCount)
         onFollowChange?.(true, newCount)
+        window.dispatchEvent(new CustomEvent("mycelium:follow-change", { detail: { authorId, following: true, count: newCount } }))
         toast.success(
           `Following @${authorHandle}. You'll be notified of new pieces.`
         )
