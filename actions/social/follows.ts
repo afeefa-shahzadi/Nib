@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // ---------- FOLLOW: counts + status ----------
@@ -77,7 +77,10 @@ export async function followAuthor(args: { data?: any } = {}) {
     // Revenue Strategy & Email logic (only if this was a new follow)
     if (!error) {
       try {
-        await context.supabase.from("notifications").insert({
+        // notifications has no INSERT policy by design (system-written only);
+        // write with the service role after the follow itself succeeded.
+        const svc = await createServiceRoleClient()
+        await svc.from("notifications").insert({
           user_id: data.author_id,
           type: "new_follower",
           payload: { follower_id: context.userId },

@@ -310,7 +310,14 @@ export async function updatePiece(args: { data?: any } = {}) {
           )
 
           if (followerIds.length > 0) {
-            await context.supabase.from("notifications").insert(
+            // notifications has no INSERT policy by design (system-written
+            // only); the cookie client would be RLS-blocked writing rows for
+            // other users, so use the service role.
+            const { createServiceRoleClient } = await import(
+              "@/lib/supabase/server"
+            )
+            const svc = await createServiceRoleClient()
+            await svc.from("notifications").insert(
               followerIds.map((fid: string) => ({
                 user_id: fid,
                 type: "new_piece",
