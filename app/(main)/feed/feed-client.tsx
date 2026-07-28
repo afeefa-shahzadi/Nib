@@ -41,7 +41,14 @@ function PieceCard({ p, onHide }: { p: Piece; onHide?: (id: string) => void }) {
           )}
           {p.published_at && (
             <span className="ml-auto">
-              {new Date(p.published_at).toLocaleDateString()}
+              {/* Pinned locale + UTC keeps SSR and client output identical
+                  (bare toLocaleDateString caused hydration mismatches). */}
+              {new Date(p.published_at).toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                timeZone: "UTC",
+              })}
             </span>
           )}
           <button
