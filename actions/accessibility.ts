@@ -1,5 +1,5 @@
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { generateText } from "ai"
 import { createMistral } from "@ai-sdk/mistral"
 import { hasStudioAccess } from "@/lib/plan"
@@ -102,11 +102,15 @@ Return ONLY a JSON object with two keys: "valid" (boolean) and "reason" (string 
 }
 
 async function getMyDisabilityFlags() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const auth = await createAdminClient()
+  const { data: _auth } = await auth.auth.getUser()
   if (!_auth?.user) return null
 
-  const { data: profile } = await supabaseAdmin
+  // disability_* columns are service-role-only under the profiles
+  // column-grant privacy model; identity comes from the cookie session,
+  // the read runs service-role scoped to that verified id.
+  const db = await createServiceRoleClient()
+  const { data: profile } = await db
     .from("profiles")
     .select("plan, disability_visual, disability_cognitive, disability_hearing, disability_motor")
     .eq("id", _auth.user.id)
