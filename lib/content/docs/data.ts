@@ -216,7 +216,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: "Is the editor offline-capable?",
-    a: "Autosave runs every 900ms when online. Offline drafts persist locally and sync on reconnect.",
+    a: "Autosave runs a few seconds after you stop typing when online, with a version snapshot committed periodically. Offline drafts persist locally and sync on reconnect.",
   },
   {
     q: "Can I run Mycelium on my own server?",
@@ -231,8 +231,8 @@ export const FAQ_ITEMS = [
     a: "Every piece gets a clean URL, per-route metadata, JSON-LD, OG tags, and a sitemap entry. Modes don't fragment SEO — canonical URL points to Standard.",
   },
   {
-    q: "How much is an Insight Point worth?",
-    a: "100 Insight Points = ₹1. Points are earned from quests and streak milestones — they convert directly into your withdrawable balance.",
+    q: "What are Insight Points for?",
+    a: "Insight Points are non-cashable status points earned from quests and streak milestones. They drive your rank, level, and perks — they are not currency and don't convert to cash. Your withdrawable balance comes only from real earnings (tips, sponsorships, pool shares).",
   },
   {
     q: "What's the payout threshold?",

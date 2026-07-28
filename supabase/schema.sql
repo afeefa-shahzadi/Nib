@@ -1017,7 +1017,8 @@ CREATE TABLE IF NOT EXISTS "public"."purchases" (
     "kind" "text",
     "bundle_id" "uuid",
     "content_object_id" "uuid",
-    "currency" "text" DEFAULT 'INR'::"text"
+    "currency" "text" DEFAULT 'INR'::"text",
+    "net_paise" integer
 );
 
 
@@ -1232,6 +1233,21 @@ CREATE TABLE IF NOT EXISTS "public"."subscriptions" (
 
 
 ALTER TABLE "public"."subscriptions" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."tds_withholdings" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "payout_id" "uuid" NOT NULL,
+    "gross_paise" integer NOT NULL,
+    "tds_paise" integer NOT NULL,
+    "net_paise" integer NOT NULL,
+    "quarter" "text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."tds_withholdings" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."telemetry_events" (
@@ -1745,6 +1761,11 @@ ALTER TABLE ONLY "public"."studio_subscriptions"
 
 ALTER TABLE ONLY "public"."subscriptions"
     ADD CONSTRAINT "subscriptions_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."tds_withholdings"
+    ADD CONSTRAINT "tds_withholdings_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2277,6 +2298,14 @@ CREATE UNIQUE INDEX "restriction_appeals_one_pending_per_user" ON "public"."rest
 
 
 CREATE INDEX "restriction_appeals_status_idx" ON "public"."restriction_appeals" USING "btree" ("status");
+
+
+
+CREATE UNIQUE INDEX "tds_withholdings_payout_key" ON "public"."tds_withholdings" USING "btree" ("payout_id");
+
+
+
+CREATE INDEX "tds_withholdings_quarter_idx" ON "public"."tds_withholdings" USING "btree" ("quarter");
 
 
 
@@ -2839,6 +2868,16 @@ ALTER TABLE ONLY "public"."subscriptions"
 
 ALTER TABLE ONLY "public"."subscriptions"
     ADD CONSTRAINT "subscriptions_user_id_profiles_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."tds_withholdings"
+    ADD CONSTRAINT "tds_withholdings_payout_id_fkey" FOREIGN KEY ("payout_id") REFERENCES "public"."payout_requests"("id");
+
+
+
+ALTER TABLE ONLY "public"."tds_withholdings"
+    ADD CONSTRAINT "tds_withholdings_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id");
 
 
 
@@ -3661,6 +3700,9 @@ ALTER TABLE "public"."studio_subscriptions" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."subscriptions" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."tds_withholdings" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."telemetry_events" ENABLE ROW LEVEL SECURITY;
@@ -4666,6 +4708,12 @@ GRANT ALL ON TABLE "public"."studio_subscriptions" TO "service_role";
 GRANT ALL ON TABLE "public"."subscriptions" TO "anon";
 GRANT ALL ON TABLE "public"."subscriptions" TO "authenticated";
 GRANT ALL ON TABLE "public"."subscriptions" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."tds_withholdings" TO "anon";
+GRANT ALL ON TABLE "public"."tds_withholdings" TO "authenticated";
+GRANT ALL ON TABLE "public"."tds_withholdings" TO "service_role";
 
 
 

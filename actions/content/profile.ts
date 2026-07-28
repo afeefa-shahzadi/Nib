@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { encryptSecret } from "@/lib/crypto"
 
@@ -203,12 +203,14 @@ export async function deleteMyAccount() {
 }
 
 export async function toggleAuthorMode(args: { data?: any } = {}) {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const supabaseService = await createServiceRoleClient()
+  
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
-    supabase: supabaseAdmin,
+    supabase: supabase,
   }
 
   const __handler = async ({
@@ -220,7 +222,7 @@ export async function toggleAuthorMode(args: { data?: any } = {}) {
   }) => {
     if (!context.userId) throw new Error("Unauthorized")
     if (data.enabled) {
-      const { error } = await context.supabase
+      const { error } = await supabaseService
         .from("user_roles")
         .insert({ user_id: context.userId, role: "creator" })
       if (error && error.code !== "23505") {
@@ -228,7 +230,7 @@ export async function toggleAuthorMode(args: { data?: any } = {}) {
         throw new Error("Failed to enable author mode")
       }
     } else {
-      const { error } = await context.supabase
+      const { error } = await supabaseService
         .from("user_roles")
         .delete()
         .eq("user_id", context.userId)

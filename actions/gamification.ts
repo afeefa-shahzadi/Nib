@@ -1,6 +1,6 @@
 "use server"
 
-import { createClient, createAdminClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 
 /**
  * Logs a piece read for the user, updating their daily streak.
@@ -92,25 +92,4 @@ export async function logPieceRead() {
   }
 
   return { ok: true, streak: currentStreak }
-}
-
-/**
- * Awards 10 insight points to the author of an annotation when it is upvoted.
- */
-export async function awardAnnotationUpvotePoints(annotationAuthorId: string) {
-  // Awards points to another user (the annotation's author), so it must use the
-  // service-role client — a user-token insert is blocked by RLS and fails silently.
-  const supabase = await createAdminClient()
-
-  const { error } = await supabase.from("insight_points").insert({
-    user_id: annotationAuthorId,
-    points: 10,
-    reason: "annotation_upvoted",
-  } as never)
-  if (error) {
-    console.error("[awardAnnotationUpvotePoints]", error)
-    return { ok: false }
-  }
-
-  return { ok: true }
 }

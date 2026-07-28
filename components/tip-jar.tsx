@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/use-auth"
 import { toast } from "sonner"
 import { Heart } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { PaymentConsentNote } from "@/components/payment-consent-note"
 
 const PRESETS = [49, 99, 499]
 const TIP_MIN = 20
@@ -138,6 +139,7 @@ export function TipJar({
       <p className="mt-3 text-xs text-muted-foreground">
         Any amount from ₹{TIP_MIN}. Secure UPI / card via Razorpay.
       </p>
+      <PaymentConsentNote className="mt-2" />
     </div>
   )
 }

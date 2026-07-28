@@ -170,11 +170,23 @@ export async function createRoom(args: { data?: any } = {}) {
     }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
     if (data.access_mode === "tier" && !data.required_tier_id) {
       throw new Error("required_tier_id is needed for tier-restricted rooms")
     }
     if (data.access_mode === "org" && !data.org_id) {
       throw new Error("org_id is required for org rooms")
+    }
+    // Only the piece's author may open a room on it. The admin client bypasses
+    // RLS, so ownership must be checked in code (the "per RLS" comment did not
+    // actually hold).
+    const { data: piece } = await context.supabase
+      .from("content_objects")
+      .select("author_id")
+      .eq("id", data.content_object_id)
+      .maybeSingle()
+    if (!piece || piece.author_id !== context.userId) {
+      throw new Error("Not authorized")
     }
     const { data: room, error } = await context.supabase
       .from("debate_rooms")
@@ -277,9 +289,23 @@ export async function postMessage(args: { data?: any } = {}) {
     data: { room_id: string; stance: string; body: string }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+    // Gate posting on room access. Admin client bypasses RLS, so the same
+    // access rules used for reading must be enforced here before an insert.
+    const { data: room } = await context.supabase
+      .from("debate_rooms")
+      .select(ROOM_ACCESS_COLS)
+      .eq("id", data.room_id)
+      .maybeSingle()
+    if (
+      !room ||
+      !(await canAccessRoom(context.supabase, room as RoomAccess, context.userId))
+    ) {
+      throw new Error("Not authorized")
+    }
     const { error } = await context.supabase.from("debate_messages").insert({
       room_id: data.room_id,
-      user_id: context.userId!,
+      user_id: context.userId,
       stance: data.stance,
       body: data.body,
     })

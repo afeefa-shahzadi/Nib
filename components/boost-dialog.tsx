@@ -18,6 +18,7 @@ import { useRazorpayCheckout } from "@/hooks/use-razorpay-checkout"
 import { Rocket } from "lucide-react"
 import { toast } from "sonner"
 import { useCurrency } from "@/lib/currency"
+import { PaymentConsentNote } from "@/components/payment-consent-note"
 
 const PRESETS = [
   { label: "Spark", rupees: 20, hours: 6 },
@@ -159,6 +160,8 @@ export function BoostDialog({
             />
           </div>
         </div>
+
+        <PaymentConsentNote className="mt-3" />
 
         <DialogFooter className="mt-4">
           <Button

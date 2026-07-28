@@ -17,6 +17,7 @@ import {
   formatINRPPP,
 } from "@/lib/currency"
 import { CurrencySelector } from "@/components/currency-selector"
+import { PaymentConsentNote } from "@/components/payment-consent-note"
 import Link from "next/link"
 import { getTiers, COMPARE, getFAQ } from "@/lib/content/pricing/data"
 
@@ -308,6 +309,9 @@ export default function Pricing() {
                   </article>
                 )
               })}
+          </div>
+          <div className="container-wide">
+            <PaymentConsentNote className="mt-8 text-center" />
           </div>
         </section>
 

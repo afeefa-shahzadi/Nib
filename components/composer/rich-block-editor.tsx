@@ -9,7 +9,6 @@ import Link from "@tiptap/extension-link"
 import Highlight from "@tiptap/extension-highlight"
 import Typography from "@tiptap/extension-typography"
 import Collaboration from "@tiptap/extension-collaboration"
-import CollaborationCursor from "@tiptap/extension-collaboration-cursor"
 import { useEffect, useRef, useState, useMemo } from "react"
 import { Bold, Italic, Strikethrough, Link2, Link2Off, Highlighter } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -76,6 +75,7 @@ export function RichBlockEditor({
         link: false,
         blockquote: false,
         horizontalRule: false,
+        undoRedo: ydoc ? false : undefined,
       }),
       Placeholder.configure({
         placeholder: placeholder ?? "Write, or press / for blocks…",
@@ -101,14 +101,7 @@ export function RichBlockEditor({
           document: ydoc,
           field: blockUid,
         }),
-        CollaborationCursor.configure({
-          provider,
-          user: {
-            name: currentUser?.handle || "Anonymous",
-            color: "#f783ac",
-          }
-        })
-      ] : [])
+      ] : []),
     ],
     [placeholder, ydoc, blockUid, provider, currentUser]
   )

@@ -37,8 +37,9 @@ function startOfTodayISO() {
 /** Idempotently award one quest for today. Safe to call from any handler. */
 export async function tickQuest(userId: string, key: QuestKey) {
   try {
+    const supabase = await createAdminClient()
     const today = startOfTodayISO()
-    const { data: existing } = await (await createAdminClient())
+    const { data: existing } = await supabase
       .from("daily_quests")
       .select("id")
       .eq("user_id", userId)
@@ -47,12 +48,12 @@ export async function tickQuest(userId: string, key: QuestKey) {
       .maybeSingle()
     if (existing) return { already: true, points: 0 }
     const points = QUEST_POINTS[key]
-    await (await createAdminClient()).from("daily_quests").insert({
+    await supabase.from("daily_quests").insert({
       user_id: userId,
       quest_key: key,
       points_awarded: points,
     })
-    await (await createAdminClient()).from("insight_points").insert({
+    await supabase.from("insight_points").insert({
       user_id: userId,
       points,
       reason: "daily_quest",
@@ -66,42 +67,43 @@ export async function tickQuest(userId: string, key: QuestKey) {
 
 /** Returns the per-quest progress counts for today (for UI display). */
 export async function getQuestProgress(userId: string) {
+  const supabase = await createAdminClient()
   const today = startOfTodayISO()
   const [reads, claps, follows, annots, publishes, todaysAnnotations, boosts] =
     await Promise.all([
-      (await createAdminClient())
+      supabase
         .from("telemetry_events")
         .select("piece_id")
         .eq("viewer_id", userId)
         .eq("event", "view")
         .gte("created_at", today),
-      (await createAdminClient())
+      supabase
         .from("piece_claps")
         .select("piece_id")
         .eq("user_id", userId)
         .gte("updated_at", today),
-      (await createAdminClient())
+      supabase
         .from("follows")
         .select("id")
         .eq("follower_id", userId)
         .gte("created_at", today),
-      (await createAdminClient())
+      supabase
         .from("block_annotations")
         .select("id")
         .eq("user_id", userId)
         .gte("created_at", today),
-      (await createAdminClient())
+      supabase
         .from("content_objects")
         .select("id")
         .eq("author_id", userId)
         .eq("status", "published")
         .gte("published_at", today),
-      (await createAdminClient())
+      supabase
         .from("block_annotations")
         .select("content_object_id")
         .eq("user_id", userId)
         .gte("created_at", today),
-      (await createAdminClient())
+      supabase
         .from("boosts")
         .select("id")
         .eq("author_id", userId)
@@ -116,7 +118,7 @@ export async function getQuestProgress(userId: string) {
   )
   let replyOwn = 0
   if (annotPieceIds.length) {
-    const { data: ownPieces } = await (await createAdminClient())
+    const { data: ownPieces } = await supabase
       .from("content_objects")
       .select("id")
       .eq("author_id", userId)
@@ -142,8 +144,9 @@ export async function getQuestProgress(userId: string) {
 
 /** Check threshold quests and tick if reached. Cheap; call inline from handlers. */
 export async function checkClapThreshold(userId: string) {
+  const supabase = await createAdminClient()
   const today = startOfTodayISO()
-  const { data } = await (await createAdminClient())
+  const { data } = await supabase
     .from("piece_claps")
     .select("piece_id")
     .eq("user_id", userId)
@@ -153,8 +156,9 @@ export async function checkClapThreshold(userId: string) {
 }
 
 export async function checkReadThreshold(viewerId: string) {
+  const supabase = await createAdminClient()
   const today = startOfTodayISO()
-  const { data } = await (await createAdminClient())
+  const { data } = await supabase
     .from("telemetry_events")
     .select("piece_id")
     .eq("viewer_id", viewerId)

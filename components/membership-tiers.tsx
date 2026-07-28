@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import { supabase } from "@/lib/supabase/client"
 import { Sparkles } from "lucide-react"
 import { TierItem } from "@/lib/types/content"
+import { PaymentConsentNote } from "@/components/payment-consent-note"
 
 export function MembershipTiers({
   tiers,
@@ -95,6 +96,7 @@ export function MembershipTiers({
           </article>
         ))}
       </div>
+      <PaymentConsentNote className="mt-4" />
     </section>
   )
 }

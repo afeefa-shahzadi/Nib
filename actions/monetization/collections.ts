@@ -3,7 +3,6 @@
 import { createAdminClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { ActionContext } from "@/lib/types/actions"
-import { awardAnnotationUpvotePoints } from "@/actions/gamification"
 
 // ============== ANNOTATION UPVOTES ==============
 export async function upvoteAnnotation(args: { data?: any } = {}) {
@@ -22,24 +21,40 @@ export async function upvoteAnnotation(args: { data?: any } = {}) {
     data: { annotationId: string }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+
     const { error } = await supabaseAdmin
       .from("annotation_upvotes")
-      .insert({ annotation_id: data.annotationId, user_id: context.userId! })
+      .insert({ annotation_id: data.annotationId, user_id: context.userId })
     if (error && !error.message.includes("duplicate")) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
     }
 
+    // Award the annotation's author 10 points — only on a genuinely new upvote
+    // (not a duplicate) and never for upvoting your own annotation. Kept inline
+    // (not a standalone server action) so it can't be invoked to mint points for
+    // an arbitrary user. Service-role insert: a user-token insert to another
+    // user's points row is blocked by RLS.
     if (!error) {
       const { data: annotation } = await supabaseAdmin
         .from("annotations")
         .select("user_id")
         .eq("id", data.annotationId)
         .single()
-      if (annotation && annotation.user_id) {
-        await awardAnnotationUpvotePoints(annotation.user_id).catch(
-          console.error
-        )
+      if (
+        annotation &&
+        annotation.user_id &&
+        annotation.user_id !== context.userId
+      ) {
+        const { error: ptsErr } = await supabaseAdmin
+          .from("insight_points")
+          .insert({
+            user_id: annotation.user_id,
+            points: 10,
+            reason: "annotation_upvoted",
+          } as never)
+        if (ptsErr) console.error("[server] award upvote points", ptsErr)
       }
     }
 

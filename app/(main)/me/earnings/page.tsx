@@ -70,7 +70,9 @@ export default function MyEarnings() {
           .select("id", { count: "exact", head: true })
           .eq("follower_id", uid),
         supabase
-          .from("reading_streaks")
+          // Canonical streak lives in user_stats (written by tickReadingStreak);
+          // reading_streaks is legacy/unwritten by the current flow.
+          .from("user_stats")
           .select("current_streak, longest_streak")
           .eq("user_id", uid)
           .maybeSingle(),

@@ -4,11 +4,25 @@ import { promisify } from "util"
 import { writeFile, readFile, unlink } from "fs/promises"
 import path from "path"
 import os from "os"
+import { createClient } from "@/lib/supabase/server"
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit.server"
 
 const execAsync = promisify(exec)
 
 export async function POST(req: Request) {
   try {
+    // This route spawns formatter processes on user input — gate it behind a
+    // session and a per-user rate limit so it can't be hammered anonymously.
+    const supabase = await createClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+    const rl = await checkRateLimit("format", user.id, 60, 60)
+    if (!rl.ok) return rateLimitResponse(rl.resetAt)
+
     const { code, language } = await req.json()
     if (!code || !language) return NextResponse.json({ code })
 

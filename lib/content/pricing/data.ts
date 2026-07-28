@@ -14,10 +14,10 @@ export function getTiers(): Tier[] {
         "Branches, debate rooms, claps, saves, reposts",
         "Tips received (10% platform fee)",
         "Author-paid Boosts (₹20–200)",
-        "Curator Collections (15/70/15 split)",
+        "Curated collections",
         "Sponsored Pieces (80% to author)",
         "Earn Insight Points & Daily Quests",
-        "Instant payouts",
+        "Creator payouts (after a 7-day clearing period)",
         "50,000 AI tokens/day (or unlimited BYOK)",
       ],
       cta: "Start free",
@@ -31,12 +31,12 @@ export function getTiers(): Tier[] {
       priceSub: "per month",
       priceSubYearly: "per month, billed annually",
       discountBadge: "Save 17%",
-      blurb: "For avid readers. Get 2,500 Insight Points monthly to unlock expert blocks and tip authors.",
+      blurb: "For avid readers. 85% of your pass is shared monthly with the creators you clap for.",
       features: [
         "Includes all Free tier features",
-        "2,500 Insight Points injected monthly",
-        "No transaction fees on IP reloads",
-        "Unlock premium blocks instantly",
+        "85% of your pass funds creators you read",
+        "2,500 bonus points monthly for quests & perks",
+        "Transparent monthly pool statement",
         "Support your favorite creators",
       ],
       cta: "Get Reader Pass",
@@ -97,7 +97,7 @@ export function getTiers(): Tier[] {
       discountBadge: "Save 10%",
       blurb: "For large enterprises. Advanced compliance, SSO, and dedicated support for maximum scale.",
       features: [
-        "SAML/SSO enforced",
+        "SSO / SAML (provisioned per contract)",
         "Advanced audit logs",
         "Priority AI limits (1M tokens/day)",
         "Dedicated account manager",
@@ -117,7 +117,7 @@ export function getTiers(): Tier[] {
       blurb: "For educational institutions. Discounted annual campus license for up to 500 students and faculty.",
       features: [
         "Up to 500 student & faculty seats",
-        "Campus-wide SSO integration",
+        "Campus SSO (on request)",
         "Private assignment tracking",
         "Internal-only publishing controls",
         "Dedicated onboarding support",
@@ -142,12 +142,12 @@ export const COMPARE: Array<
   ]
 > = [
   ["Publish unlimited pieces", false, true, true, true, true, true, true],
-  ["Monthly IP Injection", false, false, "2,500 IP", false, false, false, false],
+  ["Monthly bonus points", false, false, "2,500 pts", false, false, false, false],
   ["Claps, saves, reposts", false, true, true, true, true, true, true],
   ["Tips received", "—", "90%", "90%", "100% (up to ₹50k)", "100%", "100%", "100%"],
   ["Boosts (author-paid)", false, true, true, true, true, true, true],
   ["Sponsored Pieces", false, true, true, true, true, true, true],
-  ["Insight Points + payouts", false, true, true, true, true, true, true],
+  ["Earn Insight Points (perks)", false, true, true, true, true, true, true],
   ["Custom domain", false, false, false, true, true, true, true],
   ["Block-level paid gating", false, false, false, true, true, true, true],
   ["Advanced analytics", false, false, false, true, true, true, true],
@@ -156,7 +156,7 @@ export const COMPARE: Array<
   ["Org workspace + shared drafts", false, false, false, false, true, true, true],
   ["Org-only private rooms", false, false, false, false, true, true, true],
   ["Priority support & onboarding", false, false, false, false, true, true, true],
-  ["SAML / SSO Enforced", false, false, false, false, false, true, true],
+  ["SSO / SAML (on request)", false, false, false, false, false, true, true],
   ["Private assignment tracking", false, false, false, false, false, false, true],
   ["Multi-Provider AI (BYOK)", true, true, true, true, true, true, true],
 ]
@@ -172,8 +172,8 @@ export function getFAQ(code: CurrencyCode = "INR") {
     a: "10% fee on tips, boosts, and sponsored pieces. Free accounts keep 90%. Studio accounts keep 100% up to ₹50,000 in monthly GMV, after which a 5% fee applies.",
   },
     {
-      q: "How much is an Insight Point worth?",
-      a: `10,000 Insight Points = ${formatINRMarket(100, code)}. Points convert into your withdrawable balance and pay out alongside tips and boost-pool shares.`,
+      q: "What are Insight Points for?",
+      a: "Insight Points are non-cashable status points earned from quests, streaks, and engagement. They power your leaderboard rank, level, and perks — they are not currency and don't convert to cash. Real earnings (tips, sponsorships, boost-pool and reader-pool shares) are what pay out.",
     },
     {
       q: "What's the payout minimum?",
@@ -189,7 +189,7 @@ export function getFAQ(code: CurrencyCode = "INR") {
   },
   {
     q: "How does the Education site license work?",
-    a: "Instead of paying per seat, educational institutions pay a flat ₹50,000 annual fee to cover all students and faculty on campus, integrating natively with campus SSO.",
+    a: "Instead of paying per seat, educational institutions pay a flat ₹50,000 annual fee to cover all students and faculty on campus. Campus SSO integration is available on request.",
   },
   {
     q: "Can I switch between plans?",

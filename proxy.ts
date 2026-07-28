@@ -46,15 +46,16 @@ export async function proxy(request: NextRequest) {
   const hostname = request.headers.get("host") || ""
   const rootDomain = process.env.NEXT_PUBLIC_SITE_URL
     ? new URL(process.env.NEXT_PUBLIC_SITE_URL).host
-    : "localhost:3000"
+    : "localhost:3000" 
 
   const isLocalhost =
-    hostname.startsWith("localhost:") || hostname.endsWith(".localhost:3000")
+    hostname.startsWith("localhost:") || hostname.endsWith(".localhost:3000") || hostname.endsWith(".devtunnels.ms")
 
   // 1. Rewrite for app/studio
   if (
     hostname === `studio.${rootDomain}` ||
-    hostname === `studio.localhost:3000`
+    hostname === `studio.localhost:3000` ||
+    hostname === `studio.devtunnels.ms`
   ) {
     const rewriteUrl = new URL(
       `/studio${pathname === "/" ? "" : pathname}`,

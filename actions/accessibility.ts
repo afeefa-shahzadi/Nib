@@ -3,6 +3,27 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { generateText } from "ai"
 import { createMistral } from "@ai-sdk/mistral"
 import { hasStudioAccess } from "@/lib/plan"
+import { checkRateLimit } from "@/lib/rate-limit.server"
+
+const VALID_TYPES = ["visual", "cognitive", "hearing", "motor"] as const
+
+// The uploaded images must be signed URLs from our own `verifications` bucket,
+// scoped to the caller's own storage folder (`<userId>/...`). This blocks
+// passing arbitrary external URLs to the vision model and ties the evidence to
+// the user who is claiming the impairment.
+function isOwnVerificationUrl(rawUrl: string, userId: string): boolean {
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL
+  if (!base) return false
+  let u: URL, b: URL
+  try {
+    u = new URL(rawUrl)
+    b = new URL(base)
+  } catch {
+    return false
+  }
+  if (u.origin !== b.origin) return false
+  return u.pathname.includes(`/verifications/${userId}/`)
+}
 
 export async function verifyDisabilityDocuments(args: {
   documentUrl: string
@@ -15,6 +36,30 @@ export async function verifyDisabilityDocuments(args: {
   } = await supabaseAdmin.auth.getUser()
 
   if (!user) throw new Error("Unauthorized")
+
+  if (!VALID_TYPES.includes(args.type)) {
+    return { success: false, error: "Invalid impairment type." }
+  }
+  if (
+    !isOwnVerificationUrl(args.documentUrl, user.id) ||
+    !isOwnVerificationUrl(args.photoUrl, user.id)
+  ) {
+    return { success: false, error: "Invalid document references." }
+  }
+  // Cap attempts: this flips a persistent paid-feature entitlement, so it must
+  // not be brute-forceable against the AI check. 5 attempts per day.
+  const rl = await checkRateLimit(
+    "disability_verify",
+    user.id,
+    5,
+    86400
+  )
+  if (!rl.ok) {
+    return {
+      success: false,
+      error: "Too many verification attempts. Try again tomorrow.",
+    }
+  }
 
   // Use Mistral's pixtral model for vision
   const aiModel = createMistral({ apiKey: process.env.MISTRAL_API_KEY })("pixtral-large-latest")

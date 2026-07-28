@@ -67,7 +67,11 @@ export async function setMyClaps(args: { data?: any } = {}) {
     data: { piece_id: string; count: number }
     context: ActionContext
   }) => {
-    if (data.count === 0) {
+    if (!context.userId) throw new Error("Unauthorized")
+    // Clamp to the 1–50 range the DB enforces. The client sends the total, so a
+    // tampered request could otherwise try to write an arbitrary count.
+    const count = Math.max(0, Math.min(50, Math.floor(Number(data.count) || 0)))
+    if (count === 0) {
       await context.supabase
         .from("piece_claps")
         .delete()
@@ -78,7 +82,7 @@ export async function setMyClaps(args: { data?: any } = {}) {
     const { error } = await context.supabase
       .from("piece_claps")
       .upsert(
-        { piece_id: data.piece_id, user_id: context.userId, count: data.count },
+        { piece_id: data.piece_id, user_id: context.userId, count },
         { onConflict: "piece_id,user_id" }
       )
     if (error) {
@@ -87,7 +91,7 @@ export async function setMyClaps(args: { data?: any } = {}) {
     }
     const { checkClapThreshold } = await import("@/lib/quests.server")
     await checkClapThreshold(context.userId!)
-    return { ok: true, count: data.count }
+    return { ok: true, count }
   }
   return await __handler({
     data: args?.data as { piece_id: string; count: number },
