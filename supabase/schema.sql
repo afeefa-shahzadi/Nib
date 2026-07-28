@@ -3205,6 +3205,15 @@ CREATE POLICY "Subscriptions are viewable by subscriber or tier owner" ON "publi
 CREATE POLICY "Tiers are viewable by everyone" ON "public"."membership_tiers" FOR SELECT USING (true);
 
 
+CREATE POLICY "membership_tiers_insert_own" ON "public"."membership_tiers" FOR INSERT WITH CHECK (("author_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+CREATE POLICY "membership_tiers_update_own" ON "public"."membership_tiers" FOR UPDATE USING (("author_id" = ( SELECT "auth"."uid"() AS "uid"))) WITH CHECK (("author_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+CREATE POLICY "membership_tiers_delete_own" ON "public"."membership_tiers" FOR DELETE USING (("author_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
 
 CREATE POLICY "Tips viewable by sender" ON "public"."tips" FOR SELECT USING (("sender_id" = ( SELECT "auth"."uid"() AS "uid")));
 
@@ -3625,6 +3634,20 @@ ALTER TABLE "public"."piece_responses" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "piece_responses_read" ON "public"."piece_responses" FOR SELECT USING (true);
+
+
+CREATE POLICY "piece_responses_insert" ON "public"."piece_responses" FOR INSERT WITH CHECK (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+CREATE POLICY "piece_responses_update_own" ON "public"."piece_responses" FOR UPDATE USING (("user_id" = ( SELECT "auth"."uid"() AS "uid"))) WITH CHECK (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+CREATE POLICY "piece_responses_pin_by_piece_author" ON "public"."piece_responses" FOR UPDATE USING ((EXISTS ( SELECT 1
+   FROM "public"."content_objects" "co"
+  WHERE (("co"."id" = "piece_responses"."piece_id") AND ("co"."author_id" = ( SELECT "auth"."uid"() AS "uid"))))));
+
+
+CREATE POLICY "piece_responses_delete_own" ON "public"."piece_responses" FOR DELETE USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
 
 
 
