@@ -343,7 +343,6 @@ export function ReaderActions({
   }
 
   const createCollectionAndSave = async () => {
-    const newCollectionName = "myFavorites"
     setBusy(true)
     try {
       const { id: collection_id } = await createCollection({
