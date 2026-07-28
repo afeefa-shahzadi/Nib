@@ -65,8 +65,17 @@ export async function createTier(args: { data?: any } = {}) {
       throw new Error("This feature requires the Studio or Organizations plan.")
     }
 
+    // membership_tiers.workspace_id is NOT NULL; resolve (or create) the
+    // creator's personal workspace like the piece mutations do.
+    const { ensureUserWorkspace } = await import("./helpers")
+    const workspaceId = await ensureUserWorkspace(
+      context.supabase,
+      context.userId!
+    )
+
     const { error } = await context.supabase.from("membership_tiers").insert({
       author_id: context.userId,
+      workspace_id: workspaceId,
       name: data.name,
       description: data.description ?? null,
       price_cents: data.price_cents,
