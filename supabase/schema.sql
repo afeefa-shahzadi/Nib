@@ -464,8 +464,11 @@ ALTER TABLE "public"."branches" OWNER TO "postgres";
 CREATE TABLE IF NOT EXISTS "public"."bundle_items" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "bundle_id" "uuid" NOT NULL,
-    "content_object_id" "uuid" NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "content_object_id" "uuid",
+    "branch_id" "uuid",
+    "position" integer DEFAULT 0 NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "bundle_items_one_target" CHECK ((("content_object_id" IS NOT NULL) <> ("branch_id" IS NOT NULL)))
 );
 
 
@@ -2417,6 +2420,11 @@ ALTER TABLE ONLY "public"."bundle_items"
 
 ALTER TABLE ONLY "public"."bundle_items"
     ADD CONSTRAINT "bundle_items_content_object_id_fkey" FOREIGN KEY ("content_object_id") REFERENCES "public"."content_objects"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."bundle_items"
+    ADD CONSTRAINT "bundle_items_branch_id_fkey" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE CASCADE;
 
 
 
