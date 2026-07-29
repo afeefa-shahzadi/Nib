@@ -136,6 +136,14 @@ export async function getStudioStats(args: { data?: any } = {}) {
       Date.now() - 2 * days * 24 * 3600 * 1000
     ).toISOString()
 
+    // Branches have no owner column of their own — ownership routes through
+    // the parent piece, the same way listMyBranches resolves it.
+    const { data: myPieceIds } = await context.supabase
+      .from("content_objects")
+      .select("id")
+      .eq("author_id", context.userId!)
+    const pieceIds = (myPieceIds ?? []).map((p: { id: string }) => p.id)
+
     const [
       { count: drafts },
       { count: published },
@@ -163,14 +171,16 @@ export async function getStudioStats(args: { data?: any } = {}) {
             ? `org_id.eq.${data.org_id}`
             : `author_id.eq.${context.userId!}`
         ),
-      context.supabase
-        .from("branches")
-        .select("*", { count: "exact", head: true })
-        .eq("owner_id", context.userId!),
+      pieceIds.length
+        ? context.supabase
+            .from("branches")
+            .select("*", { count: "exact", head: true })
+            .in("parent_object_id", pieceIds)
+        : Promise.resolve({ count: 0 }),
       context.supabase
         .from("bundles")
         .select("*", { count: "exact", head: true })
-        .eq("owner_id", context.userId!),
+        .eq("author_id", context.userId!),
       context.supabase
         .from("memberships")
         .select("*", { count: "exact", head: true })
