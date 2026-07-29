@@ -526,8 +526,10 @@ ALTER TABLE "public"."collection_progress" OWNER TO "postgres";
 CREATE TABLE IF NOT EXISTS "public"."collections" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "title" "text" NOT NULL,
+    "description" "text",
     "is_personal" boolean DEFAULT false,
     "is_public" boolean DEFAULT true,
+    "price_paise" integer DEFAULT 0 NOT NULL,
     "curator_id" "uuid",
     "created_at" timestamp with time zone DEFAULT "now"(),
     "collection_type" "text" DEFAULT 'list'::"text",

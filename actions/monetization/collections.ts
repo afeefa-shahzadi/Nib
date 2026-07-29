@@ -133,6 +133,8 @@ export async function createCollection(args: { data?: any } = {}) {
     data: {
       title: string
       description?: string | null
+      is_public?: boolean
+      price_paise?: number
     }
     context: ActionContext
   }) => {
@@ -142,6 +144,10 @@ export async function createCollection(args: { data?: any } = {}) {
         curator_id: context.userId,
         title: data.title,
         description: data.description ?? null,
+        // The caller sends visibility and price; `myCollections` renders both,
+        // so persist them instead of silently dropping to the column defaults.
+        is_public: data.is_public ?? true,
+        price_paise: Math.max(0, Math.trunc(data.price_paise ?? 0)),
       })
       .select("id")
       .single()
@@ -155,6 +161,8 @@ export async function createCollection(args: { data?: any } = {}) {
     data: args?.data as {
       title: string
       description?: string | null
+      is_public?: boolean
+      price_paise?: number
     },
     context,
   })
