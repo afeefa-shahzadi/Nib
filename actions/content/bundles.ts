@@ -69,8 +69,18 @@ export async function createBundle(args: { data?: any } = {}) {
       throw new Error("This feature requires the Studio or Organizations plan.")
     }
 
+    // bundles.workspace_id is NOT NULL and ownership is tracked on author_id
+    // (there is no owner_id column) — resolve the personal workspace the same
+    // way pieces and tiers do.
+    const { ensureUserWorkspace } = await import("./helpers")
+    const workspaceId = await ensureUserWorkspace(
+      context.supabase,
+      context.userId!
+    )
+
     const { data: b, error } = await context.supabase.from("bundles").insert({
-      owner_id: context.userId,
+      author_id: context.userId,
+      workspace_id: workspaceId,
       title: data.title,
       description: data.description ?? null,
       outcome_statement: data.outcome ?? null,

@@ -3161,6 +3161,18 @@ CREATE POLICY "Public bundles are viewable by everyone" ON "public"."bundles" FO
 
 
 
+CREATE POLICY "bundles_insert_own" ON "public"."bundles" FOR INSERT WITH CHECK (("author_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+CREATE POLICY "bundles_update_own" ON "public"."bundles" FOR UPDATE USING (("author_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+CREATE POLICY "bundles_delete_own" ON "public"."bundles" FOR DELETE USING (("author_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
 CREATE POLICY "Public profiles are viewable by everyone" ON "public"."profiles" FOR SELECT USING (true);
 
 

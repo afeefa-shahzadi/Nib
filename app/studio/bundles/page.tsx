@@ -103,7 +103,7 @@ export default function BundlesPage() {
       if (res.bundleId && pendingPieces.length > 0) {
         // Add pending pieces to the new bundle
         for (const p of pendingPieces) {
-          await addItemFn({ data: { bundleId: res.bundleId, contentObjectId: p.id } })
+          await addItemFn({ data: { bundle_id: res.bundleId, content_object_id: p.id } })
         }
       }
 
