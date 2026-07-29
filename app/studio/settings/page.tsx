@@ -75,6 +75,22 @@ export default function SettingsPage() {
   const { plan, subscription, refetch: refetchPlan } = useMyPlan()
   const hasStudio = hasStudioAccess(plan)
 
+  // current_period_end is a timestamptz string (and an ISO date for the
+  // earnings-credit pseudo-subscription) — not epoch seconds. Locale and zone
+  // are pinned so the server and client render the same string.
+  const periodEnd = subscription?.current_period_end
+    ? new Date(subscription.current_period_end)
+    : null
+  const periodEndLabel =
+    periodEnd && !Number.isNaN(periodEnd.getTime())
+      ? periodEnd.toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "UTC",
+        })
+      : "—"
+
   const [cancelingPlan, setCancelingPlan] = useState(false)
 
   const handleCancelPlan = async () => {
@@ -773,13 +789,17 @@ export default function SettingsPage() {
       <div className="surface-elevated space-y-4 rounded-md p-6">
         <div>
           <p className="font-medium text-foreground">Current Plan: <span className="capitalize">{plan === "reader" ? "Reader Pass" : plan}</span></p>
-          {subscription?.status === "active" || subscription?.status === "authenticated" ? (
+          {subscription?.status === "credit" ? (
             <p className="mt-1 text-sm text-muted-foreground">
-              Your subscription is active and will renew on {new Date(subscription.current_period_end * 1000).toLocaleDateString()}.
+              Studio is funded by your earnings credit until {periodEndLabel}.
+            </p>
+          ) : subscription?.status === "active" || subscription?.status === "authenticated" ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Your subscription is active and will renew on {periodEndLabel}.
             </p>
           ) : plan !== "free" && subscription ? (
             <p className="mt-1 text-sm text-muted-foreground">
-              Your subscription is canceled but remains active until {new Date(subscription.current_period_end * 1000).toLocaleDateString()}.
+              Your subscription is canceled but remains active until {periodEndLabel}.
             </p>
           ) : (
             <p className="mt-1 text-sm text-muted-foreground">
