@@ -296,6 +296,15 @@ export function MyceliumComposer({ pieceId }: Props) {
                   next.monetizationEligible = false
                 }
               }
+              // Converting a block to a kind that needs seed data (a chart has
+              // no meaning without a type, labels and a series) has to fill it
+              // in the same way a freshly inserted block does — otherwise the
+              // editor shows defaults it never saves and the block renders
+              // blank for readers. Existing keys always win.
+              next.content = {
+                ...makeBlock(patch.kind).content,
+                ...next.content,
+              }
             } else if (patch.semanticRole !== undefined || patch.monetizationEligible !== undefined) {
               // If user updated attributes via Inspector, promote paragraph to pseudo-kind
               // or demote it back to paragraph, matching `decodeBlock` logic.
