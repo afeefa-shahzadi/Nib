@@ -43,6 +43,9 @@ interface Props {
 
 const AUTOSAVE_MS = 3000
 
+/** Transaction origin for block add/remove/move — what undo/redo operates on. */
+const STRUCTURAL_ORIGIN = "structural"
+
 // Fix #13: piece metadata as a single object instead of 9 flat useState calls
 interface PieceMeta {
   title: string
@@ -164,7 +167,19 @@ export function MyceliumComposer({ pieceId }: Props) {
   const [yDoc] = useState(() => new Y.Doc())
   const { awareness } = useYjsSupabase(pieceId, yDoc)
   const yBlocks = useMemo(() => yDoc.getArray<Y.Map<unknown>>("blocks"), [yDoc])
-  const yUndoManager = useMemo(() => new Y.UndoManager(yBlocks), [yBlocks])
+  // The toolbar buttons promise "undo structural change". Every keystroke and
+  // every automatic content rewrite (citation renumbering, AI variants) also
+  // mutates maps inside this array, so an untracked UndoManager filled its
+  // stack with those and each click popped an invisible content edit instead
+  // of the block you just added. Tag structural transactions and track only
+  // those; prose already has the editor's own undo.
+  const yUndoManager = useMemo(
+    () =>
+      new Y.UndoManager(yBlocks, {
+        trackedOrigins: new Set([STRUCTURAL_ORIGIN]),
+      }),
+    [yBlocks]
+  )
 
   const onUndo = useCallback(() => yUndoManager.undo(), [yUndoManager])
   const onRedo = useCallback(() => yUndoManager.redo(), [yUndoManager])
@@ -371,7 +386,7 @@ export function MyceliumComposer({ pieceId }: Props) {
           }
           if (!found) yBlocks.push([m])
         }
-      })
+      }, STRUCTURAL_ORIGIN)
       setActiveUid(nb.uid)
       dirtyBlocksRef.current.add(nb.uid)
       blocksDirty.current = true
@@ -399,7 +414,7 @@ export function MyceliumComposer({ pieceId }: Props) {
           }
           if (!found) yBlocks.push([m])
         }
-      })
+      }, STRUCTURAL_ORIGIN)
       setActiveUid(nb.uid)
       dirtyBlocksRef.current.add(nb.uid)
       blocksDirty.current = true
@@ -431,7 +446,7 @@ export function MyceliumComposer({ pieceId }: Props) {
             break
           }
         }
-      })
+      }, STRUCTURAL_ORIGIN)
       blocksDirty.current = true
     },
     [yDoc, yBlocks]
@@ -446,7 +461,7 @@ export function MyceliumComposer({ pieceId }: Props) {
             break
           }
         }
-      })
+      }, STRUCTURAL_ORIGIN)
       blocksDirty.current = true
     },
     [yDoc, yBlocks]
@@ -473,7 +488,7 @@ export function MyceliumComposer({ pieceId }: Props) {
           }
           if (ti >= 0) yBlocks.insert(ti, [clone1])
         }
-      })
+      }, STRUCTURAL_ORIGIN)
       blocksDirty.current = true
     },
     [yDoc, yBlocks]
@@ -544,7 +559,7 @@ export function MyceliumComposer({ pieceId }: Props) {
         snapshot.forEach((b) => {
           yBlocks.push([new Y.Map(Object.entries(b))])
         })
-      })
+      }, STRUCTURAL_ORIGIN)
       blocksDirty.current = true
       void flushBlocks()
     },
