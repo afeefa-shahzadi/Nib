@@ -88,10 +88,14 @@ export async function saveBlocks(args: { data?: any } = {}) {
     const dirtyBlocks = blocksWithOrder.filter((b) => b.is_dirty || !b.id)
     const cleanBlocks = blocksWithOrder.filter((b) => !b.is_dirty && b.id)
 
-    // 3. Upsert blocks that have content changes or are entirely new
+    // 3. Upsert blocks that have content changes or are entirely new.
+    // PostgREST rejects a batch whose rows don't all carry the same keys
+    // (PGRST102 "All object keys must match"), so existing blocks (which send
+    // an id) and brand-new ones (which don't) have to go in separate requests.
+    // Editing an existing block in the same pass as adding a new one is the
+    // common case, and mixing them lost the whole save.
     if (dirtyBlocks.length > 0) {
-      const dirtyRows = dirtyBlocks.map((b) => ({
-        ...(b.id ? { id: b.id } : {}),
+      const row = (b: (typeof dirtyBlocks)[number]) => ({
         content_object_id: data.content_object_id,
         order: b.order,
         type: b.type,
@@ -99,13 +103,29 @@ export async function saveBlocks(args: { data?: any } = {}) {
         semantic_role: b.semantic_role ?? null,
         mode_visibility: b.mode_visibility,
         monetization_eligible: b.monetization_eligible,
-      }))
-      const { error: insErr } = await context.supabase
-        .from("blocks")
-        .upsert(dirtyRows)
-      if (insErr) {
-        console.error("[server]", insErr)
-        throw new Error("Failed to save block content")
+      })
+      const existingRows = dirtyBlocks
+        .filter((b) => b.id)
+        .map((b) => ({ id: b.id, ...row(b) }))
+      const newRows = dirtyBlocks.filter((b) => !b.id).map(row)
+
+      if (existingRows.length > 0) {
+        const { error: upErr } = await context.supabase
+          .from("blocks")
+          .upsert(existingRows)
+        if (upErr) {
+          console.error("[server]", upErr)
+          throw new Error("Failed to save block content")
+        }
+      }
+      if (newRows.length > 0) {
+        const { error: insErr } = await context.supabase
+          .from("blocks")
+          .insert(newRows)
+        if (insErr) {
+          console.error("[server]", insErr)
+          throw new Error("Failed to save block content")
+        }
       }
     }
 
