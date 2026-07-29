@@ -24,6 +24,20 @@ async function assertBranchOwner(
   if (!piece || piece.author_id !== userId) throw new Error("Not authorized")
 }
 
+// The table carries two generations of columns: the original
+// `parent_content_object_id`/`type` pair (still NOT NULL, and what every RLS
+// policy on `branches` keys off) and the newer `parent_object_id`/`branch_type`
+// pair the app reads. Inserts must fill both or they fail the NOT NULL check
+// and the policy's WITH CHECK. `type` is an enum whose labels differ from the
+// UI's BRANCH_TYPES values for two entries.
+const BRANCH_TYPE_TO_ENUM: Record<string, string> = {
+  audio: "audio",
+  teaching: "teach",
+  premium: "premium_update",
+  debate: "debate",
+  localized: "localized",
+}
+
 // ---------- CREATOR: branches ----------
 export async function createBranch(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
@@ -61,6 +75,8 @@ export async function createBranch(args: { data?: any } = {}) {
 
     const { error } = await context.supabase.from("branches").insert({
       parent_object_id: data.parent_object_id,
+      parent_content_object_id: data.parent_object_id,
+      type: BRANCH_TYPE_TO_ENUM[data.branch_type] ?? "teach",
       branch_type: data.branch_type,
       purpose: data.purpose ?? null,
       visibility: data.visibility,
