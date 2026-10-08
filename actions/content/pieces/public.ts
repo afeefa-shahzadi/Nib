@@ -176,7 +176,7 @@ export async function getAuthorByHandle(args: { data?: any } = {}) {
   const __handler = async ({ data }: { data: { handle: string } }) => {
     const { data: author, error } = await supabaseAdmin
       .from("profiles")
-      .select("id, handle, display_name, bio, avatar_url")
+      .select("id, handle, display_name, bio, avatar_url, flair")
       .eq("handle", data.handle)
       .maybeSingle()
     if (error) {

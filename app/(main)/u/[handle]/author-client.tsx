@@ -18,6 +18,7 @@ import {
 } from "@/actions/social"
 import { Button } from "@/components/ui/button"
 import { formatCompactNumber } from "@/lib/utils"
+import { flairClass } from "@/lib/flair"
 
 export default function AuthorClient({
   author,
@@ -31,6 +32,7 @@ export default function AuthorClient({
     display_name: string
     bio: string | null
     avatar_url: string | null
+    flair?: string | null
   }
   pieces: Piece[]
   tiers: TierItem[]
@@ -122,7 +124,7 @@ export default function AuthorClient({
               <p className="text-xs tracking-[0.2em] text-muted-foreground uppercase">
                 @{author.handle}
               </p>
-              <h1 className="mt-1 font-display text-4xl text-foreground md:text-5xl">
+              <h1 className={`mt-1 font-display text-4xl md:text-5xl ${flairClass(author.flair) || "text-foreground"}`}>
                 {author.display_name}
               </h1>
               {author.bio && (

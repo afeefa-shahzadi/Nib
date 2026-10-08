@@ -51,6 +51,12 @@ export async function recordTelemetry(args: { data?: any } = {}) {
       const { checkReadThreshold } = await import("@/lib/quests.server")
       await checkReadThreshold(authUserId)
     }
+    // A genuine full read bumps the lifetime pieces_read counter (feeds the
+    // "Avid Reader" ladder). Only the authenticated reader's own event counts.
+    if (data.event === "full_read" && authUserId && data.viewer_id === authUserId) {
+      const { bumpUserStat } = await import("@/lib/quests.server")
+      await bumpUserStat(authUserId, "pieces_read")
+    }
     return { ok: true }
   }
   return await __handler({

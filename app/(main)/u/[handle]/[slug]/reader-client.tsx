@@ -3,7 +3,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation"
 import Image from "next/image"
-import { logPieceRead } from "@/actions/gamification"
+import { tickReadingStreak } from "@/actions/monetization"
 import { PublicSponsorCard } from "@/components/reader/public-sponsor-card"
 import {
   ReaderBody,
@@ -190,7 +190,7 @@ export function ReaderClient({
       setAuthed(!!session?.user)
       setViewerId(session?.user?.id ?? null)
       if (session?.user) {
-        logPieceRead().catch(console.error)
+        tickReadingStreak().catch(console.error)
       }
     })
     return () => data.subscription.unsubscribe()

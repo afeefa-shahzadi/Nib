@@ -1957,6 +1957,8 @@ export type Database = {
           created_at: string
           credits: number | null
           date_of_birth: string | null
+          flair: string | null
+          flair_owned: string[] | null
           disability_cognitive: boolean | null
           disability_hearing: boolean | null
           disability_motor: boolean | null
@@ -1983,6 +1985,8 @@ export type Database = {
           created_at?: string
           credits?: number | null
           date_of_birth?: string | null
+          flair?: string | null
+          flair_owned?: string[] | null
           disability_cognitive?: boolean | null
           disability_hearing?: boolean | null
           disability_motor?: boolean | null
@@ -2009,6 +2013,8 @@ export type Database = {
           created_at?: string
           credits?: number | null
           date_of_birth?: string | null
+          flair?: string | null
+          flair_owned?: string[] | null
           disability_cognitive?: boolean | null
           disability_hearing?: boolean | null
           disability_motor?: boolean | null

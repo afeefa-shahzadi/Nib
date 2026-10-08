@@ -155,6 +155,34 @@ export async function checkClapThreshold(userId: string) {
   if (distinct >= 5) await tickQuest(userId, "clap_5")
 }
 
+/**
+ * Bump a lifetime user_stats counter. These feed the "Avid Reader" (pieces_read)
+ * and "Valued Creator" (tips_received) quest ladders, which had no writer before.
+ */
+export async function bumpUserStat(
+  userId: string,
+  stat: "pieces_read" | "tips_received",
+  delta = 1
+) {
+  // ponytail: read-modify-write, not atomic. Fine for a per-user counter bumped
+  // by that user's own low-concurrency actions (own full-reads; tip settlement
+  // is already gated to run once). Upgrade to a SQL increment RPC if it contends.
+  const supabase = await createAdminClient()
+  await supabase
+    .from("user_stats")
+    .upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true })
+  const { data } = await supabase
+    .from("user_stats")
+    .select("pieces_read, tips_received")
+    .eq("user_id", userId)
+    .maybeSingle()
+  const cur = (data?.[stat] as number | null) ?? 0
+  await supabase
+    .from("user_stats")
+    .update({ [stat]: cur + delta, updated_at: new Date().toISOString() })
+    .eq("user_id", userId)
+}
+
 export async function checkReadThreshold(viewerId: string) {
   const supabase = await createAdminClient()
   const today = startOfTodayISO()

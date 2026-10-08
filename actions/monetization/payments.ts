@@ -720,6 +720,12 @@ export async function settlePaidPurchase(
       kind: paid.kind ?? "purchase",
     },
   })
+  // Lifetime tips_received counter (feeds the "Valued Creator" ladder). This
+  // settlement path is gated to run exactly once per tip, so no double-count.
+  if (paid.kind === "tip") {
+    const { bumpUserStat } = await import("@/lib/quests.server")
+    await bumpUserStat(paid.author_id, "tips_received")
+  }
   return true
 }
 

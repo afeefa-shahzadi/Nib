@@ -59,17 +59,29 @@ export async function tickReadingStreak() {
     const yesterdayStr = yesterday.toISOString().slice(0, 10)
     const lastActive = cur.last_active_date ?? null
 
+    const month = todayStr.slice(0, 7) // YYYY-MM
+    const restoresUsed =
+      cur.streak_restores_month === month ? (cur.streak_restores_used ?? 0) : 0
+
     let streak = 1
     let broke = false
     let previousStreak = 0
+    let frozen = false
 
     if (lastActive === yesterdayStr) {
       // Continued streak
       streak = (cur.current_streak ?? 0) + 1
     } else if (lastActive) {
-      // Missed at least 1 day — streak broke
-      broke = true
-      previousStreak = cur.current_streak ?? 0
+      // Missed at least 1 day. One free freeze per month forgives the gap and
+      // keeps the streak going — turns the streak from a pay-to-restore
+      // punishment into a safety net. Only breaks once the free freeze is spent.
+      if (restoresUsed < 1) {
+        frozen = true
+        streak = (cur.current_streak ?? 0) + 1
+      } else {
+        broke = true
+        previousStreak = cur.current_streak ?? 0
+      }
     }
 
     const prevLongest = cur.longest_streak ?? 0
@@ -91,10 +103,28 @@ export async function tickReadingStreak() {
       updatePayload.streak_broken_value = 0
     }
 
+    if (frozen) {
+      updatePayload.streak_restores_used = restoresUsed + 1
+      updatePayload.streak_restores_month = month
+    }
+
     await supabaseAdmin.from("user_stats").update(updatePayload).eq("user_id", userId)
 
+    // Milestone IP bonus on the canonical (visible) streak. Values match the
+    // /earn copy: 7-day +50, 30-day +250, 100-day +1000. Only fires the day the
+    // streak reaches the milestone (streak is monotonic +1/day, so no dupes).
+    const STREAK_BONUS: Record<number, number> = { 7: 50, 30: 250, 100: 1000 }
+    const bonus = STREAK_BONUS[streak] ?? 0
+    if (bonus > 0) {
+      await supabaseAdmin.from("insight_points").insert({
+        user_id: userId,
+        points: bonus,
+        reason: `streak_bonus_${streak}`,
+      })
+    }
+
     // canRestore: broke this session. Credit check happens in restoreStreak().
-    return { streak, longest, awarded: false, bonus: 0, broke, previousStreak, canRestore: broke, isNewRecord }
+    return { streak, longest, awarded: false, bonus, broke, previousStreak, canRestore: broke, isNewRecord, frozen }
   }
 
   return await __handler({ context })
@@ -422,12 +452,15 @@ export async function claimReward(itemId: string, type: "quest" | "achievement")
 
   if (!item) throw new Error("Item not found")
 
-  // Insert claim
-  await supabaseAdmin.from("user_reward_claims").insert({
+  // Insert claim. The unique (user_id, item_id) index is the serialization
+  // point: two concurrent claims both pass the check above, but only one insert
+  // succeeds — the loser bails here instead of double-awarding XP/credits.
+  const { error: claimErr } = await supabaseAdmin.from("user_reward_claims").insert({
     user_id: _auth.user.id,
     item_type: type,
     item_id: itemId
   })
+  if (claimErr) return { success: false, reason: "already_claimed" }
 
   // Award XP, Level, and Credits
   const { data: profile } = await supabaseAdmin

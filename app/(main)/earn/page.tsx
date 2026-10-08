@@ -6,7 +6,6 @@ import { CurrencySelector } from "@/components/currency-selector"
 import {
   useCurrency,
   formatINRMarket,
-  IP_PER_RUPEE,
   PAYOUT_MIN_INR,
 } from "@/lib/currency"
 import { monthlyLeaderboard } from "@/actions/monetization"
@@ -94,9 +93,9 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       blurb:
         "Auto-tracked as you read, clap, annotate, follow, publish, reply, or boost.",
       details: [
-        "Reader quests cap at 25 IP/day (≈ ₹2.5)",
-        "Author quests cap at 33 IP/day (≈ ₹3.3)",
-        `${IP_PER_RUPEE} IP = ₹1; converts into your withdrawable balance`,
+        "Reader quests cap at 25 IP/day",
+        "Author quests cap at 33 IP/day",
+        "Status points that rank you on the leaderboard — not cashable",
       ],
     },
     {
@@ -116,13 +115,13 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       icon: <Trophy className="size-5 text-amber-500" />,
       title: "Monthly leaderboard",
       who: "Reader",
-      payout: "Top 10 IP earners share a bonus pool",
+      payout: "Recognition for the most engaged",
       blurb:
-        "The most engaged readers and writers each month get a share of the monthly Insight Points pool.",
+        "The most engaged readers and writers each month top the public leaderboard.",
       details: [
-        "Rank #1: +5000 IP (≈ ₹500)",
-        "Ranks #2–3: +2500 IP each",
-        "Ranks #4–10: +1000 IP each",
+        "Ranked by Insight Points earned",
+        "Resets on the 1st of each month",
+        "Public profile — build your reputation",
       ],
     },
     {
@@ -165,8 +164,7 @@ export default function EarnPage() {
           </h1>
           <p className="mx-auto mt-6 max-w-2xl px-4 text-base text-muted-foreground md:text-lg">
             No ads. No surveillance. Every rupee comes from readers who chose to
-            pay, sponsors who chose to back you, or the monthly Insight Points
-            pool.
+            pay or sponsors who chose to back you.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
             <span>Showing amounts in</span>
@@ -217,11 +215,9 @@ export default function EarnPage() {
               </h2>
               <ul className="mt-6 space-y-3 text-sm text-foreground/90">
                 <li>
-                  ·{" "}
-                  <strong>
-                    {IP_PER_RUPEE} Insight Points = {fmt(1)}.
-                  </strong>{" "}
-                  IP converts into your withdrawable balance automatically.
+                  · <strong>Insight Points are not cash.</strong> They&apos;re
+                  status points that rank you on the leaderboard — real money
+                  comes only from the streams below.
                 </li>
                 <li>
                   · Tips, Boost shares, Curator splits, and Sponsored deals
@@ -279,7 +275,7 @@ export default function EarnPage() {
                 </ol>
               )}
               <p className="mt-4 text-xs text-muted-foreground">
-                Updates hourly. Pool pays out on the 1st of next month.
+                Updates hourly. Resets on the 1st of next month.
               </p>
             </div>
           </div>

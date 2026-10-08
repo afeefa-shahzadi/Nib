@@ -19,6 +19,7 @@ import {
   TrendingUp,
 } from "lucide-react"
 import { LeaderboardRankCard } from "@/components/leaderboard-rank-card"
+import { FlairShop } from "@/components/flair-shop"
 import Link from "next/link"
 import { formatCompactNumber } from "@/lib/utils"
 
@@ -171,6 +172,8 @@ export default function MyEarnings() {
         <section className="mt-6">
           <LeaderboardRankCard audience="reader" />
         </section>
+
+        <FlairShop />
 
         <section className="surface mt-10 rounded-md p-5">
           <h2 className="mb-2 font-display text-lg">Payouts</h2>
