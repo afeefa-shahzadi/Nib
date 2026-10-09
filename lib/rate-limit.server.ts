@@ -1,6 +1,9 @@
 // Simple fixed-window rate limiter backed by the public.rate_limits table.
 // Use only from server routes / server functions. Service-role only.
-import { createAdminClient } from "@/lib/supabase/server"
+// rate_limits is RLS-on/no-policy, so it needs the true service-role client:
+// createAdminClient forwards the user JWT and runs as `authenticated`, which has
+// no grant on the table — reads fail and the limiter fails open.
+import { createServiceRoleClient } from "@/lib/supabase/server"
 
 export async function checkRateLimit(
   bucket: string,
@@ -10,7 +13,7 @@ export async function checkRateLimit(
   increment: number = 1
 ): Promise<{ ok: boolean; remaining: number; resetAt: Date }> {
   const now = new Date()
-  const { data: existing } = await (await createAdminClient())
+  const { data: existing } = await (await createServiceRoleClient())
     .from("rate_limits")
     .select("count, window_start")
     .eq("bucket", bucket)
@@ -22,7 +25,7 @@ export async function checkRateLimit(
     !existing ||
     now.getTime() - new Date(existing.window_start).getTime() > windowMs
   ) {
-    await (await createAdminClient())
+    await (await createServiceRoleClient())
       .from("rate_limits")
       .upsert({
         bucket,
@@ -44,7 +47,7 @@ export async function checkRateLimit(
     }
   }
   await (
-    await createAdminClient()
+    await createServiceRoleClient()
   )
     .from("rate_limits")
     .update({ count: existing.count + increment })
