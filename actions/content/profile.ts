@@ -95,7 +95,6 @@ export async function updateMyProfile(args: { data?: any } = {}) {
       handle?: string
       bio?: string
       avatar_url?: string
-      custom_domain?: string
       byok_api_key?: string
       byok_provider?: string
       byok_model?: string
@@ -113,7 +112,6 @@ export async function updateMyProfile(args: { data?: any } = {}) {
       "handle",
       "bio",
       "avatar_url",
-      "custom_domain",
       "byok_api_key",
       "byok_provider",
       "byok_model",
@@ -133,17 +131,6 @@ export async function updateMyProfile(args: { data?: any } = {}) {
         : null
     }
 
-    if (patch.custom_domain) {
-      const { data: profile } = await context.supabase
-        .from("profiles")
-        .select("plan")
-        .eq("id", context.userId)
-        .single()
-      if (profile?.plan !== "studio" && profile?.plan !== "org") {
-        delete patch.custom_domain
-      }
-    }
-
     const { error } = await context.supabase
       .from("profiles")
       .update(patch)
@@ -160,7 +147,6 @@ export async function updateMyProfile(args: { data?: any } = {}) {
       handle?: string
       bio?: string
       avatar_url?: string
-      custom_domain?: string
       byok_api_key?: string
       byok_provider?: string
       byok_model?: string

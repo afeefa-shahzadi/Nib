@@ -112,7 +112,6 @@ export default function SettingsPage() {
 
   const [displayName, setDisplayName] = useState("")
   const [handle, setHandle] = useState("")
-  const [customDomain, setCustomDomain] = useState("")
   const [bio, setBio] = useState("")
   const [avatar, setAvatar] = useState("")
   const [byokProvider, setByokProvider] = useState("mistral")
@@ -203,7 +202,6 @@ export default function SettingsPage() {
     requestAnimationFrame(() => {
       setDisplayName(q.data.display_name ?? "")
       setHandle(q.data.handle ?? "")
-      setCustomDomain(q.data.custom_domain ?? "")
       setBio(q.data.bio ?? "")
       setAvatar(q.data.avatar_url ?? "")
 
@@ -233,7 +231,6 @@ export default function SettingsPage() {
         data: {
           display_name: displayName,
           handle: handle.toLowerCase().replace(/[^a-z0-9_]/g, ""),
-          custom_domain: customDomain || null,
           bio: bio || null,
           avatar_url: avatar || null,
           byok_provider: byokProvider,
@@ -521,28 +518,6 @@ export default function SettingsPage() {
         {isCreator && (
           <>
             <div className="border-t border-border pt-4">
-              <div className="flex items-center gap-2">
-                <Label>Custom Domain</Label>
-                {!hasStudio && (
-                  <span className="flex items-center gap-1 rounded-sm bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                    <Lock className="size-3" /> Studio
-                  </span>
-                )}
-              </div>
-              <Input
-                value={customDomain}
-                onChange={(e) => setCustomDomain(e.target.value)}
-                placeholder="e.g., words.myname.com"
-                className="mt-1"
-                disabled={!hasStudio}
-              />
-              <p className="mt-1 text-xs text-muted-foreground">
-                {hasStudio 
-                  ? "Point your domain via CNAME to Mycelium. Save your profile to apply changes."
-                  : "Upgrade to the Studio plan to connect a custom domain to your profile."}
-              </p>
-            </div>
-            <div className="mt-4 border-t border-border pt-4">
               <Label>AI Provider (BYOK)</Label>
               <Select
                 value={byokProvider}
