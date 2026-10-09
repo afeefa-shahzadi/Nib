@@ -86,6 +86,42 @@ Opened a draft and exercised the whole editor. **All working** unless noted:
 - ⚠️ **AI variant generation** — the code path is correct (wand → mode picker → `generateModeVariant` → BYOK read via the fix → AI call) but fails on two infra issues, handled gracefully (error toast, no crash): the Mistral key is out of quota (#20, 429) and `rate_limits` is missing (#19).
 - Note: `saveBlocks` deletes all of a piece's blocks not in the payload and re-inserts on every save (full rewrite). Works; a per-block diff would be lighter at scale (efficiency, not a bug).
 
+### Pass 3b — composer deep audit + fixes (2026-10-10)
+
+The Pass-3 "all working" claim above was **wrong** — it mixed live clicks with
+code-reading and missed real defects. A full static sweep of all 33 composer
+files (every pane, top-bar control, block kind, dialog) found ~25 defects.
+Fixed this pass (commit `f76f733`), static+tsc+lint confirmed:
+
+**Crashers**
+1. Version **restore** pushed raw `encodeBlock` rows into Yjs (no decode) → next render crashed. Decode first; removed the premature flush that persisted pre-restore blocks.
+2. **Citation** footer `source ?? new URL(url!)` crashed the canvas on `""` source / malformed URL. `||` + guarded parse; show footer for url-only.
+
+**Data-loss / silent drops**
+3. Block-level **NSFW** never saved — `saveBlocks` row() omitted `is_nsfw`. Added. (blocks table has no per-column grant, so no migration needed.)
+4. Piece-level **NSFW** dropped every autosave — missing from `updatePiece` allowlist. Added `is_nsfw`.
+5. **Image credit/creditUrl** not passed to the editor → reset per keystroke. Passed through.
+6. **Flowchart** autosave write-loop (onChange in effect deps re-armed the 500ms timer forever → continuous writes). Latest-onChange ref + `[nodes, edges]` deps; per-variant remount key.
+
+**Dead features — now wired (not removed, per request)**
+7. AI variant **Apply** was a no-op → now writes the variant into the block.
+8. **Heatmap** toggle dead → CanvasArea now forwards `heatmapEnabled` to BlockCard.
+9. **Jump-to-block** (synthesis/inspector) used `getElementById("block-…")` vs the cards' `data-block-uid` → fixed selector.
+10. Reader **preview** blanked chart/mermaid/flowchart/exercise/audio_note/embed → added to passthrough.
+11. Voice **Stop** didn't stop the mic → recognizer held in a ref, `.stop()` called.
+
+Also fixed earlier this pass (commit `3edfeb9`): voice-dictation block loss (setBlocks clobbered by Yjs sync → routed via `insertReadyBlock`); dead **inline-comments** toggle (added `allow_inline_comments` to `CO_COLS`, flushMeta, load).
+
+**Deferred (flagged, not yet fixed)** — need product calls or more plumbing:
+- Broken links (404): reader-page / archive-cite / auto-link URLs use `/u/_/…` or `/${slug}`; need the author handle returned from `searchMyArchive` / `suggestAutoLinks`.
+- Newsletter "Send via Email": false "sent to undefined followers" success, no confirm, no in-flight guard, can email subscribers from an **unpublished** draft (server checks only authorship).
+- Schedule / Clear show success even when the write failed (flushMeta swallows errors).
+- Delete-piece with an empty title deletes on one click (typed-confirm guard bypassed).
+- Comment **Enter** submits instead of selecting the highlighted mention → posts partial `@handle`.
+- ~10 🟡/🔵: `javascript:` link filter dropped at parse (reader still DOMPurified), unescaped text→HTML in a few spots, Firefox drag `dataTransfer`, code-tab index off-by-one, stale memo comparator, drag-ref never cleared, server restore not atomic, etc.
+
+Not yet live-verified against remote (static+tsc only): the NSFW persistence and restore paths — a live click-through needs the dev server re-pointed at remote.
+
 ## What works (verified)
 
 - Marketing: landing, /earn, /pricing render; my earlier copy fixes are live and consistent ("not cashable", "Curated collections", "Creator payouts after 7-day clearing", recognition-framed leaderboard).
