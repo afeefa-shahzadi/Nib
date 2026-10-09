@@ -257,7 +257,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       sponsorshipEnabled: piece.sponsorship_enabled ?? false,
       repostCreditsRequired: piece.repost_credits_required ?? true,
       isNsfw: piece.is_nsfw ?? false,
-      allowInlineComments: true, // defaults to true if not in db
+      allowInlineComments: piece.allow_inline_comments ?? true,
       coverImageUrl: piece.cover_image_url ?? null,
     })
     const loaded = dataBlocks.map((b: Parameters<typeof decodeBlock>[0]) =>
@@ -612,6 +612,7 @@ export function MyceliumComposer({ pieceId }: Props) {
             sponsorship_enabled: sponsorshipEnabled,
             repost_credits_required: repostCreditsRequired,
             is_nsfw: isNsfw,
+            allow_inline_comments: allowInlineComments,
             cover_image_url: coverImageUrl,
             ...extra,
           },
@@ -634,6 +635,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       sponsorshipEnabled,
       repostCreditsRequired,
       isNsfw,
+      allowInlineComments,
       coverImageUrl,
     ]
   )
@@ -1125,26 +1127,16 @@ export function MyceliumComposer({ pieceId }: Props) {
         blocks={blocks}
       />
       
-      <VoiceDictation 
+      <VoiceDictation
         onTranscript={(text) => {
-          setBlocks((bs) => {
-            const nb = makeBlock("paragraph")
-            nb.content.text = text
-            nb.content.html = `<p>${text}</p>`
-            const targetUid = activeUid || bs[bs.length - 1]?.uid
-            const i = bs.findIndex((b) => b.uid === targetUid)
-            const copy = [...bs]
-            if (i === -1) {
-              copy.push(nb)
-            } else {
-              copy.splice(i + 1, 0, nb)
-            }
-            setActiveUid(nb.uid)
-            dirtyBlocksRef.current.add(nb.uid)
-            blocksDirty.current = true
-            return copy
-          })
-        }} 
+          // Insert through the Yjs array, not setBlocks: `blocks` is re-synced
+          // from yBlocks on every change, so a setBlocks-only insert is wiped by
+          // the next edit and never reaches collaborators or the server.
+          const nb = makeBlock("paragraph")
+          nb.content.text = text
+          nb.content.html = `<p>${text}</p>`
+          insertReadyBlock(nb)
+        }}
       />
     </div>
   )
