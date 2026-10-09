@@ -1967,6 +1967,7 @@ export type Database = {
           handle: string | null
           id: string
           level: number | null
+          nsfw_enabled: boolean
           plan: string | null
           restricted_reason: string | null
           restricted_until: string | null
@@ -1995,6 +1996,7 @@ export type Database = {
           handle?: string | null
           id: string
           level?: number | null
+          nsfw_enabled?: boolean
           plan?: string | null
           restricted_reason?: string | null
           restricted_until?: string | null
@@ -2023,6 +2025,7 @@ export type Database = {
           handle?: string | null
           id?: string
           level?: number | null
+          nsfw_enabled?: boolean
           plan?: string | null
           restricted_reason?: string | null
           restricted_until?: string | null
