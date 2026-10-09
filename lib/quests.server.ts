@@ -56,6 +56,11 @@ export async function tickQuest(userId: string, key: QuestKey) {
     if (existing) return { already: true, points: 0 }
     const points = QUEST_POINTS[key]
     await supabase.from("daily_quests").insert({
+      // quest_type is a legacy NOT-NULL column the code otherwise ignores in
+      // favour of quest_key; set it to the same value so the completion row
+      // actually persists (without it the insert 400s and the quest is never
+      // recorded, so its daily cap never applies and IP can be re-awarded).
+      quest_type: key,
       user_id: userId,
       quest_key: key,
       points_awarded: points,
