@@ -122,6 +122,27 @@ Also fixed earlier this pass (commit `3edfeb9`): voice-dictation block loss (set
 
 Not yet live-verified against remote (static+tsc only): the NSFW persistence and restore paths — a live click-through needs the dev server re-pointed at remote.
 
+## Pass 4 — deferred batch fixed (commit `4999575`)
+
+All items from the "Deferred" list above fixed, tsc + lint clean:
+
+- **404 links**: `searchMyArchive` returns the author's own handle → citation uses `/u/{handle}/{slug}`. `suggestAutoLinks` joins the target author's handle → synthesis-pane link uses `/u/{handle}/{slug}` (was `/{slug}`).
+- **Newsletter**: server gates on `status === "published"` (all callers); client checks `res.success` (no more "sent to undefined"), confirm dialog, disabled off-published / while sending.
+- **Schedule / Clear**: `flushMeta` returns a success boolean; `togglePublish`, schedule submit/clear and the dialog only claim success when the write landed.
+- **Delete piece**: empty title falls back to typing `delete` (guard no longer bypassed).
+- **Comment Enter**: picks the highlighted @mention when the suggestion popup is open (detects the suggestion plugin by its state shape — mention registers an unnamed `PluginKey`).
+- **Rich-text links**: `applyLink` rejects `javascript:`/`data:` schemes and escapes link text (defense-in-depth; reader already DOMPurifies).
+- **Drag reorder**: dragstart writes `dataTransfer` (Firefox); `onDragEnd` clears the drag ref on a cancelled drag.
+- **Code-block tabs**: closing a tab before the active one now shifts the active index.
+- **Version restore**: verifies piece ownership, validates the snapshot before the destructive delete, carries `is_nsfw`; non-atomic delete→insert ceiling flagged inline (upgrade: Postgres function).
+- Also: seed the collaboration fragment on editor create so opening a saved block no longer blanks its stored text.
+
+**Reviewed, not a bug:** "stale memo comparator" (`block-card.tsx`) — the comparator is correct for its props; block changes arrive as new `block` object refs via the Yjs resync, and the excluded callbacks close over stable `uid` + stable Yjs mutators.
+
+**Remote harness re-stood (schema probes, all pass):** `blocks.is_nsfw`; `blocks.mode_visibility/monetization_eligible/semantic_role`; `content_objects.allow_inline_comments`; `content_objects.is_nsfw/status/author_id`; `profiles.handle`; `content_objects → profiles(handle)` embed; `piece_versions.blocks_snapshot/piece_id/message`. Confirms every column/relation the new server code depends on exists on remote (service-role, schema only).
+
+Still needs a logged-in browser click-through (drag, tabs, toasts, confirm dialogs, NSFW-persist-across-reload, restore round-trip) — blocked on remote (prod) auth, which is a user handoff.
+
 ## What works (verified)
 
 - Marketing: landing, /earn, /pricing render; my earlier copy fixes are live and consistent ("not cashable", "Curated collections", "Creator payouts after 7-day clearing", recognition-framed leaderboard).
