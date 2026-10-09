@@ -36,6 +36,7 @@ The single most important finding is **#1**: `createAdminClient` is **not** the 
 | 15 | 🔴 | BUG·DRIFT | profiles.nsfw_enabled (phantom) | Code (`updateMyProfile` patch, `feeds` select, Settings switch) references `profiles.nsfw_enabled`, which exists in **no migration, no generated types, and not in the remote schema**. The Settings form sends it on every save → **every profile save 400s** (`column nsfw_enabled does not exist`). Also breaks the NSFW viewer opt-in in feeds. Chosen: add the column. Migration `20261011000000_schema_drift_fixes.sql` adds `nsfw_enabled BOOLEAN NOT NULL DEFAULT false` + SELECT grant; types updated. | ✅ fixed (`5e5631e`, applied+verified on remote) |
 | 17 | 🔴 | BUG·DRIFT·REMOVE | profiles.custom_domain (dead) | `custom_domain` is referenced by `updateMyProfile` + the Settings form but exists in no migration, no types, no schema, and **nothing consumes it** (no domain routing anywhere). The form sent it on every save → PATCH hit a missing column (PGRST204) → **every profile save threw**. Removed the dead field from the action allowlist/types and the Settings UI (vs. cargo-culting a column nothing reads). **Runtime-verified**: save now persists. | ✅ fixed (`dd2971d`) |
 | 16 | 🟠 | BUG·DRIFT | studio_subscriptions.current_period_end | `getMyPlan` selects `studio_subscriptions.current_period_end`; the column is in the generated types but **no migration adds it to that table** (only `reader_subscriptions` has it) → the query 400s on every plan check. Fixed in the same migration `20261011000000` (adds the timestamptz column). | ✅ fixed (`5e5631e`, applied+verified on remote) |
+| 18 | 🟠 | SECURITY·CONFIG | lib/crypto.ts / env | `BYOK_ENCRYPTION_KEY` is unset in every env file (only in `.env.example`), so `encryptSecret` falls back to its dev branch and stores user BYOK API keys **in plaintext at rest** (its own comment: "Production MUST set"). Verified: a saved key persisted verbatim. The write path (service-role to the ungranted column) works; this is a config gap — generate a 64-hex-char key and set it in local + production env. | 🔎 (user config) |
 
 ---
 
@@ -59,6 +60,17 @@ Drove the live app against remote after the ISSUE-1 fixes:
 - ✅ **Restriction gate** — with `restricted_until` set in the future, the service-role read (used by `getRestriction`/`assertNotRestricted`) returns `restricted=true`; pre-fix the cookie client read null and the gate opened. Mechanism verified (publish not driven to completion).
 - ✅ **Profile settings save** — after adding `nsfw_enabled` (#15) and removing the dead `custom_domain` field (#17), saving display name + NSFW toggle persists (`PATCH 204`, verified in DB). Was fully broken before (every save threw).
 - Not driven end-to-end (friction / blocked by #15): composer→publish, BYOK AI generate, disability verify, NSFW feed opt-in, org/admin.
+
+### Pass 2 — author / gate flows (2026-10-10, test_studio)
+
+- ✅ **Profile settings save end-to-end** — display name + NSFW toggle persist (`PATCH 204`, DB-confirmed). Found + removed dead `custom_domain` (#17) in the process.
+- ✅ **Publish gate, both directions** — restricted creator's publish throws server-side (`assertNotRestricted` at lib/restrictions.ts:83, POST 500); after clearing the restriction the same publish succeeds (`content_objects PATCH 204` + `daily_quests 201` publish_1 + `insight_points 201`). The reputation-gate fix (#1 slice) works. Payout gate shares the identical `assertNotRestricted(payout)` path.
+- ✅ **Author mode enable → composer → create/publish** — `toggleAuthorMode` inserts the creator role; the author studio (drafts/earnings/tiers/org…) renders; create piece + publish works; publish awards the quest + IP.
+- ✅ **Restriction appeal UI** — the restricted creator sees the appeal box in the composer (getMyRestriction/submitAppeal via service role, #1 slice).
+- ⚠️ **BYOK write path works but keys stored plaintext** (#18) — saving a BYOK key persists it to the ungranted column via service role (the fix), but `BYOK_ENCRYPTION_KEY` is unset so it's stored in cleartext.
+- ✅ **Org workspace plan-gate** — non-org (Free) user gets the correct "Organizations plan required" empty state.
+- ⛔ **Admin moderation** — not driven: granting an admin role was blocked by the permission classifier (privilege escalation). Needs the user's go-ahead or an existing admin user. (requireAdmin's service-role split was already confirmed by code read.)
+- Still not driven: BYOK AI generate (needs a valid key), disability verify (needs document images), org workspace proper (needs the org-plan user), tip/Razorpay, debates, bundles, boosts, annotations.
 
 ## What works (verified)
 
