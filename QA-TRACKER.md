@@ -32,6 +32,9 @@ The single most important finding is **#1**: `createAdminClient` is **not** the 
 | 11 | 🔵 | ISSUE | Feed card | Piece title `<heading>` inside the card link didn't navigate on direct click (only the card wrapper is the link). Hit-target/keyboard nuance. | 🔎 |
 | 12 | 🔵 | ISSUE | /me/earnings | IP stat card stale after a flair purchase (shop shows 300, top card still 500 until reload — separate query not refetched). | 🔎 |
 | 13 | 🔵 | ISSUE | /leaderboard | Ranks users with 0 IP (reader shown "#8 of 10 · 0 insight pts"). Consider excluding zero-activity users. | 🔎 |
+| 14 | 🟠 | BUG·DRIFT | lib/quests.server.ts | `daily_quests` has a legacy NOT-NULL `quest_type` column the code stopped using (writes `quest_key`). `tickQuest` never set it → **every completion insert 400'd** → quest row never written → its once-per-day cap never applied, so the IP award was re-earnable. Fixed: set `quest_type = quest_key`. **Runtime-verified**: follow_1 insert went 400 → 201. | ✅ fixed (`db3e613`) |
+| 15 | 🔴 | BUG·DRIFT | profiles.nsfw_enabled (phantom) | Code (`updateMyProfile` patch, `feeds` select, Settings switch) references `profiles.nsfw_enabled`, which exists in **no migration, no generated types, and not in the remote schema**. The Settings form sends it on every save → **every profile save 400s** (`column nsfw_enabled does not exist`). Also breaks the NSFW viewer opt-in in feeds. Decision needed: **add the column + grant** (completes the half-built opt-in; gate logic already exists) **or remove the references** (drop the dead feature). | 🔎 blocker |
+| 16 | 🟠 | BUG·DRIFT | studio_subscriptions.current_period_end | `getMyPlan` selects `studio_subscriptions.current_period_end`; the column is in the generated types but **no migration adds it to that table** (only `reader_subscriptions` has it) → the query 400s on every plan check (`reader_subscriptions` half works). Add the column to `studio_subscriptions` or drop it from the select. | 🔎 |
 
 ---
 
@@ -45,6 +48,16 @@ The single most important finding is **#1**: `createAdminClient` is **not** the 
   - **Reputation gate silently bypassed** — `assertNotRestricted` (publish + payout) read `restricted_until` via the cookie client → null → a restricted creator could still publish/withdraw. Now reads via service role.
   - **BYOK, NSFW age-gate, disability entitlement, appeals** all read/wrote ungranted columns via `authenticated` and silently no-op'd. Now service role.
   - Audited for leak risk (subagent): all new service-role queries stay narrowed to the verified caller's own id; no global flip, so no cross-user exposure introduced. Pre-existing `listPublicCollections` (missing `is_public` filter) and the two leaderboards' cross-user reads are **only** a concern under a global flip — not touched here. Typecheck clean; unit tests unchanged (same 3 pre-existing `mock.module` Node-v25 failures). Not yet runtime-verified against the live app.
+
+## Runtime re-QA (2026-10-10, remote Supabase, test_reader)
+
+Drove the live app against remote after the ISSUE-1 fixes:
+
+- ✅ **Follow persists** (#5) — `POST follows 201`, the follower-count trigger no longer rolls it back. notification + subscription email fire. Unfollow `DELETE 204`.
+- ✅ **Economy awards** (#2) — `insight_points 201`, `user_stats 201` (streak), and after the #14 fix `daily_quests 201`. Quests are now recorded (idempotent).
+- ✅ **Restriction gate** — with `restricted_until` set in the future, the service-role read (used by `getRestriction`/`assertNotRestricted`) returns `restricted=true`; pre-fix the cookie client read null and the gate opened. Mechanism verified (publish not driven to completion).
+- ❌ **Profile settings save** — blocked by the phantom `nsfw_enabled` column (#15), independent of the grant fix. Could not be verified on remote until #15 is resolved.
+- Not driven end-to-end (friction / blocked by #15): composer→publish, BYOK AI generate, disability verify, NSFW feed opt-in, org/admin.
 
 ## What works (verified)
 
