@@ -1,6 +1,13 @@
 // Internal quest helpers — called from other *.functions.ts handlers.
 // Never imported on the client (filename ends in .server.ts).
-import { createAdminClient } from "@/lib/supabase/server"
+//
+// These take an already-verified userId and do no auth, so they use the TRUE
+// service-role client. createAdminClient is NOT service-role inside a logged-in
+// request — it forwards the user's cookies, so PostgREST runs as the
+// `authenticated` role. insight_points/daily_quests have no INSERT policy for
+// that role (writes are system-only), so awarding via createAdminClient was
+// silently RLS-denied and no IP was ever granted to real users. See server.ts.
+import { createServiceRoleClient } from "@/lib/supabase/server"
 
 // Rebalanced so a dedicated reader+author can clear the ₹400 payout floor
 // in roughly 2–3 months of daily activity (≈58 IP/day max ≈ ₹5.8/day).
@@ -37,7 +44,7 @@ function startOfTodayISO() {
 /** Idempotently award one quest for today. Safe to call from any handler. */
 export async function tickQuest(userId: string, key: QuestKey) {
   try {
-    const supabase = await createAdminClient()
+    const supabase = await createServiceRoleClient()
     const today = startOfTodayISO()
     const { data: existing } = await supabase
       .from("daily_quests")
@@ -67,7 +74,7 @@ export async function tickQuest(userId: string, key: QuestKey) {
 
 /** Returns the per-quest progress counts for today (for UI display). */
 export async function getQuestProgress(userId: string) {
-  const supabase = await createAdminClient()
+  const supabase = await createServiceRoleClient()
   const today = startOfTodayISO()
   const [reads, claps, follows, annots, publishes, todaysAnnotations, boosts] =
     await Promise.all([
@@ -144,7 +151,7 @@ export async function getQuestProgress(userId: string) {
 
 /** Check threshold quests and tick if reached. Cheap; call inline from handlers. */
 export async function checkClapThreshold(userId: string) {
-  const supabase = await createAdminClient()
+  const supabase = await createServiceRoleClient()
   const today = startOfTodayISO()
   const { data } = await supabase
     .from("piece_claps")
@@ -167,7 +174,7 @@ export async function bumpUserStat(
   // ponytail: read-modify-write, not atomic. Fine for a per-user counter bumped
   // by that user's own low-concurrency actions (own full-reads; tip settlement
   // is already gated to run once). Upgrade to a SQL increment RPC if it contends.
-  const supabase = await createAdminClient()
+  const supabase = await createServiceRoleClient()
   await supabase
     .from("user_stats")
     .upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true })
@@ -184,7 +191,7 @@ export async function bumpUserStat(
 }
 
 export async function checkReadThreshold(viewerId: string) {
-  const supabase = await createAdminClient()
+  const supabase = await createServiceRoleClient()
   const today = startOfTodayISO()
   const { data } = await supabase
     .from("telemetry_events")

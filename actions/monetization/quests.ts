@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { getTier, tierChanged, streakRestoreCost } from "@/lib/tier"
 
@@ -8,8 +8,12 @@ import { getTier, tierChanged, streakRestoreCost } from "@/lib/tier"
 const RESTORE_WINDOW_HOURS = 47
 
 export async function tickReadingStreak() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const authClient = await createAdminClient()
+  const { data: _auth } = await authClient.auth.getUser()
+  // createAdminClient forwards user cookies → runs as `authenticated`, which is
+  // RLS-denied on insight_points/user_stats/profiles writes. Auth via that
+  // client, but do the actual reads/writes with the true service role.
+  const supabaseAdmin = await createServiceRoleClient()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -131,8 +135,12 @@ export async function tickReadingStreak() {
 }
 
 export async function restoreStreak() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const authClient = await createAdminClient()
+  const { data: _auth } = await authClient.auth.getUser()
+  // createAdminClient forwards user cookies → runs as `authenticated`, which is
+  // RLS-denied on insight_points/user_stats/profiles writes. Auth via that
+  // client, but do the actual reads/writes with the true service role.
+  const supabaseAdmin = await createServiceRoleClient()
   if (!_auth?.user) return { success: false, reason: "unauthorized" as const }
 
   const userId = _auth.user.id
@@ -194,8 +202,12 @@ export async function restoreStreak() {
 }
 
 export async function consumeListeningCredit() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const authClient = await createAdminClient()
+  const { data: _auth } = await authClient.auth.getUser()
+  // createAdminClient forwards user cookies → runs as `authenticated`, which is
+  // RLS-denied on insight_points/user_stats/profiles writes. Auth via that
+  // client, but do the actual reads/writes with the true service role.
+  const supabaseAdmin = await createServiceRoleClient()
   if (!_auth?.user) return { success: false, reason: "unauthorized" as const }
 
   const userId = _auth.user.id
@@ -235,8 +247,12 @@ export async function consumeListeningCredit() {
 }
 
 export async function myQuestStatus() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const authClient = await createAdminClient()
+  const { data: _auth } = await authClient.auth.getUser()
+  // createAdminClient forwards user cookies → runs as `authenticated`, which is
+  // RLS-denied on insight_points/user_stats/profiles writes. Auth via that
+  // client, but do the actual reads/writes with the true service role.
+  const supabaseAdmin = await createServiceRoleClient()
   if (!_auth?.user) return null
 
   // 1. Get user_stats and profile
@@ -428,8 +444,12 @@ export async function myQuestStatus() {
 }
 
 export async function claimReward(itemId: string, type: "quest" | "achievement") {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const authClient = await createAdminClient()
+  const { data: _auth } = await authClient.auth.getUser()
+  // createAdminClient forwards user cookies → runs as `authenticated`, which is
+  // RLS-denied on insight_points/user_stats/profiles writes. Auth via that
+  // client, but do the actual reads/writes with the true service role.
+  const supabaseAdmin = await createServiceRoleClient()
   if (!_auth?.user) throw new Error("Unauthorized")
 
   // Check if already claimed
