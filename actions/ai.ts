@@ -492,12 +492,14 @@ export async function suggestAutoLinks(_args: { data?: any } = {}) {
         for (const b of blocks) {
           // Exclude blocks from the current piece
           if (b.content_object_id !== data.pieceId) {
-            const { data: piece } = await supabaseAdmin.from("content_objects").select("slug").eq("id", b.content_object_id).eq("status", "published").eq("visibility", "public").maybeSingle()
+            const { data: piece } = await supabaseAdmin.from("content_objects").select("slug, profiles(handle)").eq("id", b.content_object_id).eq("status", "published").eq("visibility", "public").maybeSingle()
             if (piece) {
+              const prof = Array.isArray(piece.profiles) ? piece.profiles[0] : piece.profiles
               results.push({
                 sourceText: claim,
                 targetPieceId: b.content_object_id,
                 targetSlug: piece.slug,
+                targetHandle: (prof as { handle?: string } | null)?.handle ?? null,
                 confidence: b.similarity || 0.8
               })
               break

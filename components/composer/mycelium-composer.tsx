@@ -605,8 +605,8 @@ export function MyceliumComposer({ pieceId }: Props) {
   }, [pieceId, q.data?.piece])
 
   const flushMeta = useCallback(
-    async (extra: Record<string, unknown> = {}) => {
-      if (!metaDirty.current && Object.keys(extra).length === 0) return
+    async (extra: Record<string, unknown> = {}): Promise<boolean> => {
+      if (!metaDirty.current && Object.keys(extra).length === 0) return true
       setSaving(true)
       try {
         await updatePiece({
@@ -630,8 +630,10 @@ export function MyceliumComposer({ pieceId }: Props) {
         })
         metaDirty.current = false
         if (mountedRef.current) setSavedAt(Date.now())
+        return true
       } catch (e) {
         if (mountedRef.current) toast.error((e as Error).message)
+        return false
       } finally {
         if (mountedRef.current) setSaving(false)
       }
@@ -687,7 +689,10 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const togglePublish = useCallback(async () => {
     await flushBlocks()
-    await flushMeta({ status: status === "published" ? "draft" : "published" })
+    const ok = await flushMeta({
+      status: status === "published" ? "draft" : "published",
+    })
+    if (!ok) return
     toast.success(status === "published" ? "Unpublished" : "Published")
     await q.refetch()
   }, [flushBlocks, flushMeta, status, q])
@@ -888,18 +893,20 @@ export function MyceliumComposer({ pieceId }: Props) {
   }
 
   const handleScheduleClear = useCallback(async () => {
-    await flushMeta({ status: "draft", scheduled_for: null })
-    await q.refetch()
+    const ok = await flushMeta({ status: "draft", scheduled_for: null })
+    if (ok) await q.refetch()
+    return ok
   }, [flushMeta, q])
 
   const handleScheduleSubmit = useCallback(
     async (when: Date) => {
       await flushBlocks()
-      await flushMeta({
+      const ok = await flushMeta({
         status: "scheduled",
         scheduled_for: when.toISOString(),
       })
-      await q.refetch()
+      if (ok) await q.refetch()
+      return ok
     },
     [flushBlocks, flushMeta, q]
   )

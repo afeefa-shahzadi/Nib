@@ -185,27 +185,44 @@ export async function restorePieceVersion(args: { data?: any } = {}) {
       throw new Error("Version not found")
     }
 
-    // Overwrite the blocks table with the snapshot
-    // First, delete existing blocks
+    // Only the piece's author may restore it. Fetching by id alone and then
+    // mutating blocks would let any signed-in user overwrite someone else's
+    // piece if RLS on `blocks` were ever relaxed.
+    const { data: piece } = await context.supabase
+      .from("content_objects")
+      .select("author_id")
+      .eq("id", version.piece_id)
+      .maybeSingle()
+    if (!piece || piece.author_id !== context.userId)
+      throw new Error("Not authorized")
+
+    // Build (and thereby validate) the snapshot rows BEFORE deleting anything,
+    // so a malformed snapshot can't leave the piece with zero blocks.
+    const snapshot =
+      version.blocks_snapshot && Array.isArray(version.blocks_snapshot)
+        ? (version.blocks_snapshot as Record<string, unknown>[])
+        : []
+    const insertRows = snapshot.map((b, idx: number) => ({
+      content_object_id: version.piece_id,
+      order: idx,
+      type: b.type,
+      semantic_role: b.semantic_role ?? "none",
+      content: b.content,
+      mode_visibility: b.mode_visibility ?? ["skim", "standard", "expert", "teach", "debate"],
+      monetization_eligible: b.monetization_eligible ?? false,
+      is_nsfw: b.is_nsfw ?? false,
+    }))
+
+    // ponytail: delete-then-insert is not atomic across two PostgREST calls — a
+    // mid-insert DB failure can leave the piece empty. Upgrade to a Postgres
+    // function (single transaction) if this ever bites. Pre-validating the rows
+    // above removes the common (bad-data) cause of that loss.
     await context.supabase
       .from("blocks")
       .delete()
       .eq("content_object_id", version.piece_id)
 
-    // Then insert the snapshot blocks
-    if (version.blocks_snapshot && Array.isArray(version.blocks_snapshot) && version.blocks_snapshot.length > 0) {
-      // Decode or directly insert? The snapshot is the encoded blocks.
-      // `saveBlocks` in `actions/content` expects an array of blocks.
-      const insertRows = version.blocks_snapshot.map((b: Record<string, unknown>, idx: number) => ({
-        content_object_id: version.piece_id,
-        order: idx,
-        type: b.type,
-        semantic_role: b.semantic_role ?? "none",
-        content: b.content,
-        mode_visibility: b.mode_visibility ?? ["skim", "standard", "expert", "teach", "debate"],
-        monetization_eligible: b.monetization_eligible ?? false,
-      }))
-      
+    if (insertRows.length > 0) {
       const { error: bErr } = await context.supabase
         .from("blocks")
         .insert(insertRows)

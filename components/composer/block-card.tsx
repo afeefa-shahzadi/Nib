@@ -76,9 +76,10 @@ interface Props {
   onAddBelow: () => void
   onMove: (dir: -1 | 1) => void
   onRemove: () => void
-  onDragStart: () => void
+  onDragStart: (e: React.DragEvent) => void
   onDragOver: (e: React.DragEvent) => void
   onDrop: () => void
+  onDragEnd: () => void
   onSlashTrigger?: (rect: DOMRect, query: string) => void
   // Fix #5: citation picker state lifted to CanvasArea
   citationPickerOpen?: boolean
@@ -159,6 +160,7 @@ export const BlockCard = memo(function BlockCard({
   onDragStart,
   onDragOver,
   onDrop,
+  onDragEnd,
   onSlashTrigger,
   citationPickerOpen = false,
   onCitationPickerOpen,
@@ -269,6 +271,7 @@ export const BlockCard = memo(function BlockCard({
         <button
           draggable
           onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
           title="Drag to reorder"
           className="inline-flex size-6 cursor-grab items-center justify-center rounded hover:bg-accent active:cursor-grabbing"
         >

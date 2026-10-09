@@ -340,8 +340,13 @@ export function CanvasArea({
                     onAddBelow={() => insertBlock(b.uid, "paragraph")}
                     onMove={(dir) => moveBlock(b.uid, dir)}
                     onRemove={() => removeBlock(b.uid)}
-                    onDragStart={() => {
+                    onDragStart={(e) => {
                       dragUid.current = b.uid
+                      // Firefox refuses to start a drag unless dataTransfer is
+                      // written in dragstart; without this, reorder didn't work
+                      // there at all.
+                      e.dataTransfer.effectAllowed = "move"
+                      e.dataTransfer.setData("text/plain", b.uid)
                     }}
                     onDragOver={(e) => {
                       e.preventDefault()
@@ -349,6 +354,11 @@ export function CanvasArea({
                     onDrop={() => {
                       if (dragUid.current && dragUid.current !== b.uid)
                         reorderTo(dragUid.current, b.uid)
+                      dragUid.current = null
+                    }}
+                    onDragEnd={() => {
+                      // Clear even when the drag is cancelled (dropped outside,
+                      // Esc) — onDrop never fires then, leaving a stale uid.
                       dragUid.current = null
                     }}
                     onSlashTrigger={(rect, query) =>

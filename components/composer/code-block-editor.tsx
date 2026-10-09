@@ -257,11 +257,14 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
     if (files.length <= 1) return
     const newFiles = files.filter((_, i) => i !== index)
     updateFiles(newFiles)
-    if (activeTab >= newFiles.length) {
-      setActiveTab(newFiles.length - 1)
-    } else if (activeTab === index) {
-      setActiveTab(Math.max(0, index - 1))
-    }
+    // Removing a tab *before* the active one shifts every later file down by
+    // one, so the active index has to follow it — without this, closing an
+    // earlier tab silently selected the wrong file.
+    setActiveTab((cur) => {
+      if (index === cur) return Math.max(0, index - 1)
+      if (index < cur) return cur - 1
+      return Math.min(cur, newFiles.length - 1)
+    })
   }
 
   return (

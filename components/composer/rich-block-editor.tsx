@@ -20,6 +20,24 @@ import { MentionNode } from "./extensions/mention-node"
 import { InlineCitationNode } from "./extensions/inline-citation-node"
 import { Quote } from "lucide-react"
 
+// applyLink builds raw <a> HTML and feeds it to insertContent, which bypasses
+// tiptap's own link validation. The reader sanitizes on render (DOMPurify), but
+// keep junk schemes and unescaped text out of what we store in the first place.
+const escHtml = (s: string) =>
+  s.replace(/[&<>"]/g, (c) =>
+    c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : "&quot;"
+  )
+
+const safeUrl = (u: string) => {
+  const t = u.trim()
+  // Allow http(s), mailto, tel, in-page/relative links.
+  if (/^(https?:|mailto:|tel:|\/|#|\?)/i.test(t)) return t
+  // Bare domains (example.com/x) → assume https.
+  if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(t)) return `https://${t}`
+  // Reject javascript:, data:, vbscript:, etc.
+  return "#"
+}
+
 interface Props {
   value: string
   onChange: (html: string, text: string) => void
@@ -111,6 +129,19 @@ export function RichBlockEditor({
     content: value,
     immediatelyRender: false,
     autofocus: autoFocus ? "end" : false,
+    onCreate: ({ editor }) => {
+      // With Collaboration enabled tiptap takes the editor's state from the
+      // shared document and ignores `content`. That document is created fresh
+      // for each composer session and nothing seeds it, so opening a saved
+      // block for editing showed an empty editor — and its first update wrote
+      // that emptiness back over the stored text. Seed the block's fragment
+      // here, before any update can fire.
+      if (!ydoc || !blockUid) return
+      const fragment = ydoc.getXmlFragment(blockUid)
+      if (fragment.length === 0 && value) {
+        editor.commands.setContent(value, { emitUpdate: false })
+      }
+    },
     onUpdate: ({ editor }) => {
       const html = editor.getHTML()
       const text = editor.getText()
@@ -199,10 +230,11 @@ export function RichBlockEditor({
 
   const applyLink = ({ url, text }: { url: string; text?: string }) => {
     if (!editor) return
+    const href = safeUrl(url)
     const { from, to, empty } = editor.state.selection
     const chain = editor.chain().focus()
     if (empty && text) {
-      chain.insertContent(`<a href="${url}">${text}</a>`).run()
+      chain.insertContent(`<a href="${href}">${escHtml(text)}</a>`).run()
     } else if (
       !empty &&
       text &&
@@ -210,12 +242,12 @@ export function RichBlockEditor({
     ) {
       chain
         .deleteRange({ from, to })
-        .insertContent(`<a href="${url}">${text}</a>`)
+        .insertContent(`<a href="${href}">${escHtml(text)}</a>`)
         .run()
     } else if (!empty) {
-      chain.extendMarkRange("link").setLink({ href: url }).run()
+      chain.extendMarkRange("link").setLink({ href }).run()
     } else {
-      chain.insertContent(`<a href="${url}">${url}</a>`).run()
+      chain.insertContent(`<a href="${href}">${escHtml(href)}</a>`).run()
     }
     setLinkOpen(false)
   }

@@ -22,7 +22,7 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
   const { data: piece } = await supabase
     .from("content_objects")
     .select(
-      "title, summary, slug, author_id, profiles(display_name, handle, avatar_url)"
+      "title, summary, slug, status, author_id, profiles(display_name, handle, avatar_url)"
     )
     .eq("id", pieceId)
     .single()
@@ -62,6 +62,15 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
 
   if (previewOnly) {
     return { success: true, html, subject, recipientsCount }
+  }
+
+  // Never email a draft/scheduled piece — the link would 404 and recipients
+  // can't be un-emailed. Gate on the server so no caller can bypass it.
+  if (piece.status !== "published") {
+    return {
+      success: false,
+      error: "Publish the piece before sending it as a newsletter.",
+    }
   }
 
   if (recipientEmails.length === 0) {

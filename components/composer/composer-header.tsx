@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronLeft, Eye, Save, MoreHorizontal, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -82,18 +83,25 @@ export function ComposerHeader({
   onRedo,
 }: ComposerHeaderProps) {
   const router = useRouter()
+  const [sending, setSending] = useState(false)
 
   const handleSendNewsletter = async () => {
+    if (sending) return
+    setSending(true)
     try {
-      toast.info("Sending newsletter...")
       const res = await dispatchNewsletter({ data: { pieceId } })
-      toast.success(`Newsletter sent to ${res?.recipientsCount} followers!`)
-    } catch (e: any) {
-      if (e instanceof Error) {
-        toast.error(e.message || "Failed to send newsletter")
+      if (res?.success) {
+        const n = res.recipientsCount ?? 0
+        toast.success(`Newsletter sent to ${n} ${n === 1 ? "reader" : "readers"}.`)
       } else {
-        toast.error("Failed to send newsletter")
+        // Server returns { success: false } for "no recipients" / "not
+        // published" — these used to surface as a false "sent to undefined".
+        toast.error(res?.error || "Couldn't send the newsletter.")
       }
+    } catch (e: any) {
+      toast.error(e instanceof Error ? e.message : "Failed to send newsletter")
+    } finally {
+      setSending(false)
     }
   }
 
@@ -233,9 +241,20 @@ export function ComposerHeader({
                 Open reader page
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem onSelect={handleSendNewsletter}>
-              <Mail className="mr-2 size-4" /> Send via Email
-            </DropdownMenuItem>
+            <ConfirmDialog
+              trigger={
+                <DropdownMenuItem
+                  onSelect={(e) => e.preventDefault()}
+                  disabled={status !== "published" || sending}
+                >
+                  <Mail className="mr-2 size-4" /> Send via Email
+                </DropdownMenuItem>
+              }
+              title="Email this piece to your followers?"
+              description="Sends the published piece to every follower and subscriber with an email on file. This can't be unsent."
+              confirmLabel="Send email"
+              onConfirm={handleSendNewsletter}
+            />
             {onStartTour && (
                 <DropdownMenuItem onSelect={onStartTour}>
                   <HelpCircle className="mr-2 size-4" /> Restart Tour
@@ -316,7 +335,7 @@ export function ComposerHeader({
               description="This permanently removes the piece, all of its blocks, and any branches. Cannot be undone."
               destructive
               confirmLabel="Delete piece"
-              typedConfirm={titleText.slice(0, 24)}
+              typedConfirm={titleText.trim().slice(0, 24) || "delete"}
               onConfirm={onDelete}
             />
           </DropdownMenuContent>
