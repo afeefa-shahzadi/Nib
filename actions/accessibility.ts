@@ -89,7 +89,12 @@ Return ONLY a JSON object with two keys: "valid" (boolean) and "reason" (string 
 
     if (result.valid) {
       const fieldName = `disability_${args.type}`
-      await supabaseAdmin.from("profiles").update({
+      // disability_* is a sensitive, service-role-only column under the profiles
+      // column-grant model; writing it via the cookie client runs as
+      // `authenticated` and is grant-denied, so the entitlement never persists.
+      // Identity is verified above; do the write with the true service role.
+      const db = await createServiceRoleClient()
+      await db.from("profiles").update({
         [fieldName]: true
       }).eq("id", user.id)
     }

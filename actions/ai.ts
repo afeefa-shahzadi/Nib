@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { generateText, embed, type ModelMessage } from "ai"
 import { createOpenAI } from "@ai-sdk/openai"
 import { createAnthropic } from "@ai-sdk/anthropic"
@@ -16,6 +16,21 @@ import {
 import { decryptSecret } from "@/lib/crypto"
 
 const DEFAULT_MODEL = "mistral-small-latest"
+
+// byok_api_key is sensitive and service-role-only under the profiles column
+// grants; reading it via the cookie client runs as `authenticated` and is
+// grant-denied, silently disabling BYOK for everyone. The caller verifies
+// identity via the cookie session, then this reads with the true service role
+// scoped to that id.
+async function getByokProfile(userId: string) {
+  const db = await createServiceRoleClient()
+  const { data } = await db
+    .from("profiles")
+    .select("byok_api_key, byok_provider, byok_model, plan")
+    .eq("id", userId)
+    .maybeSingle()
+  return data
+}
 
 async function callAI(
   messages: { role: string; content: string }[],
@@ -134,11 +149,7 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
   } = await supabaseAdmin.auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("byok_api_key, byok_provider, byok_model, plan")
-    .eq("id", user.id)
-    .single()
+  const profile = await getByokProfile(user.id)
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
@@ -248,11 +259,7 @@ export async function suggestPieceMeta(_args: { data?: any } = {}) {
   } = await supabaseAdmin.auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("byok_api_key, byok_provider, byok_model, plan")
-    .eq("id", user.id)
-    .single()
+  const profile = await getByokProfile(user.id)
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
@@ -343,11 +350,7 @@ export async function suggestCounterThesis(_args: { data?: any } = {}) {
   } = await supabaseAdmin.auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("byok_api_key, byok_provider, byok_model, plan")
-    .eq("id", user.id)
-    .single()
+  const profile = await getByokProfile(user.id)
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { ActionContext } from "@/lib/types/actions"
 
@@ -22,11 +22,16 @@ export async function getFollowingFeed() {
     const authorIds = (follows ?? []).map(
       (f: { author_id: string }) => f.author_id
     )
-    const { data: profile } = await context.supabase
+    // date_of_birth is a sensitive, service-role-only column; reading it via the
+    // cookie client runs as `authenticated` and is grant-denied, silently forcing
+    // the NSFW age-gate closed for every viewer. Read with the true service role,
+    // scoped to the verified viewer id.
+    const svc = await createServiceRoleClient()
+    const { data: profile } = await svc
       .from("profiles")
       .select("nsfw_enabled, date_of_birth")
       .eq("id", context.userId!)
-      .single()
+      .maybeSingle()
     const nsfwEnabled = profile?.nsfw_enabled === true
     let isAdult = false
     if (profile?.date_of_birth) {

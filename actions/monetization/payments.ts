@@ -1,6 +1,6 @@
 "use server"
 import { createHmac, timingSafeEqual } from "crypto"
-import { createAdminClient, createClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { tickQuest } from "@/lib/quests.server"
 import { assertMonetizable } from "@/lib/nsfw"
@@ -633,7 +633,13 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     const rl = await checkRateLimit("payout_request", context.userId, 20, 3600)
     if (!rl.ok) throw new Error("Too many payout attempts. Please wait.")
     // Reputation gate: a restricted creator can't withdraw while penalized.
-    await assertNotRestricted(supabaseAdmin, context.userId!, "payout")
+    // restricted_until is service-role-only; supabaseAdmin forwards the user JWT
+    // and reads null (gate opens), so check it with the true service role.
+    await assertNotRestricted(
+      await createServiceRoleClient(),
+      context.userId!,
+      "payout"
+    )
     const { availablePaise, hasOpenRequest } =
       await computeWithdrawableBalancePaise(supabaseAdmin, context.userId!)
     if (!Number.isInteger(data.amountPaise) || data.amountPaise < MIN_PAYOUT_PAISE)

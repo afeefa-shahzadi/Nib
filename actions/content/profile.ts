@@ -75,10 +75,15 @@ export async function getMyProfile() {
 export async function updateMyProfile(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await supabaseAdmin.auth.getUser()
+  // The patch can include ungranted columns (byok_api_key, nsfw_enabled,
+  // disability_*); updating them via the cookie client runs as `authenticated`
+  // and is grant-denied, which fails the entire save. Auth via the cookie
+  // client, write via the true service role, scoped to the verified own id.
+  const db = await createServiceRoleClient()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
-    supabase: supabaseAdmin,
+    supabase: db,
   }
 
   const __handler = async ({

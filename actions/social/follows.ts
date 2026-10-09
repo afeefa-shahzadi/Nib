@@ -66,7 +66,12 @@ export async function followAuthor(args: { data?: any } = {}) {
   }) => {
     if (data.author_id === context.userId)
       throw new Error("You can't follow yourself.")
-    const { error } = await context.supabase
+    // The follows insert fires a follower-count trigger that writes profiles;
+    // under the cookie client (authenticated role) that write is grant-denied and
+    // rolls back the whole insert, so the follow never persists. follower_id is
+    // pinned to the verified caller, so running this as the service role is safe.
+    const svc = await createServiceRoleClient()
+    const { error } = await svc
       .from("follows")
       .insert({ author_id: data.author_id, follower_id: context.userId! })
     if (error && !/duplicate key/i.test(error.message)) {
@@ -78,8 +83,7 @@ export async function followAuthor(args: { data?: any } = {}) {
     if (!error) {
       try {
         // notifications has no INSERT policy by design (system-written only);
-        // write with the service role after the follow itself succeeded.
-        const svc = await createServiceRoleClient()
+        // write with the service role (reused from the insert above).
         await svc.from("notifications").insert({
           user_id: data.author_id,
           type: "new_follower",
@@ -155,7 +159,11 @@ export async function unfollowAuthor(args: { data?: any } = {}) {
     data: { author_id: string }
     context: ActionContext
   }) => {
-    const { error } = await context.supabase
+    // Same follower-count trigger as follow: route the delete through the service
+    // role so the trigger's profiles write isn't grant-denied. Scoped to the
+    // verified caller's own follow row.
+    const svc = await createServiceRoleClient()
+    const { error } = await svc
       .from("follows")
       .delete()
       .eq("author_id", data.author_id)

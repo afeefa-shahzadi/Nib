@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { revalidatePath } from "next/cache"
 import { CO_COLS, slugify, ensureUserWorkspace } from "../../helpers"
@@ -256,8 +256,14 @@ export async function updatePiece(args: { data?: any } = {}) {
     let authorDetails: { display_name: string; handle: string } | null = null
 
     if (data.status === "published") {
-      // Reputation gate: a restricted creator cannot publish.
-      await assertNotRestricted(context.supabase, context.userId!, "publish")
+      // Reputation gate: a restricted creator cannot publish. restricted_until is
+      // a service-role-only column; the user-scoped client reads null and the gate
+      // silently opens, so check it with the true service role.
+      await assertNotRestricted(
+        await createServiceRoleClient(),
+        context.userId!,
+        "publish"
+      )
       // Get current piece to see if it was already published
       const { data: currentPiece } = await context.supabase
         .from("content_objects")
@@ -439,7 +445,13 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
   }) => {
     const patch: Record<string, unknown> = { ...data.patch }
     if (data.patch.status === "published") {
-      await assertNotRestricted(context.supabase, context.userId!, "publish")
+      // restricted_until is service-role-only; check the gate with the true
+      // service role, not the user-scoped client (which reads null and opens it).
+      await assertNotRestricted(
+        await createServiceRoleClient(),
+        context.userId!,
+        "publish"
+      )
       patch.published_at = new Date().toISOString()
       // Same default as updatePiece: publishing a default-'private' piece
       // would 404 publicly, so bulk-publish flips those rows to public
