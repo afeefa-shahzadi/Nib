@@ -25,6 +25,7 @@ export async function saveBlocks(args: { data?: any } = {}) {
         semantic_role?: string | null
         mode_visibility: any
         monetization_eligible: boolean
+        is_nsfw?: boolean | null
         is_dirty?: boolean
       }>
     }
@@ -103,6 +104,7 @@ export async function saveBlocks(args: { data?: any } = {}) {
         semantic_role: b.semantic_role ?? null,
         mode_visibility: b.mode_visibility,
         monetization_eligible: b.monetization_eligible,
+        is_nsfw: b.is_nsfw ?? false,
       })
       const existingRows = dirtyBlocks
         .filter((b) => b.id)
@@ -161,6 +163,7 @@ export async function saveBlocks(args: { data?: any } = {}) {
         semantic_role?: string | null
         mode_visibility: any
         monetization_eligible: boolean
+        is_nsfw?: boolean | null
         is_dirty?: boolean
       }>
     },

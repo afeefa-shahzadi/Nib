@@ -545,6 +545,8 @@ export const BlockCard = memo(function BlockCard({
             imageUrl={activeContent.imageUrl}
             alt={activeContent.alt}
             caption={activeContent.caption}
+            credit={activeContent.credit}
+            creditUrl={activeContent.creditUrl}
             onChange={(patch) => handleUpdateContent(patch)}
           />
         ) : block.kind === "citation" ? (
@@ -567,14 +569,23 @@ export const BlockCard = memo(function BlockCard({
                   : "Add details"}
               </Button>
             </div>
-            {activeContent.quote || activeContent.source ? (
+            {activeContent.quote || activeContent.source || activeContent.url ? (
               <blockquote className="border-l-2 border-border pl-3 text-sm italic">
                 {activeContent.quote && <p>“{activeContent.quote}”</p>}
                 {(activeContent.source || activeContent.url) && (
                   <footer className="mt-1 text-[11px] text-muted-foreground not-italic">
+                    {/* source is stored as "" when blank (?? won't fall back),
+                        and new URL() throws on legacy/AI-written junk — both took
+                        down the canvas. Use || and a guarded parse. */}
                     —{" "}
-                    {activeContent.source ??
-                      new URL(activeContent.url!).hostname}
+                    {activeContent.source ||
+                      (() => {
+                        try {
+                          return new URL(activeContent.url!).hostname
+                        } catch {
+                          return activeContent.url || ""
+                        }
+                      })()}
                     {activeContent.page && `, p. ${activeContent.page}`}
                   </footer>
                 )}
@@ -623,6 +634,10 @@ export const BlockCard = memo(function BlockCard({
           />
         ) : block.kind === "flowchart" ? (
           <FlowchartBlockEditor
+            // FlowchartBuilder seeds its node/edge state once on mount, so remount
+            // it when the displayed variant changes — otherwise a variant switch
+            // keeps showing (and editing into) the standard graph.
+            key={`${block.uid}-${localMode}`}
             nodes={(activeContent.nodes as React.ComponentProps<typeof FlowchartBlockEditor>["nodes"]) ?? []}
             edges={(activeContent.edges as React.ComponentProps<typeof FlowchartBlockEditor>["edges"]) ?? []}
             caption={activeContent.caption}

@@ -65,6 +65,7 @@ export function CanvasArea({
   summary,
   readerPreview,
   previewMode,
+  heatmapEnabled,
   diffingUid,
   diffingMode,
   focusModeForBlock,
@@ -322,6 +323,7 @@ export function CanvasArea({
                     index={i}
                     isActive={activeUid === b.uid}
                     previewMode={previewMode}
+                    heatmapEnabled={heatmapEnabled}
                     ydoc={ydoc}
                     provider={provider}
                     currentUser={currentUser}
@@ -580,6 +582,12 @@ function PreviewBlockCarousel({ b, i, previewMode }: { b: BlockDraft; i: number;
       "citation",
       "question",
       "image",
+      "chart",
+      "mermaid",
+      "flowchart",
+      "exercise",
+      "audio_note",
+      "embed",
     ].includes(b.kind)
       ? b.kind
       : "paragraph") as RBlock["type"],

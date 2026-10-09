@@ -44,6 +44,15 @@ function FlowchartEditor({
   // Use a ref to track if changes came from initial load or user
   const isInitialLoad = useRef(true)
 
+  // Keep the latest onChange in a ref. The parent recreates it every render, so
+  // listing it in the autosave effect's deps re-armed the debounce timer on
+  // every render — each fire wrote to Yjs, which re-rendered the parent, which
+  // made a new onChange: a self-sustaining ~500ms write loop per flowchart.
+  const onChangeRef = useRef(onChange)
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
+
   const handleNodeDataChange = useCallback(
     (nodeId: string, newData: Record<string, unknown>) => {
       setNodes((nds) =>
@@ -88,7 +97,7 @@ function FlowchartEditor({
     }
     // Only fire onChange if user interacted (reduces unnecessary updates)
     const timer = setTimeout(() => {
-      onChange({
+      onChangeRef.current({
         nodes: nodes.map(({ id, type, position, data }) => ({
           id,
           type,
@@ -103,7 +112,7 @@ function FlowchartEditor({
       })
     }, 500) // Debounce
     return () => clearTimeout(timer)
-  }, [nodes, edges, onChange])
+  }, [nodes, edges])
 
   const onConnect = useCallback(
     (params: Connection | Edge) =>

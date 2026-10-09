@@ -554,16 +554,27 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const handleBlocksUpdated = useCallback(
     (snapshot: Record<string, unknown>[]) => {
+      // snapshot entries are encodeBlock-shaped DB rows (from a saved version).
+      // They must be run back through decodeBlock before entering the Yjs array:
+      // pushing the raw rows leaves blocks with no uid/kind/modeVisibility and
+      // the next render throws. Don't flush here either — the Yjs observer
+      // resyncs `blocks`/`blocksRef` asynchronously, so an immediate flush would
+      // persist the pre-restore blocks; the debounced autosave commits the
+      // restored state once the observer has run.
+      const decoded = snapshot.map((b) =>
+        decodeBlock(b as Parameters<typeof decodeBlock>[0])
+      )
       yDoc.transact(() => {
         yBlocks.delete(0, yBlocks.length)
-        snapshot.forEach((b) => {
-          yBlocks.push([new Y.Map(Object.entries(b))])
+        decoded.forEach((b) => {
+          const m = new Y.Map()
+          Object.entries(b).forEach(([k, v]) => m.set(k, v))
+          yBlocks.push([m])
         })
       }, STRUCTURAL_ORIGIN)
       blocksDirty.current = true
-      void flushBlocks()
     },
-    [yDoc, yBlocks, flushBlocks]
+    [yDoc, yBlocks]
   )
 
   // auto-commit every 10 minutes
@@ -744,10 +755,23 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const acceptDiff = useCallback(() => {
     if (!diffingUid || !diffingMode) return
+    // Actually promote the variant into the block's content — not just close the
+    // diff. Without this, "Apply" was a no-op and the generated text was lost.
+    const b = blocks.find((x) => x.uid === diffingUid)
+    const variant = b?.content.aiVariants?.[diffingMode]
+    if (b && variant) {
+      const nextVariants = { ...b.content.aiVariants }
+      delete nextVariants[diffingMode]
+      updateBlockContent(diffingUid, {
+        text: variant.text ?? b.content.text,
+        html: variant.html ?? b.content.html,
+        aiVariants: nextVariants,
+      })
+    }
     setDiffingUid(null)
     setDiffingMode(null)
     toast.success(`Variant applied`)
-  }, [diffingUid, diffingMode])
+  }, [blocks, diffingUid, diffingMode, updateBlockContent])
 
   const discardDiff = useCallback(() => {
     if (!diffingUid || !diffingMode) return
@@ -1059,7 +1083,9 @@ export function MyceliumComposer({ pieceId }: Props) {
                 active={active}
                 blocks={blocks}
                 scrollToBlock={(uid) => {
-                  const el = document.getElementById(`block-${uid}`)
+                  // Cards tag themselves with data-block-uid, not id="block-…",
+                  // so getElementById always missed and the jump was a no-op.
+                  const el = document.querySelector(`[data-block-uid="${uid}"]`)
                   if (el) {
                     el.scrollIntoView({ behavior: "smooth", block: "center" })
                     setActiveUid(uid)

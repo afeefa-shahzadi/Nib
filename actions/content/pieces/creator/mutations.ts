@@ -240,6 +240,7 @@ export async function updatePiece(args: { data?: any } = {}) {
       "tips_enabled",
       "sponsorship_enabled",
       "repost_credits_required",
+      "is_nsfw",
       "cover_image_url",
       "allow_inline_comments",
     ] as const) {
