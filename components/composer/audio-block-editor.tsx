@@ -18,7 +18,10 @@ interface Props {
   }) => void
 }
 
-const MAX_BYTES = 25 * 1024 * 1024 // 25MB for audio
+const MAX_AUDIO = 25 * 1024 * 1024 // 25 MB
+const MAX_VIDEO = 200 * 1024 * 1024 // 200 MB
+
+const isVideoUrl = (u: string) => /\.(mp4|webm|mov|m4v|qt|ogv)(\?|$)/i.test(u)
 
 export function AudioBlockEditor({
   audioUrl,
@@ -32,12 +35,13 @@ export function AudioBlockEditor({
   const [urlDraft, setUrlDraft] = useState("")
 
   const upload = async (file: File) => {
-    if (!file.type.startsWith("audio/") && !file.type.startsWith("video/mp4")) {
-      toast.error("Only audio files")
+    const isVid = file.type.startsWith("video/")
+    if (!file.type.startsWith("audio/") && !isVid) {
+      toast.error("Only audio or video files")
       return
     }
-    if (file.size > MAX_BYTES) {
-      toast.error("Max 25 MB")
+    if (file.size > (isVid ? MAX_VIDEO : MAX_AUDIO)) {
+      toast.error(`Max ${isVid ? 200 : 25} MB`)
       return
     }
     setUploading(true)
@@ -50,10 +54,10 @@ export function AudioBlockEditor({
           .split(".")
           .pop()
           ?.toLowerCase()
-          .replace(/[^a-z0-9]/g, "") || "mp3"
+          .replace(/[^a-z0-9]/g, "") || (isVid ? "mp4" : "mp3")
       const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
       const { error } = await supabase.storage
-        .from("post-images") // Using same bucket as images for simplicity
+        .from("post-media")
         .upload(path, file, {
           cacheControl: "3600",
           upsert: false,
@@ -61,10 +65,10 @@ export function AudioBlockEditor({
         })
       if (error) throw error
       const { data: pub } = supabase.storage
-        .from("post-images")
+        .from("post-media")
         .getPublicUrl(path)
       onChange({ audioUrl: pub.publicUrl })
-      toast.success("Audio uploaded")
+      toast.success(isVid ? "Video uploaded" : "Audio uploaded")
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -76,7 +80,11 @@ export function AudioBlockEditor({
     <div className="space-y-2">
       {audioUrl ? (
         <div className="group relative rounded border border-border bg-muted/30 p-4">
-          <audio src={audioUrl} controls className="h-10 w-full" />
+          {isVideoUrl(audioUrl) ? (
+            <video src={audioUrl} controls className="max-h-80 w-full rounded" />
+          ) : (
+            <audio src={audioUrl} controls className="h-10 w-full" />
+          )}
           <button
             type="button"
             onClick={(e) => {
@@ -107,7 +115,7 @@ export function AudioBlockEditor({
           ) : (
             <div className="flex flex-col items-center gap-2">
               <Mic className="size-6 text-muted-foreground" />
-              <p className="text-sm">Drop an audio file here, or</p>
+              <p className="text-sm">Drop an audio or video file here, or</p>
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
@@ -131,14 +139,14 @@ export function AudioBlockEditor({
                 </Button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                MP3 · WAV · M4A · up to 25 MB
+                Audio (MP3 · WAV · M4A, 25 MB) or video (MP4 · WebM · MOV, 200 MB)
               </p>
             </div>
           )}
           <input
             ref={fileRef}
             type="file"
-            accept="audio/*,video/mp4"
+            accept="audio/*,video/*"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0]

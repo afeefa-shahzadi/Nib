@@ -342,7 +342,7 @@ export const KIND_META: Record<
   mermaid: { label: "Mermaid", hint: "Flowchart / diagram", icon: "⎈" },
   flowchart: { label: "Flowchart", hint: "Interactive node graph", icon: "⎈" },
   exercise: { label: "Exercise", hint: "Prompt + reveal", icon: "✎" },
-  audio_note: { label: "Audio", hint: "Voice / scene note", icon: "♪" },
+  audio_note: { label: "Audio / Video", hint: "Audio or video clip", icon: "♪" },
   embed: { label: "Embed", hint: "URL iframe / tweet / video", icon: "⊡" },
   thesis: { label: "Thesis", hint: "Core claim", icon: "◆" },
   evidence: { label: "Evidence", hint: "Supporting fact", icon: "✓" },
