@@ -26,12 +26,12 @@ interface CodeBlockEditorProps {
 
 const langFullNames: Record<string, string> = {
   typescript: "TypeScript", javascript: "JavaScript", python: "Python", rust: "Rust", go: "Go",
-  c: "C", cpp: "C++", java: "Java", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", bash: "Bash"
+  c: "C", cpp: "C++", java: "Java", ruby: "Ruby", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", bash: "Bash"
 }
 
 const langShortNames: Record<string, string> = {
   typescript: "TS", javascript: "JS", python: "Py", rust: "Rs", go: "Go",
-  c: "C", cpp: "C++", java: "Java", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", bash: "Bash"
+  c: "C", cpp: "C++", java: "Java", ruby: "Rb", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", bash: "Bash"
 }
 
 export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: CodeBlockEditorProps) {
@@ -213,6 +213,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
       c: "c",
       cpp: "cpp", cc: "cpp", cxx: "cpp",
       java: "java",
+      rb: "ruby",
       html: "html",
       css: "css",
       json: "json",
@@ -230,7 +231,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
     if (patch.lang !== undefined && patch.name === undefined) {
       const langToExt: Record<string, string> = {
         javascript: "js", typescript: "ts", python: "py",
-        rust: "rs", go: "go", c: "c", cpp: "cpp", java: "java",
+        rust: "rs", go: "go", c: "c", cpp: "cpp", java: "java", ruby: "rb",
         html: "html", css: "css", json: "json", sql: "sql", bash: "sh"
       }
       
@@ -330,6 +331,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
               <SelectItem value="c">C</SelectItem>
               <SelectItem value="cpp">C++</SelectItem>
               <SelectItem value="java">Java</SelectItem>
+              <SelectItem value="ruby">Ruby</SelectItem>
               <SelectItem value="html">HTML</SelectItem>
               <SelectItem value="css">CSS</SelectItem>
               <SelectItem value="json">JSON</SelectItem>

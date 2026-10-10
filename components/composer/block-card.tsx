@@ -528,14 +528,38 @@ export const BlockCard = memo(function BlockCard({
             </div>
           </div>
         ) : block.kind === "heading" ? (
-          <Input
-            value={activeContent.text}
-            onChange={(e) =>
-              handleUpdateContent({ text: e.target.value, html: "" })
-            }
-            placeholder="Heading…"
-            className="h-auto border-0 px-0 py-1 font-display text-xl shadow-none focus-visible:ring-0"
-          />
+          <div className="flex items-center gap-2">
+            <div className="flex shrink-0 overflow-hidden rounded border border-border">
+              {[2, 3].map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleUpdateContent({ level: lvl })
+                  }}
+                  className={`px-2 py-1 text-[11px] font-medium ${
+                    (Number(activeContent.level) || 2) === lvl
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-accent"
+                  }`}
+                  title={`Heading ${lvl}`}
+                >
+                  H{lvl}
+                </button>
+              ))}
+            </div>
+            <Input
+              value={activeContent.text}
+              onChange={(e) =>
+                handleUpdateContent({ text: e.target.value, html: "" })
+              }
+              placeholder="Heading…"
+              className={`h-auto border-0 px-0 py-1 font-display shadow-none focus-visible:ring-0 ${
+                (Number(activeContent.level) || 2) === 3 ? "text-lg" : "text-xl"
+              }`}
+            />
+          </div>
         ) : block.kind === "code" ? (
           <CodeBlockEditor
             lang={activeContent.lang as string}

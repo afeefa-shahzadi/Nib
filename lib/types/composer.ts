@@ -86,6 +86,8 @@ export interface BlockDraft {
   content: {
     text: string
     html?: string
+    // heading level (2 or 3); default 2
+    level?: number
     // citation
     source?: string
     url?: string
@@ -241,6 +243,7 @@ export function decodeBlock(row: {
     content: {
       text: typeof c.text === "string" ? c.text : "",
       html: typeof c.html === "string" ? c.html : "",
+      level: typeof c.level === "number" ? c.level : undefined,
       source: typeof c.source === "string" ? c.source : undefined,
       url: typeof c.url === "string" ? c.url : undefined,
       label: typeof c.label === "string" ? c.label : undefined,

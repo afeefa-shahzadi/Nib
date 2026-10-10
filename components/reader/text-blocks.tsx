@@ -16,10 +16,14 @@ export function HeadingBlock({ block }: { block: Block }) {
   const text = getText(block.content)
   const html = getHtml(block.content)
   const id = slugifyId(text)
+  const level = Number((block.content as { level?: number }).level) === 3 ? 3 : 2
+  const Tag = level === 3 ? "h3" : "h2"
+  const sizing =
+    level === 3 ? "mt-8 mb-3 text-xl md:text-2xl" : "mt-12 mb-4 text-2xl md:text-3xl"
   return (
-    <h2
+    <Tag
       id={id}
-      className="group mt-12 mb-4 scroll-mt-24 font-display text-2xl text-foreground md:text-3xl"
+      className={`group scroll-mt-24 font-display text-foreground ${sizing}`}
     >
       <Link
         href={`#${id}`}
@@ -30,7 +34,7 @@ export function HeadingBlock({ block }: { block: Block }) {
             <span dangerouslySetInnerHTML={{ __html: sanitize(html) }} />
           ) : null)}
       </Link>
-    </h2>
+    </Tag>
   )
 }
 
