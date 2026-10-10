@@ -2,8 +2,9 @@
 "use client"
 
 import { useState } from "react"
-import { Play, Loader2, Plus, X, FileCode2, Copy, Check } from "lucide-react"
+import { Play, Loader2, Plus, X, FileCode2, Copy, Check, Eye } from "lucide-react"
 import { executeCode } from "@/actions/code"
+import { CodePreview, isWebBlock } from "@/components/code-preview"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import Editor from "react-simple-code-editor"
@@ -38,6 +39,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
   const [output, setOutput] = useState<{ stdout: string; stderr: string; code?: number | null; signal?: string | null } | null>(null)
   const [outputTab, setOutputTab] = useState<"output" | "console">("output")
   const [copied, setCopied] = useState(false)
+  const [showPreview, setShowPreview] = useState(false)
 
   // Manage files locally, syncing up on change. If no files prop, start with a default file.
   const [files, setFiles] = useState<CodeFile[]>(() => {
@@ -196,6 +198,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
   const activeFile = files[activeTab] || files[0]
   const executionLang = files.find(f => f.name.startsWith("main"))?.lang || files[0]?.lang || lang || "typescript"
   const isRunnable = isRunnableLang(executionLang)
+  const web = isWebBlock(files)
 
   const updateActiveFile = (patch: Partial<CodeFile>) => {
     const newFiles = [...files]
@@ -357,8 +360,21 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
               <span className="hidden sm:inline">{isRunning ? "Running" : "Run"}</span>
             </Button>
           )}
+          {web && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-6 px-1.5 sm:px-2 text-[10px]"
+              onClick={() => setShowPreview((v) => !v)}
+            >
+              <Eye className="sm:mr-1 size-3" />
+              <span className="hidden sm:inline">{showPreview ? "Hide" : "Preview"}</span>
+            </Button>
+          )}
         </div>
       </div>
+
+      {web && showPreview && <CodePreview files={files} />}
 
       <div className="relative bg-[#1e1e1e] min-h-37.5 text-[#d4d4d4] font-mono text-[13px]">
         <Editor
