@@ -59,6 +59,9 @@ export default function DraftsPage() {
   const [importTitle, setImportTitle] = useState("")
   const [importMd, setImportMd] = useState("")
   const [importing, setImporting] = useState(false)
+  const [showMigrate, setShowMigrate] = useState(false)
+  const [migrateUrl, setMigrateUrl] = useState("")
+  const [migrating, setMigrating] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [filterStatus, setFilterStatus] = useState<string>("all")
   const [search, setSearch] = useState("")
@@ -97,6 +100,50 @@ export default function DraftsPage() {
     } finally {
       setImporting(false)
     }
+  }
+
+  // Substack/Medium zip + single-URL import go through /api/import (binary
+  // upload + server-side fetch; a server action can't take the file cleanly).
+  const runImport = async (body: FormData) => {
+    setMigrating(true)
+    try {
+      const res = await fetch("/api/import", { method: "POST", body })
+      const data = await res.json()
+      if (!res.ok) {
+        toast.error(data.error || "Import failed.")
+        return
+      }
+      toast.success(
+        `Imported ${data.created} ${data.created === 1 ? "draft" : "drafts"}.`
+      )
+      setShowMigrate(false)
+      setMigrateUrl("")
+      await q.refetch()
+      if (data.created === 1 && data.drafts?.[0]?.id) {
+        router.push(`/studio/drafts/${data.drafts[0].id}`)
+      }
+    } catch {
+      toast.error("Import failed.")
+    } finally {
+      setMigrating(false)
+    }
+  }
+
+  const migrateFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const fd = new FormData()
+    fd.append("file", file)
+    runImport(fd)
+    e.target.value = ""
+  }
+
+  const migrateFromUrl = (e: React.SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!migrateUrl.trim()) return
+    const fd = new FormData()
+    fd.append("url", migrateUrl.trim())
+    runImport(fd)
   }
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -277,6 +324,21 @@ export default function DraftsPage() {
               </>
             )}
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowMigrate(!showMigrate)}
+          >
+            {showMigrate ? (
+              <>
+                <X className="mr-2 size-4" /> Close
+              </>
+            ) : (
+              <>
+                <Globe className="mr-2 size-4" /> Import from Substack/Medium
+              </>
+            )}
+          </Button>
         </div>
       </div>
 
@@ -352,6 +414,62 @@ export default function DraftsPage() {
               Cancel
             </Button>
           </div>
+        </form>
+      )}
+
+      {/* Import from Substack / Medium / URL */}
+      {showMigrate && (
+        <form
+          onSubmit={migrateFromUrl}
+          className="surface mb-6 space-y-4 rounded-md border border-border/60 p-5"
+        >
+          <p className="font-display text-lg">Bring your writing over</p>
+          <div className="min-w-0">
+            <Label>
+              Upload a Substack or Medium export{" "}
+              <span className="text-primary bg-primary/10 px-1 rounded-sm font-semibold">
+                .zip
+              </span>
+            </Label>
+            <Input
+              type="file"
+              accept=".zip,application/zip"
+              onChange={migrateFile}
+              disabled={migrating}
+              className="mt-1"
+            />
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Substack: Settings → Exports. Medium: Settings → Download your
+              information. Every post becomes a draft you can edit before
+              publishing.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-4 py-1">
+            <div className="h-px flex-1 bg-border/60"></div>
+            <span className="text-xs tracking-[0.2em] text-muted-foreground uppercase">
+              or one article by URL
+            </span>
+            <div className="h-px flex-1 bg-border/60"></div>
+          </div>
+
+          <div className="flex gap-2 min-w-0">
+            <Input
+              value={migrateUrl}
+              onChange={(e) => setMigrateUrl(e.target.value)}
+              placeholder="https://author.substack.com/p/my-post"
+              className="flex-1 min-w-0"
+              disabled={migrating}
+            />
+            <Button type="submit" disabled={migrating || !migrateUrl.trim()}>
+              {migrating ? "Importing…" : "Import"}
+            </Button>
+          </div>
+          {migrating && (
+            <p className="text-xs text-muted-foreground">
+              Importing — large exports can take a moment…
+            </p>
+          )}
         </form>
       )}
 
