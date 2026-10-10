@@ -10,7 +10,7 @@ import Highlight from "@tiptap/extension-highlight"
 import Typography from "@tiptap/extension-typography"
 import Collaboration from "@tiptap/extension-collaboration"
 import { useEffect, useRef, useState, useMemo } from "react"
-import { Bold, Italic, Strikethrough, Link2, Link2Off, Highlighter } from "lucide-react"
+import { Bold, Italic, Strikethrough, Code, Link2, Link2Off, Highlighter } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { LinkPickerDialog } from "./link-picker-dialog"
 import { CitationPickerPopover } from "./citation-picker-dialog"
@@ -331,6 +331,18 @@ export function RichBlockEditor({
             aria-label="Strikethrough"
           >
             <Strikethrough className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault()
+              editor.chain().focus().toggleCode().run()
+            }}
+            className={tBtn(editor.isActive("code"))}
+            title="Inline code"
+            aria-label="Inline code"
+          >
+            <Code className="size-3.5" />
           </button>
           <button
             type="button"

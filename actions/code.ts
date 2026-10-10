@@ -3,19 +3,7 @@
 
 import { createAdminClient } from "@/lib/supabase/server"
 import { checkRateLimit } from "@/lib/rate-limit.server"
-
-const ALLOWED_LANGUAGES = [
-  "python",
-  "javascript",
-  "typescript",
-  "rust",
-  "go",
-  "c",
-  "cpp",
-  "java",
-  "ruby",
-  "sqlite3",
-]
+import { canonicalRunLang } from "@/lib/code-languages"
 
 // Piston runs as a separate container (sandboxes untrusted user code); it must
 // never share a process with this app. Point PISTON_API_URL at wherever it's
@@ -58,15 +46,9 @@ export async function executeCode(language: string, codeOrFiles: string | { name
     if (!rl.ok)
       return { success: false, error: "Too many runs. Please wait a moment." }
 
-    // Map common languages to Piston API identifiers
-    let mappedLang = language.toLowerCase();
-    if (mappedLang === "js") mappedLang = "javascript";
-    if (mappedLang === "ts") mappedLang = "typescript";
-    if (mappedLang === "py") mappedLang = "python";
-    if (mappedLang === "c++") mappedLang = "cpp";
-    if (mappedLang === "sql") mappedLang = "sqlite3";
-
-    if (!ALLOWED_LANGUAGES.includes(mappedLang)) {
+    // Normalize aliases (js/ts/py/c++/sql) and gate on the shared runnable set.
+    const mappedLang = canonicalRunLang(language);
+    if (!mappedLang) {
       return { success: false, error: `Language '${language}' is not supported for execution.` };
     }
 

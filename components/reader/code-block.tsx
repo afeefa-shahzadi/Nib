@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Highlight, themes } from "prism-react-renderer"
 import { Block, getText, getStr } from "../block-renderer"
 import { executeCode } from "@/actions/code"
+import { isRunnableLang } from "@/lib/code-languages"
 import { Play, Loader2, FileCode2, X, Copy, Check } from "lucide-react"
 
 export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: boolean }) {
@@ -55,7 +56,7 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
   }
 
   const executionLang = files.find(f => f.name.startsWith("main"))?.lang || files[0]?.lang || fallbackLang
-  const isRunnable = ["python", "javascript", "js", "typescript", "ts", "rust", "go", "c", "cpp", "c++", "java", "ruby", "php", "sql", "sqlite3"].includes(executionLang.toLowerCase())
+  const isRunnable = isRunnableLang(executionLang)
 
   return (
     <div className="group relative my-5 flex flex-col gap-0 rounded-md border border-border shadow-sm max-h-125 overflow-y-auto">

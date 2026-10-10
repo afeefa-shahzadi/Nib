@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button"
 import Editor from "react-simple-code-editor"
 import { Highlight, themes } from "prism-react-renderer"
+import { isRunnableLang } from "@/lib/code-languages"
 
 export interface CodeFile {
   name: string
@@ -194,7 +195,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
 
   const activeFile = files[activeTab] || files[0]
   const executionLang = files.find(f => f.name.startsWith("main"))?.lang || files[0]?.lang || lang || "typescript"
-  const isRunnable = ["python", "javascript", "ts", "typescript", "rust", "go", "c", "cpp", "java", "ruby", "php", "sql", "sqlite3"].includes(executionLang.toLowerCase())
+  const isRunnable = isRunnableLang(executionLang)
 
   const updateActiveFile = (patch: Partial<CodeFile>) => {
     const newFiles = [...files]
