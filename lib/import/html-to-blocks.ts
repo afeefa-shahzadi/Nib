@@ -15,8 +15,25 @@ type DomNode = { type: string; tagName?: string }
 type El = Parameters<cheerio.CheerioAPI>[0]
 
 const CONTAINER_TAGS = new Set([
-  "div", "section", "main", "article", "header", "footer", "body", "html",
+  "div", "section", "main", "article", "header", "footer", "body", "html", "picture",
 ])
+
+// Platform embeds that live as a blockquote + link (we convert to an embed block).
+const EMBED_BLOCKQUOTE = /twitter-tweet|instagram-media|tiktok-embed|mastodon/i
+
+// Best image URL: eager src, then common lazy-load attrs, then the largest
+// candidate in srcset. Medium/Substack lazy-load, so data-src/srcset matter.
+function imgSrc($: cheerio.CheerioAPI, el: DomNode): string | undefined {
+  const n = $(el as unknown as El)
+  const direct = n.attr("src") || n.attr("data-src") || n.attr("data-original")
+  if (direct && !/^data:/i.test(direct)) return direct
+  const srcset = n.attr("srcset") || n.attr("data-srcset")
+  if (srcset) {
+    const last = srcset.split(",").pop()?.trim().split(/\s+/)[0]
+    if (last) return last
+  }
+  return direct && !/^data:/i.test(direct) ? direct : undefined
+}
 
 export function htmlToBlocks(html: string): ImportedBlock[] {
   const $ = cheerio.load(html)
@@ -61,9 +78,18 @@ function walk($: cheerio.CheerioAPI, el: DomNode, rows: ImportedBlock[]) {
     case "h6":
       rows.push({ type: "heading", content: { text: node.text().trim(), level: 3 } })
       return
-    case "blockquote":
+    case "blockquote": {
+      // A tweet/IG/TikTok embed is a blockquote wrapping the post link.
+      if (EMBED_BLOCKQUOTE.test(node.attr("class") || "")) {
+        const href = node.find("a[href]").last().attr("href")
+        if (href && /^https?:/i.test(href)) {
+          rows.push({ type: "embed", content: { embedUrl: href.split("?")[0], embedTitle: "" } })
+          return
+        }
+      }
       pushRich("quote")
       return
+    }
     case "pre": {
       const code = node.find("code").first()
       const text = (code.length ? code.text() : node.text()).replace(/\n$/, "")
@@ -83,20 +109,33 @@ function walk($: cheerio.CheerioAPI, el: DomNode, rows: ImportedBlock[]) {
       pushRich("paragraph")
       return
     case "figure": {
-      const img = node.find("img").first()
-      const src = img.attr("src") || img.attr("data-src")
+      const imgEl = node.find("img").first().get(0) as unknown as DomNode | undefined
+      const src = imgEl ? imgSrc($, imgEl) : undefined
+      const caption = node.find("figcaption").first().text().trim()
       if (src) {
-        const caption = node.find("figcaption").first().text().trim()
         rows.push({
           type: "image",
-          content: { url: src, alt: img.attr("alt") || caption || "", caption: caption || undefined },
+          content: { imageUrl: src, alt: node.find("img").first().attr("alt") || caption || "", caption: caption || undefined },
         })
+        return
+      }
+      // A figure can instead wrap an embed (YouTube/Vimeo iframe).
+      const iframe = node.find("iframe").first()
+      const isrc = iframe.attr("src") || iframe.attr("data-src")
+      if (isrc && /^https?:/i.test(isrc)) {
+        rows.push({ type: "embed", content: { embedUrl: isrc, embedTitle: caption || "" } })
       }
       return
     }
     case "img": {
+      const src = imgSrc($, el)
+      if (src) rows.push({ type: "image", content: { imageUrl: src, alt: node.attr("alt") || "" } })
+      return
+    }
+    case "iframe": {
       const src = node.attr("src") || node.attr("data-src")
-      if (src) rows.push({ type: "image", content: { url: src, alt: node.attr("alt") || "" } })
+      if (src && /^https?:/i.test(src))
+        rows.push({ type: "embed", content: { embedUrl: src, embedTitle: node.attr("title") || "" } })
       return
     }
     case "hr":
