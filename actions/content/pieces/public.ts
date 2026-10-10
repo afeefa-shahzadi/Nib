@@ -57,7 +57,30 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
     }
-    if (!piece) return null
+    if (!piece) {
+      // The public query hides private/draft/scheduled pieces. For a stranger
+      // that correctly looks like a 404 (don't reveal the piece exists). But if
+      // the viewer owns this slug, tell them why it isn't public instead of a
+      // confusing dead-end — they likely pasted their own draft URL.
+      const viewerId = await tryGetViewerId()
+      if (viewerId) {
+        const { data: owned } = await supabaseAdmin
+          .from("content_objects")
+          .select("id, author_id, status, visibility")
+          .eq("slug", data.slug)
+          .eq("author_id", viewerId)
+          .maybeSingle()
+        if (owned) {
+          return {
+            restricted: "owner" as const,
+            pieceId: owned.id,
+            status: owned.status as string,
+            visibility: owned.visibility as string,
+          }
+        }
+      }
+      return null
+    }
 
     const [
       { data: blocks },

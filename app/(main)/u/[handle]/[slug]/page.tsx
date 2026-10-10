@@ -22,6 +22,41 @@ export default async function ReaderPage({
   const { slug } = await params
   const res = await getPieceBySlug({ data: { slug } })
 
+  // Owner pasted their own not-yet-public piece's URL — explain instead of 404.
+  if (res && "restricted" in res) {
+    const label =
+      res.status === "scheduled"
+        ? "scheduled to publish"
+        : res.status === "published"
+          ? "set to private"
+          : "still a draft"
+    return (
+      <div className="flex min-h-[80vh] flex-col items-center justify-center p-4">
+        <div className="max-w-md space-y-4 text-center">
+          <span className="mb-2 block text-5xl" aria-hidden="true">
+            🔒
+          </span>
+          <h1 className="font-display text-3xl text-foreground">
+            Not public yet
+          </h1>
+          <p className="text-muted-foreground">
+            This piece is {label}, so it isn’t visible at its public link. Only
+            you can see this message — open it in the studio to keep editing or
+            publish it.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <Button asChild>
+              <Link href={`/studio/drafts/${res.pieceId}`}>Open in studio</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/studio/drafts">All pieces</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   if (!res || !res.piece) {
     notFound()
   }

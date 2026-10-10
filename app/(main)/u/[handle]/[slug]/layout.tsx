@@ -9,7 +9,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle, slug } = await params
   try {
     const data = await getPieceBySlug({ data: { slug } })
-    if (!data) return { title: "Mycelium" }
+    // null (not found) or the owner-restricted variant → no public metadata.
+    if (!data || "restricted" in data)
+      return { title: "Mycelium", robots: { index: false } }
     // Don't leak NSFW title/summary into OG tags scraped by embeds/crawlers.
     if (data.piece.is_nsfw)
       return { title: "Mycelium", robots: { index: false } }
@@ -43,7 +45,7 @@ export default async function Layout({
   let jsonLd = null
   try {
     const data = await getPieceBySlug({ data: { slug } })
-    if (data && !data.piece.is_nsfw) {
+    if (data && !("restricted" in data) && !data.piece.is_nsfw) {
       const pieceUrl = `${base}/u/${handle}/${slug}`
       // @graph so answer engines get the article, its author, and breadcrumbs in
       // one payload — the structured signals GEO/AEO leans on.
