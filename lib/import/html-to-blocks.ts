@@ -42,14 +42,29 @@ function absUrl(u: string): string {
   return u.startsWith("//") ? `https:${u}` : u
 }
 
+// The post body on a live page/export, most-specific first: Substack's
+// .available-content, Medium export's .e-content, then generic article/main.
+// Scoping here keeps page chrome (comments, "Ready for more?" subscribe CTA,
+// recirculation) out of the import — those sit outside the content container.
+const CONTENT_ROOTS = [".available-content", ".e-content", "[data-field='body']", "article", "main"]
+
+function pickRoot($: cheerio.CheerioAPI): El {
+  for (const sel of CONTENT_ROOTS) {
+    const el = $(sel).first()
+    if (el.length && el.text().replace(/\s+/g, " ").trim().length > 200)
+      return el as unknown as El
+  }
+  return $.root() as unknown as El
+}
+
 export function htmlToBlocks(html: string): ImportedBlock[] {
   const $ = cheerio.load(html)
-  $("script, style, noscript, nav, aside").remove()
+  $("script, style, noscript, nav, aside, footer").remove()
 
-  // Walk from the document root; the walker recurses through html/body/article
-  // containers. Page chrome (nav/aside) is already stripped above.
+  // Walk the post body, not the whole document — the walker recurses through
+  // its container children. Chrome outside the content root never enters.
   const rows: ImportedBlock[] = []
-  $.root()
+  $(pickRoot($))
     .contents()
     .each((_, el) => walk($, el as unknown as DomNode, rows))
 
