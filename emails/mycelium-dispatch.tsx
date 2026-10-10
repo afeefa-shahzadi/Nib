@@ -19,6 +19,7 @@ interface MyceliumDispatchProps {
   pieceTitle: string
   pieceSummary: string
   pieceUrl: string
+  unsubscribeUrl?: string
 }
 
 export const MyceliumDispatchEmail = ({
@@ -27,6 +28,7 @@ export const MyceliumDispatchEmail = ({
   pieceTitle = "Untitled Piece",
   pieceSummary = "This is a summary of the piece...",
   pieceUrl = "https://mycelium.network",
+  unsubscribeUrl = "#",
 }: MyceliumDispatchProps) => {
   const previewText = `${authorName} published: ${pieceTitle}`
 
@@ -87,6 +89,13 @@ export const MyceliumDispatchEmail = ({
             <Text className="text-center text-[12px] leading-6 text-[#aaaaaa]">
               Sent via <strong>Mycelium</strong>. You are receiving this because
               you follow {authorName}.
+              <br />
+              <Link
+                href={unsubscribeUrl}
+                className="text-[#aaaaaa] underline"
+              >
+                Unsubscribe
+              </Link>
             </Text>
           </Container>
         </Body>

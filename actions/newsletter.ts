@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { render } from "react-email"
 import nodemailer from "nodemailer"
 import { MyceliumDispatchEmail } from "@/emails/mycelium-dispatch"
+import { sendBulkDispatch } from "@/lib/newsletter-send"
 import React from "react"
 
 export async function dispatchNewsletter(_args: { data?: any } = {}) {
@@ -40,14 +41,19 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
   const pieceUrl = `${appUrl}/u/${authorHandle}/${piece.slug}`
 
-  // Fetch audience: followers + guest email subscribers.
+  // Fetch audience: followers + CONFIRMED guest subscribers, minus unsubscribes.
+  // Needs a true service-role client (listUsers + RLS-locked suppression table);
+  // createAdminClient forwards the caller's JWT and would read neither.
+  const svc = await createServiceRoleClient()
   const { getAuthorRecipientEmails } = await import(
     "@/lib/newsletter-recipients"
   )
-  const recipientEmails = await getAuthorRecipientEmails(supabase, user.id)
+  const recipientEmails = await getAuthorRecipientEmails(svc, user.id)
   const recipientsCount = recipientEmails.length
 
-  // Render the email template to HTML string
+  // Render once with a sentinel unsubscribe URL, then swap in each recipient's
+  // personalized link per-send — one render, N cheap string replacements.
+  const UNSUB_SENTINEL = "__MYCELIUM_UNSUB__"
   const html = await render(
     React.createElement(MyceliumDispatchEmail, {
       authorName,
@@ -55,13 +61,20 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
       pieceTitle: piece.title,
       pieceSummary: piece.summary || "A new piece has been published.",
       pieceUrl,
+      unsubscribeUrl: UNSUB_SENTINEL,
     })
   )
 
   const subject = `${authorName} published: ${piece.title}`
 
   if (previewOnly) {
-    return { success: true, html, subject, recipientsCount }
+    // Preview gets a dead unsubscribe link — it's not a real send.
+    return {
+      success: true,
+      html: html.split(UNSUB_SENTINEL).join("#"),
+      subject,
+      recipientsCount,
+    }
   }
 
   // Never email a draft/scheduled piece — the link would 404 and recipients
@@ -79,13 +92,18 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
 
   const { getTransporter } = await import("@/lib/email")
   const transporter = await getTransporter()
+  const from = `"${authorName} on Mycelium" <${process.env.EMAIL_FROM ?? "noreply@mycelium.com"}>`
 
-  // Send the email
-  const info = await transporter.sendMail({
-    from: `"${authorName} on Mycelium" <${process.env.EMAIL_FROM ?? "noreply@mycelium.com"}>`,
-    bcc: recipientEmails,
+  // One personalized email per recipient so each carries its own working
+  // unsubscribe link + one-click headers.
+  const { sent, lastInfo } = await sendBulkDispatch({
+    transporter,
+    from,
     subject,
-    html,
+    recipients: recipientEmails,
+    authorId: user.id,
+    appUrl,
+    html: (unsubUrl) => html.split(UNSUB_SENTINEL).join(unsubUrl),
   })
 
   // Log to database
@@ -93,14 +111,14 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
     author_id: user.id,
     piece_id: pieceId,
     subject,
-    recipient_count: recipientsCount,
+    recipient_count: sent,
     status: "sent",
   })
 
   return {
     success: true,
-    messageId: info.messageId,
-    previewUrl: nodemailer.getTestMessageUrl(info),
-    recipientsCount,
+    messageId: lastInfo?.messageId,
+    previewUrl: lastInfo ? nodemailer.getTestMessageUrl(lastInfo) : undefined,
+    recipientsCount: sent,
   }
 }

@@ -130,6 +130,7 @@ export async function GET(request: Request) {
             await sendPublishEmail({
               authorName: authorDetails.display_name,
               authorHandle: authorDetails.handle,
+              authorId: piece.author_id,
               pieceTitle: piece.title,
               pieceSummary: piece.summary || "",
               pieceSlug: piece.slug,

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { sendEmail } from "@/lib/email/mailer"
+import { sendEmail } from "@/lib/email"
 
 // Creator strike & reputation gate. See
 // docs/superpowers/specs/2026-07-18-creator-strike-gate-design.md

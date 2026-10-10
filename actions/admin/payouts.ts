@@ -1,7 +1,7 @@
 "use server"
 
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
-import { sendEmail } from "@/lib/email/mailer"
+import { sendEmail } from "@/lib/email"
 import {
   tdsOnPayoutPaise,
   gstFromInclusiveFeePaise,

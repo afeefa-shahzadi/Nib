@@ -342,12 +342,14 @@ export async function updatePiece(args: { data?: any } = {}) {
               }))
             )
 
-            // Followers + guest email subscribers (paginated + deduped).
+            // Followers + confirmed subscribers, minus unsubscribes. Must use
+            // the service role — the resolver reads the RLS-locked suppression
+            // list + auth.admin.listUsers, which the cookie client can't.
             const { getAuthorRecipientEmails } = await import(
               "@/lib/newsletter-recipients"
             )
             const recipientEmails = await getAuthorRecipientEmails(
-              supabase,
+              svc,
               context.userId!
             )
 
@@ -356,6 +358,7 @@ export async function updatePiece(args: { data?: any } = {}) {
               await sendPublishEmail({
                 authorName: authorDetails.display_name,
                 authorHandle: authorDetails.handle,
+                authorId: context.userId!,
                 pieceTitle: pieceDetails.title,
                 pieceSummary: pieceDetails.summary || "",
                 pieceSlug: pieceDetails.slug,

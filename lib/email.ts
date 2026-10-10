@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer"
+import { sendBulkDispatch } from "@/lib/newsletter-send"
 
 // Lazily initialized transporter: real SMTP when SMTP_HOST is set,
 // Ethereal test account otherwise (dev/preview).
@@ -38,12 +39,42 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
 const EMAIL_FROM = process.env.EMAIL_FROM ?? "noreply@mycelium.com"
 
 /**
- * Sends an email notification to subscribers when a new piece is published.
- * Uses Ethereal Email (free) for testing and logs the preview URL.
+ * Generic one-off transactional send (payout notices, restriction notices,
+ * etc.). Consolidates what used to live in lib/email/mailer.ts so there is a
+ * single transporter + recipient path.
+ */
+export async function sendEmail(
+  to: string,
+  subject: string,
+  html: string,
+  from?: string
+) {
+  try {
+    const t = await getTransporter()
+    const info = await t.sendMail({
+      from: from ?? `"Mycelium" <${EMAIL_FROM}>`,
+      to,
+      subject,
+      html,
+    })
+    console.log("Message sent: %s", info.messageId)
+    return { ok: true, messageId: info.messageId }
+  } catch (error) {
+    console.error("Error sending email:", error)
+    return { ok: false, error }
+  }
+}
+
+/**
+ * Notifies an author's audience when a new piece is published. One personalized
+ * email per recipient so each carries a working unsubscribe link + one-click
+ * headers (bulk-mail compliance). recipientEmails must already be the compliant
+ * list from getAuthorRecipientEmails (confirmed + unsuppressed).
  */
 export async function sendPublishEmail({
   authorName,
   authorHandle,
+  authorId,
   pieceTitle,
   pieceSummary,
   pieceSlug,
@@ -51,6 +82,7 @@ export async function sendPublishEmail({
 }: {
   authorName: string
   authorHandle: string
+  authorId: string
   pieceTitle: string
   pieceSummary: string
   pieceSlug: string
@@ -58,19 +90,9 @@ export async function sendPublishEmail({
 }) {
   if (!recipientEmails || recipientEmails.length === 0) return
 
-  try {
-    const t = await getTransporter()
-
-    const pieceUrl = `${APP_URL}/u/${authorHandle}/${pieceSlug}`
-
-    // Send one email to multiple Bcc recipients (standard newsletter pattern)
-    // Or send individual emails if personalization is needed. Here we Bcc.
-    const info = await t.sendMail({
-      from: `"${authorName} on Mycelium" <${EMAIL_FROM}>`,
-      bcc: recipientEmails, // use bcc for subscribers
-      subject: `New piece: ${pieceTitle}`,
-      text: `${authorName} published a new piece.\n\n${pieceTitle}\n\n${pieceSummary}\n\nRead it here: ${pieceUrl}`,
-      html: `
+  const pieceUrl = `${APP_URL}/u/${authorHandle}/${pieceSlug}`
+  const UNSUB = "__MYCELIUM_UNSUB__"
+  const body = `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
           <p style="text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; color: #777;">
             New from ${authorName}
@@ -87,14 +109,24 @@ export async function sendPublishEmail({
           <hr style="border: none; border-top: 1px solid #eaeaea; margin-top: 40px; margin-bottom: 20px;" />
           <p style="font-size: 12px; color: #999;">
             You received this because you follow @${authorHandle} on Mycelium.
+            <br />
+            <a href="${UNSUB}" style="color: #999;">Unsubscribe</a>
           </p>
         </div>
-      `,
-    })
+      `
 
-    console.log("Message sent: %s", info.messageId)
-    // Preview only available when sending through an Ethereal account
-    console.log("Preview URL: %s", nodemailer.getTestMessageUrl(info))
+  try {
+    const t = await getTransporter()
+    const { sent } = await sendBulkDispatch({
+      transporter: t,
+      from: `"${authorName} on Mycelium" <${EMAIL_FROM}>`,
+      subject: `New piece: ${pieceTitle}`,
+      recipients: recipientEmails,
+      authorId,
+      appUrl: APP_URL,
+      html: (unsubUrl) => body.split(UNSUB).join(unsubUrl),
+    })
+    console.log("[Email API] publish emails sent: %d", sent)
   } catch (error) {
     console.error("[Email API] Failed to send publish email", error)
   }
