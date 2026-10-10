@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
     try {
       const svc = await createServiceRoleClient()
       await rehostImages(blocks, user.id, svc)
-      const draft = await createDraftWithBlocks(supabase, user.id, extractTitle(html) || u.hostname, blocks)
+      const draft = await createDraftWithBlocks(supabase, user.id, extractTitle(html) || u.hostname, blocks, u.toString())
       return NextResponse.json({ created: 1, source: "url", drafts: [draft] })
     } catch {
       return NextResponse.json({ error: "Could not create the draft." }, { status: 500 })
@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
     for (const post of parsed.posts.slice(0, 200)) {
       try {
         await rehostImages(post.blocks, user.id, svc)
-        drafts.push(await createDraftWithBlocks(supabase, user.id, post.title, post.blocks))
+        drafts.push(await createDraftWithBlocks(supabase, user.id, post.title, post.blocks, post.sourceUrl))
       } catch (e) {
         console.error("[import] draft failed:", post.sourceFile, e)
       }

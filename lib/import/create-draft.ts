@@ -9,7 +9,8 @@ export async function createDraftWithBlocks(
   supabase: SupabaseClient,
   userId: string,
   title: string,
-  rows: ImportedBlock[]
+  rows: ImportedBlock[],
+  sourceUrl?: string | null
 ): Promise<{ id: string; slug: string; title: string }> {
   const cleanTitle = (title || "Untitled").trim().slice(0, 300) || "Untitled"
   const base = slugify(cleanTitle) || "imported"
@@ -18,7 +19,7 @@ export async function createDraftWithBlocks(
 
   const { data: piece, error } = await supabase
     .from("content_objects")
-    .insert({ workspace_id, author_id: userId, title: cleanTitle, slug })
+    .insert({ workspace_id, author_id: userId, title: cleanTitle, slug, source_url: sourceUrl || null })
     .select(CO_COLS)
     .single()
   if (error || !piece) {

@@ -26,13 +26,20 @@ const EMBED_BLOCKQUOTE = /twitter-tweet|instagram-media|tiktok-embed|mastodon/i
 function imgSrc($: cheerio.CheerioAPI, el: DomNode): string | undefined {
   const n = $(el as unknown as El)
   const direct = n.attr("src") || n.attr("data-src") || n.attr("data-original")
-  if (direct && !/^data:/i.test(direct)) return direct
+  if (direct && !/^data:/i.test(direct)) return absUrl(direct)
   const srcset = n.attr("srcset") || n.attr("data-srcset")
   if (srcset) {
     const last = srcset.split(",").pop()?.trim().split(/\s+/)[0]
-    if (last) return last
+    if (last) return absUrl(last)
   }
-  return direct && !/^data:/i.test(direct) ? direct : undefined
+  return direct && !/^data:/i.test(direct) ? absUrl(direct) : undefined
+}
+
+// Normalize a protocol-relative URL (//cdn/..., common on Wikipedia and many
+// CDNs) to https so it fetches + rehosts. Base-relative paths (/img/x.jpg) are
+// left as-is — ponytail: thread a base URL through if a source needs it.
+function absUrl(u: string): string {
+  return u.startsWith("//") ? `https:${u}` : u
 }
 
 export function htmlToBlocks(html: string): ImportedBlock[] {
@@ -148,6 +155,23 @@ function walk($: cheerio.CheerioAPI, el: DomNode, rows: ImportedBlock[]) {
       // block or a container recursion)
       return
   }
+}
+
+// Best-effort source URL: Medium export's microformat canonical link, else a
+// standard canonical/og:url. Used as provenance + the rel=canonical target so
+// the original keeps its search credit. Returns an absolute http(s) URL or null.
+export function extractCanonical(html: string): string | null {
+  const $ = cheerio.load(html)
+  const candidates = [
+    $("a.p-canonical").attr("href"),
+    $('link[rel="canonical"]').attr("href"),
+    $('meta[property="og:url"]').attr("content"),
+  ]
+  for (const c of candidates) {
+    const u = c?.trim()
+    if (u && /^https?:\/\//i.test(u)) return u
+  }
+  return null
 }
 
 // Best-effort title: an explicit microformat/OG title, else the first heading.

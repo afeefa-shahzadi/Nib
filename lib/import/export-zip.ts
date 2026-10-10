@@ -1,5 +1,5 @@
 import JSZip from "jszip"
-import { htmlToBlocks, extractTitle, type ImportedBlock } from "./html-to-blocks"
+import { htmlToBlocks, extractTitle, extractCanonical, type ImportedBlock } from "./html-to-blocks"
 
 export type ImportedPost = {
   title: string
@@ -7,6 +7,7 @@ export type ImportedPost = {
   publishedAt?: string | null
   isPublished: boolean
   sourceFile: string
+  sourceUrl?: string | null
 }
 
 export type ParsedExport = {
@@ -80,6 +81,7 @@ export async function parseExportZip(
         publishedAt: meta.post_date || meta.date || null,
         isPublished: /^(true|yes|1)$/i.test((meta.is_published || meta.published || "").trim()),
         sourceFile: entry.name,
+        sourceUrl: extractCanonical(html) || (meta.canonical_url || "").trim() || null,
       })
     }
     return { source: "substack", posts }
@@ -99,7 +101,7 @@ export async function parseExportZip(
     if (blocks[0]?.type === "heading" && (blocks[0].content.text as string)?.trim() === title) {
       blocks.shift()
     }
-    posts.push({ title, blocks, isPublished: !isDraft, sourceFile: entry.name })
+    posts.push({ title, blocks, isPublished: !isDraft, sourceFile: entry.name, sourceUrl: extractCanonical(html) })
   }
   return { source: isMedium ? "medium" : "generic", posts }
 }

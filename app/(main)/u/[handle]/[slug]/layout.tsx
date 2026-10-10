@@ -25,7 +25,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         url: `/u/${handle}/${slug}`,
       },
       alternates: {
-        canonical: `/u/${handle}/${slug}`,
+        // Imported pieces point canonical at the original source so it keeps its
+        // search credit and this copy avoids a duplicate-content penalty.
+        canonical: data.piece.source_url || `/u/${handle}/${slug}`,
       },
     }
   } catch {

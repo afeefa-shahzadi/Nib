@@ -40,6 +40,28 @@ export function ReaderHeader({
           {piece.canonical_thesis}
         </p>
       )}
+      {piece.source_url && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Originally published at{" "}
+          <a
+            href={piece.source_url}
+            target="_blank"
+            rel="canonical noopener noreferrer"
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            {sourceLabel(piece.source_url)}
+          </a>
+        </p>
+      )}
     </>
   )
+}
+
+// Show the source host (e.g. "medium.com") rather than a long slug URL.
+function sourceLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "")
+  } catch {
+    return url
+  }
 }
