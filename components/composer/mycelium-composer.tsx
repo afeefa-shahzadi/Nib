@@ -165,7 +165,7 @@ export function MyceliumComposer({ pieceId }: Props) {
   useEffect(() => { activeUidRef.current = activeUid }, [activeUid])
 
   const [yDoc] = useState(() => new Y.Doc())
-  const { awareness } = useYjsSupabase(pieceId, yDoc)
+  const { awareness, hydrated } = useYjsSupabase(pieceId, yDoc)
   const yBlocks = useMemo(() => yDoc.getArray<Y.Map<unknown>>("blocks"), [yDoc])
   // The toolbar buttons promise "undo structural change". Every keystroke and
   // every automatic content rewrite (citation renumbering, AI variants) also
@@ -242,6 +242,11 @@ export function MyceliumComposer({ pieceId }: Props) {
   const loadedFor = useRef<string | null>(null)
   useEffect(() => {
     if (!q.data?.piece) return
+    // Wait for the durable snapshot to load first. Seeding DB blocks before it
+    // arrives let both populate yBlocks with the same uids → duplicate React
+    // keys. Once hydrated, yBlocks is non-empty if the snapshot had content, so
+    // the length guard below skips the DB seed; it seeds only a truly new doc.
+    if (!hydrated) return
     if (loadedFor.current === pieceId) return
     loadedFor.current = pieceId
 
@@ -279,7 +284,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     blocksDirty.current = false
     metaDirty.current = false
     setSavedAt(Date.now())
-  }, [q.data, pieceId, yDoc, yBlocks])
+  }, [q.data, pieceId, yDoc, yBlocks, hydrated])
 
   // ---------- mutations ----------
   const updateBlock = useCallback(

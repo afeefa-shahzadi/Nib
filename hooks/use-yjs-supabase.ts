@@ -24,12 +24,17 @@ function b64ToU8(b64: string): Uint8Array {
 export function useYjsSupabase(pieceId: string, yDoc: Y.Doc | null) {
   const [awareness, setAwareness] = useState<awarenessProtocol.Awareness | null>(null)
   const [connected, setConnected] = useState(false)
+  // Flips true once the durable snapshot has been loaded (or confirmed absent).
+  // The composer waits for this before seeding DB blocks, so the snapshot and a
+  // DB seed can't both populate the same Yjs array (which duplicated every block).
+  const [hydrated, setHydrated] = useState(false)
 
   useEffect(() => {
     if (!pieceId || !yDoc) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHydrated(false)
 
     const awarenessInst = new awarenessProtocol.Awareness(yDoc)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setAwareness(awarenessInst)
 
     const channel = supabase.channel(`yjs-${pieceId}`, {
@@ -100,12 +105,14 @@ export function useYjsSupabase(pieceId: string, yDoc: Y.Doc | null) {
         if (state) {
           try {
             Y.applyUpdate(yDoc, b64ToU8(state), "persist")
+            dedupeBlocks(yDoc) // heal snapshots corrupted by the old double-seed
           } catch (e) {
             console.error("Failed to apply persisted yjs state", e)
           }
         }
       })
       .catch(() => {})
+      .finally(() => setHydrated(true))
 
     channel
       .on("broadcast", { event: "yjs-update" }, ({ payload }) => {
@@ -160,5 +167,23 @@ export function useYjsSupabase(pieceId: string, yDoc: Y.Doc | null) {
     }
   }, [pieceId, yDoc])
 
-  return { awareness, connected }
+  return { awareness, connected, hydrated }
+}
+
+// Remove duplicate-uid entries from the blocks array, keeping the first of each.
+// Heals a snapshot that an earlier build corrupted by seeding DB blocks on top of
+// the restored doc; the next persist then saves the cleaned state.
+function dedupeBlocks(yDoc: Y.Doc) {
+  const yBlocks = yDoc.getArray<Y.Map<unknown>>("blocks")
+  const seen = new Set<string>()
+  const dupIndices: number[] = []
+  for (let i = 0; i < yBlocks.length; i++) {
+    const uid = yBlocks.get(i).get("uid") as string | undefined
+    if (uid && seen.has(uid)) dupIndices.push(i)
+    else if (uid) seen.add(uid)
+  }
+  if (dupIndices.length === 0) return
+  yDoc.transact(() => {
+    for (const i of dupIndices.reverse()) yBlocks.delete(i, 1)
+  })
 }
