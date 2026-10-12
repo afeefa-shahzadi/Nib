@@ -1979,6 +1979,63 @@ export type Database = {
           },
         ]
       }
+      payout_methods: {
+        Row: {
+          account_name: string | null
+          account_number: string | null
+          created_at: string
+          id: string
+          ifsc: string | null
+          is_default: boolean
+          method_type: string
+          pan: string | null
+          razorpayx_contact_id: string | null
+          razorpayx_fund_account_id: string | null
+          status: string
+          user_id: string
+          vpa: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_name?: string | null
+          account_number?: string | null
+          created_at?: string
+          id?: string
+          ifsc?: string | null
+          is_default?: boolean
+          method_type: string
+          pan?: string | null
+          razorpayx_contact_id?: string | null
+          razorpayx_fund_account_id?: string | null
+          status?: string
+          user_id: string
+          vpa?: string | null
+        }
+        Update: {
+          account_name?: string | null
+          account_number?: string | null
+          created_at?: string
+          id?: string
+          ifsc?: string | null
+          is_default?: boolean
+          method_type?: string
+          pan?: string | null
+          razorpayx_contact_id?: string | null
+          razorpayx_fund_account_id?: string | null
+          status?: string
+          user_id?: string
+          vpa?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payout_methods_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payout_requests: {
         Row: {
           amount_paise: number | null
@@ -1986,6 +2043,7 @@ export type Database = {
           destination: string | null
           failure_reason: string | null
           id: string
+          payout_method_id: string | null
           processed_at: string | null
           processed_by: string | null
           reference: string | null
@@ -1999,6 +2057,7 @@ export type Database = {
           destination?: string | null
           failure_reason?: string | null
           id?: string
+          payout_method_id?: string | null
           processed_at?: string | null
           processed_by?: string | null
           reference?: string | null
@@ -2011,6 +2070,7 @@ export type Database = {
           destination?: string | null
           failure_reason?: string | null
           id?: string
+          payout_method_id?: string | null
           processed_at?: string | null
           processed_by?: string | null
           reference?: string | null
@@ -2018,6 +2078,13 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "payout_requests_payout_method_id_fkey"
+            columns: ["payout_method_id"]
+            isOneToOne: false
+            referencedRelation: "payout_methods"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "payout_requests_processed_by_fkey"
             columns: ["processed_by"]
