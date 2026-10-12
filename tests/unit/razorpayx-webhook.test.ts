@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, before, mock } from "node:test"
 import assert from "node:assert/strict"
-import { makeFakeClient, ResolveCtx } from "./fake-supabase"
+import { makeFakeClient } from "./fake-supabase"
 
 const paid: string[] = []
 const failed: string[] = []
@@ -29,7 +29,7 @@ before(async () => {
 })
 
 function svc() {
-  return makeFakeClient((_c: ResolveCtx): any => ({ data: null }))
+  return makeFakeClient((): any => ({ data: null }))
 }
 
 test("payout.processed settles paid", async () => {

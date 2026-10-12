@@ -14,6 +14,8 @@ import { toast } from "sonner"
 import { Wallet, TrendingUp, Coins, Sparkles } from "lucide-react"
 import { formatCompactNumber } from "@/lib/utils"
 import { IP_PER_RUPEE } from "@/lib/currency-data"
+import { PayoutMethods, PayoutMethodPicker } from "./payout-methods"
+import type { MaskedPayoutMethod } from "@/actions/monetization/payout-methods"
 
 type Data = Awaited<ReturnType<typeof getMyEarnings>>
 
@@ -30,6 +32,8 @@ export default function EarningsPage() {
   > | null>(null)
   const [amount, setAmount] = useState(400)
   const [destination, setDestination] = useState("")
+  const [methods, setMethods] = useState<MaskedPayoutMethod[]>([])
+  const [methodId, setMethodId] = useState("")
   const [busy, setBusy] = useState(false)
   const [redeeming, setRedeeming] = useState(false)
 
@@ -50,7 +54,11 @@ export default function EarningsPage() {
   const submit = async () => {
     setBusy(true)
     try {
-      await payoutFn({ data: { amountPaise: amount * 100, destination } })
+      await payoutFn({
+        data: methodId
+          ? { amountPaise: amount * 100, payout_method_id: methodId }
+          : { amountPaise: amount * 100, destination },
+      })
       toast.success("Payout requested. We'll process within 3 business days.")
       reload()
     } catch (e) {
@@ -59,6 +67,11 @@ export default function EarningsPage() {
       setBusy(false)
     }
   }
+
+  const onMethods = useCallback((m: MaskedPayoutMethod[]) => {
+    setMethods(m)
+    setMethodId((cur) => cur || m.find((x) => x.is_default)?.id || m[0]?.id || "")
+  }, [])
 
   const redeem = async () => {
     setRedeeming(true)
@@ -135,6 +148,8 @@ export default function EarningsPage() {
         </section>
       )}
 
+      <PayoutMethods onChange={onMethods} />
+
       <section className="surface rounded-md p-5">
         <h2 className="mb-3 font-display text-lg">Request payout</h2>
         <p className="mb-3 text-xs text-muted-foreground">
@@ -153,17 +168,25 @@ export default function EarningsPage() {
               }
             />
           </div>
-          <div className="min-w-50 flex-1">
-            <Label className="text-xs">UPI ID or bank account</Label>
-            <Input
-              placeholder="you@upi or A/C + IFSC"
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-            />
-          </div>
+          {methods.length > 0 ? (
+            <PayoutMethodPicker methods={methods} value={methodId} onChange={setMethodId} />
+          ) : (
+            <div className="min-w-50 flex-1">
+              <Label className="text-xs">UPI ID or bank account</Label>
+              <Input
+                placeholder="you@upi or A/C + IFSC"
+                value={destination}
+                onChange={(e) => setDestination(e.target.value)}
+              />
+            </div>
+          )}
           <Button
             onClick={submit}
-            disabled={busy || data.available < 40000 || !destination.trim()}
+            disabled={
+              busy ||
+              data.available < 40000 ||
+              (methods.length > 0 ? !methodId : !destination.trim())
+            }
           >
             {busy ? "Requesting…" : "Request payout"}
           </Button>

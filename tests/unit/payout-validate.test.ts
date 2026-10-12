@@ -24,7 +24,7 @@ test("bank requires account fields; vpa requires vpa", () => {
   assert.ok(v.vpa)
 })
 test("pan always required", () => {
-  const e = validatePayoutMethod({ method_type: "vpa", vpa: "alice@okhdfc" } as any)
+  const e = validatePayoutMethod({ method_type: "vpa", vpa: "alice@okhdfc", pan: "" })
   assert.ok(e.pan)
 })
 test("masks reveal only last 4", () => {
