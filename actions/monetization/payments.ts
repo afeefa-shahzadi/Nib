@@ -626,7 +626,7 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     data,
     context,
   }: {
-    data: { amountPaise: number; destination?: string }
+    data: { amountPaise: number; destination?: string; payout_method_id?: string }
     context: ActionContext
   }) => {
     if (!context.userId) throw new Error("Unauthorized")
@@ -646,11 +646,30 @@ export async function requestPayout(args: { data?: unknown } = {}) {
       throw new Error(`Minimum payout is ₹${MIN_PAYOUT_PAISE / 100}`)
     if (data.amountPaise > availablePaise)
       throw new Error(`Only ₹${(availablePaise / 100).toFixed(0)} available`)
-    // Where to send the money. Payouts are settled manually (out-of-band) by an
-    // admin, so this is free text (UPI id or bank details) the admin reads — no
-    // structured beneficiary until disbursement is automated.
-    const destination =
+    // Where to send the money. A structured payout method (bank/UPI) drives
+    // automated RazorpayX disbursement; the free-text destination remains for
+    // the manual/legacy path. The derived destination string is what the admin
+    // and emails display either way.
+    let destination =
       typeof data.destination === "string" ? data.destination.trim() : ""
+    let payoutMethodId: string | null = null
+    if (data.payout_method_id) {
+      const svc = await createServiceRoleClient()
+      const { data: method } = await svc
+        .from("payout_methods")
+        .select("id, user_id, method_type, account_name, ifsc, vpa, pan")
+        .eq("id", data.payout_method_id)
+        .maybeSingle()
+      if (!method || method.user_id !== context.userId)
+        throw new Error("Payout method not found.")
+      if (!method.pan)
+        throw new Error("Add your PAN to this payout method before withdrawing.")
+      payoutMethodId = method.id
+      destination =
+        method.method_type === "vpa"
+          ? `UPI ${method.vpa}`
+          : `${method.account_name} (${method.ifsc})`
+    }
     if (!destination)
       throw new Error("Add a UPI ID or bank account to receive the payout.")
     // One open payout at a time. This app-level check is racy on its own; the
@@ -662,6 +681,7 @@ export async function requestPayout(args: { data?: unknown } = {}) {
       user_id: context.userId!,
       amount_paise: data.amountPaise,
       destination,
+      payout_method_id: payoutMethodId,
       status: "requested",
     })
     if (error) {
@@ -673,7 +693,11 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     return { success: true }
   }
   return await __handler({
-    data: args?.data as { amountPaise: number; destination?: string },
+    data: args?.data as {
+      amountPaise: number
+      destination?: string
+      payout_method_id?: string
+    },
     context,
   })
 }
