@@ -112,13 +112,17 @@ export async function getDiscoverFeed(args: { data?: any } = {}) {
     if (data?.tag) query = query.contains("tags", [data.tag])
 
     if (data?.q) {
+      // Strip characters that are syntax in a PostgREST `.or()` filter (commas,
+      // parens, wildcards, backslash) so the query term can't inject extra
+      // conditions or alter the ilike pattern.
+      const q = data.q.replace(/[,()*\\%]/g, "")
       const { data: authors } = await supabaseAdmin
         .from("profiles")
         .select("id")
-        .or(`handle.ilike.%${data.q}%,display_name.ilike.%${data.q}%`)
-        
+        .or(`handle.ilike.%${q}%,display_name.ilike.%${q}%`)
+
       const matchedAuthorIds = (authors ?? []).map((a) => a.id)
-      const searchPattern = `%${data.q}%`
+      const searchPattern = `%${q}%`
       
       if (matchedAuthorIds.length > 0) {
         query = query.or(

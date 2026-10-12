@@ -443,6 +443,30 @@ export async function myQuestStatus() {
   }
 }
 
+// Server-side value of a quest/achievement's tracked stat for a user. Mirrors the
+// stat sources myQuestStatus displays, so claimReward can verify the reward was
+// actually earned instead of trusting the client to only call it when eligible.
+async function currentStatValue(
+  svc: Awaited<ReturnType<typeof createServiceRoleClient>>,
+  userId: string,
+  statKey: string
+): Promise<number> {
+  if (statKey === "daily_login") return 1 // authenticated caller = logged in today
+  if (statKey === "daily_read") {
+    const today = new Date().toISOString().slice(0, 10)
+    const { count } = await svc
+      .from("telemetry_events")
+      .select("*", { count: "exact", head: true })
+      .eq("viewer_id", userId)
+      .eq("event", "full_read")
+      .gte("created_at", `${today}T00:00:00Z`)
+    return count && count > 0 ? 1 : 0
+  }
+  const { data } = await svc.from("user_stats").select("*").eq("user_id", userId).maybeSingle()
+  const v = (data as Record<string, unknown> | null)?.[statKey]
+  return typeof v === "number" ? v : 0
+}
+
 export async function claimReward(itemId: string, type: "quest" | "achievement") {
   const authClient = await createAdminClient()
   const { data: _auth } = await authClient.auth.getUser()
@@ -471,6 +495,11 @@ export async function claimReward(itemId: string, type: "quest" | "achievement")
     .single()
 
   if (!item) throw new Error("Item not found")
+
+  // Verify the reward was actually earned — the client-side `can_claim` gate is
+  // display only; without this a user could claim any reward id outright.
+  const current = await currentStatValue(supabaseAdmin, _auth.user.id, item.stat_key)
+  if (current < Number(item.target_value)) return { success: false, reason: "not_earned" }
 
   // Insert claim. The unique (user_id, item_id) index is the serialization
   // point: two concurrent claims both pass the check above, but only one insert

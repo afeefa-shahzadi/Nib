@@ -42,15 +42,15 @@ function blocksToMarkdown(
 export async function GET() {
   const supabase = await createClient()
   const {
-    data: { session },
-  } = await supabase.auth.getSession()
+    data: { user },
+  } = await supabase.auth.getUser()
 
-  if (!session?.user) {
+  if (!user) {
     return new NextResponse("Unauthorized", { status: 401 })
   }
 
   try {
-    const profileId = session.user.id
+    const profileId = user.id
 
     // Fetch the profile with the service role: sensitive columns (BYOK key,
     // DOB, disability flags, Stripe id) are revoked from the user-facing role
