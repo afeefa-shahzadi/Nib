@@ -4,7 +4,7 @@ import { parseExportZip } from "@/lib/import/export-zip"
 import { htmlToBlocks, extractTitle } from "@/lib/import/html-to-blocks"
 import { createDraftWithBlocks } from "@/lib/import/create-draft"
 import { rehostImages } from "@/lib/import/rehost-images"
-import { isPrivateHost } from "@/lib/import/ssrf"
+import { isPrivateHost, safeFetch } from "@/lib/import/ssrf"
 
 // Import pieces from a Substack/Medium export zip, or a single article URL, into
 // drafts. The migration on-ramp: removes the switching friction that otherwise
@@ -16,6 +16,10 @@ export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
 const MAX_ZIP = 25 * 1024 * 1024 // 25 MB
+// ponytail: caps the page fetch when the server sends content-length (static
+// article pages do). A chunked response without the header slips through — add
+// streaming truncation only if that becomes a real abuse vector.
+const MAX_PAGE_BYTES = 8 * 1024 * 1024 // 8 MB
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient()
@@ -44,10 +48,12 @@ export async function POST(req: NextRequest) {
     const isMedium = /(^|\.)medium\.com$/i.test(u.hostname)
     let html: string
     try {
-      const res = await fetch(u.toString(), {
+      const res = await safeFetch(u.toString(), {
         headers: { "user-agent": "MyceliumImporter/1.0" },
-        redirect: "follow",
       })
+      const len = Number(res.headers.get("content-length") || 0)
+      if (len > MAX_PAGE_BYTES)
+        return NextResponse.json({ error: "That page is too large to import." }, { status: 413 })
       if (!res.ok) {
         // Medium (and some Substack custom domains) sit behind Cloudflare and
         // 403 a server fetch. The export zip is the reliable path for those.

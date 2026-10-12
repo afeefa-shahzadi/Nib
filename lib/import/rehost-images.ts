@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { ImportedBlock } from "./html-to-blocks"
-import { isPrivateHost } from "./ssrf"
+import { isPrivateHost, safeFetch } from "./ssrf"
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024 // 10 MB per image
 const MAX_IMAGES = 60 // per piece
@@ -28,7 +28,7 @@ export async function rehostImages(
     try {
       const u = new URL(url)
       if (isPrivateHost(u.hostname)) continue
-      const res = await fetch(url, { headers: { "user-agent": "MyceliumImporter/1.0" } })
+      const res = await safeFetch(url, { headers: { "user-agent": "MyceliumImporter/1.0" } })
       if (!res.ok) continue
       const type = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase()
       if (!type.startsWith("image/")) continue
