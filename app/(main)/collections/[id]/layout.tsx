@@ -1,5 +1,6 @@
 import { Metadata } from "next"
 import { getCollection } from "@/actions/monetization"
+import { jsonLdHtml } from "@/lib/json-ld"
 
 type Props = {
   params: Promise<{ id: string }>
@@ -66,7 +67,7 @@ export default async function Layout({
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }}
         />
       )}
       {children}

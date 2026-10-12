@@ -8,6 +8,7 @@ import {
   getHtml,
   getStr,
   sanitize,
+  safeUrl,
   slugifyId,
   RichOrText,
 } from "../block-renderer"
@@ -109,7 +110,7 @@ export function QuoteBlock({ block }: { block: Block }) {
 export function CitationBlock({ block }: { block: Block }) {
   const text = getText(block.content)
   const source = getStr(block.content, "source")
-  const url = getStr(block.content, "url")
+  const url = safeUrl(getStr(block.content, "url"))
   const quote = getStr(block.content, "quote")
   const page = getStr(block.content, "page")
   const label = source ?? text ?? "Source"

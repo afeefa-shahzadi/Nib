@@ -72,6 +72,18 @@ export function sanitize(html: string): string {
   })
 }
 
+// Only allow http(s)/mailto hrefs from user/DB content. React renders `javascript:`
+// (and `data:`) hrefs as-is, so an attacker-supplied URL would execute on click.
+export function safeUrl(u: string | null | undefined): string | undefined {
+  if (!u) return undefined
+  try {
+    const scheme = new URL(u, "https://x.invalid").protocol
+    return scheme === "http:" || scheme === "https:" || scheme === "mailto:" ? u : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Slugify a string for stable in-page anchors. */
 export function slugifyId(s: string): string {
   return (
@@ -274,7 +286,7 @@ export function ReaderBody({
                   {b.sources.map((s, idx) => (
                     <a
                       key={idx}
-                      href={s.url}
+                      href={safeUrl(s.url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       title={s.title}

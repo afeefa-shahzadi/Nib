@@ -10,6 +10,7 @@ import { tryGetViewerId } from "@/actions/content/helpers"
 import { getMyProfile } from "@/actions/content"
 import { getMyHighlights } from "@/actions/highlights"
 import { listComments } from "@/actions/comments"
+import { jsonLdHtml } from "@/lib/json-ld"
 import { ReaderClient } from "./reader-client"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
@@ -150,7 +151,7 @@ export default async function ReaderPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }}
       />
       <Suspense>
         <ReaderClient

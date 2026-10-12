@@ -1,5 +1,6 @@
 import { Metadata } from "next"
 import { getPieceBySlug } from "@/actions/content"
+import { jsonLdHtml } from "@/lib/json-ld"
 
 type Props = {
   params: Promise<{ handle: string; slug: string }>
@@ -100,7 +101,7 @@ export default async function Layout({
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }}
         />
       )}
       {children}

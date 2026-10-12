@@ -4,7 +4,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card"
-import { type Block } from "@/components/block-renderer"
+import { type Block, sanitize } from "@/components/block-renderer"
 
 interface FootnotesSectionProps {
   footnotes: Block[]
@@ -35,7 +35,7 @@ export function FootnotesSection({ footnotes }: FootnotesSectionProps) {
                 </HoverCardTrigger>
                 <HoverCardContent className="w-80 text-sm">
                   {html ? (
-                    <span dangerouslySetInnerHTML={{ __html: html }} />
+                    <span dangerouslySetInnerHTML={{ __html: sanitize(html) }} />
                   ) : (
                     text
                   )}
