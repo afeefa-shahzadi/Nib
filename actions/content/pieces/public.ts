@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess } from "../helpers"
 
@@ -58,6 +58,41 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
       throw new Error("Request failed. Please try again.")
     }
     if (!piece) {
+      // A piece disabled by a copyright claim is archived. Show a transparency
+      // surface ("removed following a copyright claim") instead of a 404, and —
+      // for the author — a link to file a counter-notice. Only archived pieces
+      // with an actioned DMCA notice qualify; other archived pieces fall through
+      // to the normal owner/404 handling below. Read via service role: the
+      // surface is public, but RLS would hide another user's archived piece.
+      const svc = await createServiceRoleClient()
+      const { data: archived } = await svc
+        .from("content_objects")
+        .select("id, author_id, status")
+        .eq("slug", data.slug)
+        .eq("status", "archived")
+        .maybeSingle()
+      if (archived) {
+        // A piece may have several actioned notices; take the most recent one
+        // for the counter-notice link (limit(1) so maybeSingle never errors).
+        const { data: notice } = await svc
+          .from("dmca_notices")
+          .select("id")
+          .eq("target_content_object_id", archived.id)
+          .eq("status", "actioned")
+          .order("actioned_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        if (notice) {
+          const viewerId = await tryGetViewerId()
+          return {
+            restricted: "dmca" as const,
+            pieceId: archived.id as string,
+            noticeId: notice.id as string,
+            isOwner: viewerId === archived.author_id,
+          }
+        }
+      }
+
       // The public query hides private/draft/scheduled pieces. For a stranger
       // that correctly looks like a 404 (don't reveal the piece exists). But if
       // the viewer owns this slug, tell them why it isn't public instead of a

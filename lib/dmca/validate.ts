@@ -26,6 +26,9 @@ export type CounterNoticeInput = {
 export type ValidationResult = { ok: true } | { ok: false; errors: Record<string, string> }
 
 const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0
+// Loose format check — a syntactic gate, not verification. Real abuse control
+// is that nothing acts on a notice until an admin reviews it.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function validateNotice(input: Partial<NoticeInput>): ValidationResult {
   const errors: Record<string, string> = {}
@@ -33,6 +36,8 @@ export function validateNotice(input: Partial<NoticeInput>): ValidationResult {
     errors.notice_type = "Choose a notice type."
   if (!nonEmpty(input.complainant_name)) errors.complainant_name = "Your name is required."
   if (!nonEmpty(input.complainant_email)) errors.complainant_email = "A contact email is required."
+  else if (!EMAIL_RE.test(input.complainant_email.trim()))
+    errors.complainant_email = "Enter a valid email address."
   if (!nonEmpty(input.complainant_address))
     errors.complainant_address = "A contact address is required."
   if (input.complainant_role !== "owner" && input.complainant_role !== "agent")

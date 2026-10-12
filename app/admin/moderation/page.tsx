@@ -7,13 +7,22 @@ import { ModerationQueue, type ModerationReport } from "./moderation-queue"
 import { AppealsQueue } from "./appeals-queue"
 import { DmcaQueue, type DmcaNotice, type DmcaCounter } from "./dmca-queue"
 
-export default async function ModerationPage() {
+export default async function ModerationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ dmca?: string }>
+}) {
   const { primary } = await getMyRole()
   if (primary !== "admin") redirect("/")
 
+  const { dmca } = await searchParams
+  const dmcaStatus = ["received", "actioned", "rejected"].includes(dmca ?? "")
+    ? (dmca as string)
+    : "received"
+
   const reports = (await listReports()) as ModerationReport[]
   const appeals = await listAppeals()
-  const dmcaNotices = (await listDmcaNotices()) as DmcaNotice[]
+  const dmcaNotices = (await listDmcaNotices(dmcaStatus)) as DmcaNotice[]
   const dmcaCounters = (await listDmcaCounterNotices()) as DmcaCounter[]
 
   return (
@@ -37,7 +46,7 @@ export default async function ModerationPage() {
       </section>
 
       <section>
-        <DmcaQueue notices={dmcaNotices} counters={dmcaCounters} />
+        <DmcaQueue notices={dmcaNotices} counters={dmcaCounters} activeStatus={dmcaStatus} />
       </section>
     </div>
   )

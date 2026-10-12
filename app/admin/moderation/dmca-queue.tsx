@@ -1,12 +1,21 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { actionDmcaNotice, restoreFromCounterNotice } from "@/actions/dmca"
+import { Input } from "@/components/ui/input"
+import {
+  actionDmcaNotice,
+  reopenDmcaNotice,
+  resolveNoticeTarget,
+  restoreFromCounterNotice,
+} from "@/actions/dmca"
 import { formatRelativeTime } from "@/lib/utils"
+
+const NOTICE_STATUSES = ["received", "actioned", "rejected"] as const
 
 export type DmcaNotice = {
   id: string
@@ -27,10 +36,19 @@ export type DmcaCounter = {
   piece_title: string | null
 }
 
-export function DmcaQueue({ notices, counters }: { notices: DmcaNotice[]; counters: DmcaCounter[] }) {
+export function DmcaQueue({
+  notices,
+  counters,
+  activeStatus = "received",
+}: {
+  notices: DmcaNotice[]
+  counters: DmcaCounter[]
+  activeStatus?: string
+}) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [busy, setBusy] = useState<string | null>(null)
+  const [urls, setUrls] = useState<Record<string, string>>({})
 
   const run = (id: string, fn: () => Promise<{ success: boolean; error?: string }>, ok: string) => {
     setBusy(id)
@@ -52,9 +70,25 @@ export function DmcaQueue({ notices, counters }: { notices: DmcaNotice[]; counte
     <div className="space-y-6">
       <div>
         <h2 className="mb-3 font-display text-xl tracking-tight">Copyright / grievance notices</h2>
+        <div className="mb-3 flex gap-3 text-sm">
+          {NOTICE_STATUSES.map((s) => (
+            <Link
+              key={s}
+              href={`?dmca=${s}`}
+              scroll={false}
+              className={
+                activeStatus === s
+                  ? "font-medium text-foreground underline"
+                  : "text-muted-foreground hover:text-foreground"
+              }
+            >
+              {s}
+            </Link>
+          ))}
+        </div>
         {notices.length === 0 ? (
           <div className="hairline rounded-lg px-4 py-10 text-center text-sm text-muted-foreground">
-            No pending notices.
+            No {activeStatus} notices.
           </div>
         ) : (
           <div className="hairline divide-y divide-border overflow-hidden rounded-lg">
@@ -75,25 +109,58 @@ export function DmcaQueue({ notices, counters }: { notices: DmcaNotice[]; counte
                     </p>
                   </div>
                   <Badge variant="outline">{n.notice_type}</Badge>
-                  <div className="flex items-center gap-1.5">
+                  {n.status === "received" && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!n.piece && (
+                        <>
+                          <Input
+                            value={urls[n.id] ?? ""}
+                            onChange={(e) => setUrls((u) => ({ ...u, [n.id]: e.target.value }))}
+                            placeholder="Paste the reported URL to match a piece"
+                            className="h-8 w-64"
+                          />
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={b || !(urls[n.id] ?? "").trim()}
+                            onClick={() =>
+                              run(n.id, () => resolveNoticeTarget({ id: n.id, url: urls[n.id] }), "Piece matched")
+                            }
+                          >
+                            Match
+                          </Button>
+                        </>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={b}
+                        onClick={() => run(n.id, () => actionDmcaNotice({ id: n.id, decision: "reject" }), "Notice rejected")}
+                      >
+                        Reject
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        disabled={b || !n.piece}
+                        title={n.piece ? undefined : "Match the reported URL to a piece first"}
+                        onClick={() => run(n.id, () => actionDmcaNotice({ id: n.id, decision: "disable" }), "Content disabled")}
+                      >
+                        Disable
+                      </Button>
+                    </div>
+                  )}
+                  {n.status === "rejected" && (
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       disabled={b}
-                      onClick={() => run(n.id, () => actionDmcaNotice({ id: n.id, decision: "reject" }), "Notice rejected")}
+                      onClick={() => run(n.id, () => reopenDmcaNotice({ id: n.id }), "Notice reopened")}
                     >
-                      Reject
+                      Reopen
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      disabled={b || !n.piece}
-                      title={n.piece ? undefined : "No matched piece — resolve from the reported URL first"}
-                      onClick={() => run(n.id, () => actionDmcaNotice({ id: n.id, decision: "disable" }), "Content disabled")}
-                    >
-                      Disable
-                    </Button>
-                  </div>
+                  )}
+                  {n.status === "actioned" && <Badge variant="secondary">actioned</Badge>}
                 </div>
               )
             })}

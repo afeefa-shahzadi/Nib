@@ -243,6 +243,38 @@ export async function actionDmcaNotice(args: {
   return { success: true }
 }
 
+// Undo a mis-reject: send a rejected notice back to the received queue so an
+// admin can re-triage it.
+export async function reopenDmcaNotice(args: { id: string }) {
+  const { supabaseAdmin } = await requireAdmin()
+  const { data: notice } = await supabaseAdmin
+    .from("dmca_notices")
+    .select("status")
+    .eq("id", args.id)
+    .maybeSingle()
+  if (!notice) return { success: false, error: "Notice not found." }
+  if ((notice as any).status !== "rejected")
+    return { success: false, error: "Only a rejected notice can be reopened." }
+  await supabaseAdmin
+    .from("dmca_notices")
+    .update({ status: "received", admin_note: null, actioned_by: null, actioned_at: null })
+    .eq("id", args.id)
+  return { success: true }
+}
+
+// Match an unmatched notice (filed by URL, piece not auto-resolved) to a piece
+// by its URL, so it becomes actionable in-app instead of needing raw DB access.
+export async function resolveNoticeTarget(args: { id: string; url: string }) {
+  const { supabaseAdmin } = await requireAdmin()
+  const pieceId = await resolvePieceId(supabaseAdmin, [args.url])
+  if (!pieceId) return { success: false, error: "No piece matches that URL." }
+  await supabaseAdmin
+    .from("dmca_notices")
+    .update({ target_content_object_id: pieceId })
+    .eq("id", args.id)
+  return { success: true, pieceId }
+}
+
 export async function restoreFromCounterNotice(args: { counterNoticeId: string }) {
   const { supabaseAdmin, userId } = await requireAdmin()
   const { data: cn } = await supabaseAdmin

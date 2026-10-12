@@ -40,6 +40,12 @@ test("validateNotice: a false sworn statement is rejected", () => {
   if (!r.ok) assert.ok(r.errors.accuracy_statement)
 })
 
+test("validateNotice: malformed email rejected", () => {
+  const r = validateNotice({ ...goodNotice, complainant_email: "not-an-email" })
+  assert.equal(r.ok, false)
+  if (!r.ok) assert.ok(r.errors.complainant_email)
+})
+
 test("validateNotice: missing name/address/work/signature rejected", () => {
   const r = validateNotice({
     ...goodNotice,

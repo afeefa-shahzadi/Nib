@@ -23,6 +23,35 @@ export default async function ReaderPage({
   const { slug } = await params
   const res = await getPieceBySlug({ data: { slug } })
 
+  // Disabled by a copyright claim — show a transparency surface (to everyone)
+  // and a counter-notice link (to the author) instead of a 404.
+  if (res && "restricted" in res && res.restricted === "dmca") {
+    return (
+      <div className="flex min-h-[80vh] flex-col items-center justify-center p-4">
+        <div className="max-w-md space-y-4 text-center">
+          <span className="mb-2 block text-5xl" aria-hidden="true">
+            ⚖️
+          </span>
+          <h1 className="font-display text-3xl text-foreground">
+            Removed following a copyright claim
+          </h1>
+          <p className="text-muted-foreground">
+            This piece was disabled after we received a copyright claim. We review every
+            claim before acting, and the author may file a counter-notice. This is not a
+            judgment on the merits of the claim.
+          </p>
+          {res.isOwner && (
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <Button asChild>
+                <Link href={`/dmca/counter/${res.noticeId}`}>File a counter-notice</Link>
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   // Owner pasted their own not-yet-public piece's URL — explain instead of 404.
   if (res && "restricted" in res) {
     const label =

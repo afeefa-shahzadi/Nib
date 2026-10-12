@@ -324,6 +324,45 @@ test("fileCounterNotice: unique violation on insert -> idempotent success", asyn
   assert.equal(sent.length, 0, "no second complainant email on the losing race")
 })
 
+// #7: admin can reopen a mis-rejected notice (rejected -> received).
+test("reopenDmcaNotice: rejected notice returns to the received queue", async () => {
+  currentFake = adminFake({ notice: { id: "n1", status: "rejected", target_content_object_id: "c1" } })
+  const r = await dmca.reopenDmcaNotice({ id: "n1" })
+  assert.equal(r.success, true)
+  const upd = currentFake.calls.find((c) => c.table === "dmca_notices" && c.op === "update") as any
+  assert.equal(upd.vals.status, "received")
+})
+
+test("reopenDmcaNotice: a non-rejected notice is a no-op error", async () => {
+  currentFake = adminFake({ notice: { id: "n1", status: "actioned", target_content_object_id: "c1" } })
+  const r = await dmca.reopenDmcaNotice({ id: "n1" })
+  assert.equal(r.success, false)
+  assert.equal(currentFake.calls.find((c) => c.table === "dmca_notices" && c.op === "update"), undefined)
+})
+
+// Ruling follow-up: admin matches an unmatched notice to a piece by its URL so
+// it becomes actionable in-app (reuses the slug resolver).
+test("resolveNoticeTarget: a matching URL sets the notice target", async () => {
+  currentFake = adminFake({
+    notice: { id: "n1", status: "received", target_content_object_id: null },
+    piece: { id: "c9" },
+  })
+  const r = await dmca.resolveNoticeTarget({ id: "n1", url: "https://mycelium.social/u/j/the-slug" })
+  assert.equal(r.success, true)
+  const upd = currentFake.calls.find((c) => c.table === "dmca_notices" && c.op === "update") as any
+  assert.equal(upd.vals.target_content_object_id, "c9")
+})
+
+test("resolveNoticeTarget: no match -> error, notice unchanged", async () => {
+  currentFake = adminFake({
+    notice: { id: "n1", status: "received", target_content_object_id: null },
+    piece: null,
+  })
+  const r = await dmca.resolveNoticeTarget({ id: "n1", url: "https://mycelium.social/about" })
+  assert.equal(r.success, false)
+  assert.equal(currentFake.calls.find((c) => c.table === "dmca_notices" && c.op === "update"), undefined)
+})
+
 // Important #2: external rightsholders file by URL, not the internal content
 // object UUID. With no id supplied, the piece is resolved from the infringing
 // URL's slug; an unresolvable URL still captures the notice (null target) for
