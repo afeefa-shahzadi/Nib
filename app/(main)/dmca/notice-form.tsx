@@ -3,6 +3,18 @@
 import { useState, useTransition } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Card, CardContent } from "@/components/ui/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { fileDmcaNotice } from "@/actions/dmca"
 import type { NoticeInput } from "@/lib/dmca/validate"
 
@@ -11,35 +23,46 @@ export function NoticeForm({ noticeType }: { noticeType: "dmca" | "grievance" })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [done, setDone] = useState<string | null>(null)
 
+  const [infringingUrls, setInfringingUrls] = useState("")
+  const [contentObjectId, setContentObjectId] = useState("")
+  const [workId, setWorkId] = useState("")
+  const [name, setName] = useState("")
+  const [email, setEmail] = useState("")
+  const [address, setAddress] = useState("")
+  const [role, setRole] = useState<"owner" | "agent">("owner")
+  const [goodFaith, setGoodFaith] = useState(false)
+  const [accuracy, setAccuracy] = useState(false)
+  const [signature, setSignature] = useState("")
+  const [website, setWebsite] = useState("") // honeypot
+
   if (done)
     return (
-      <div className="hairline rounded-lg p-6">
-        <p className="text-sm">
-          Your notice was received. Reference: <code>{done}</code>. We review every
-          notice before any action is taken.
-        </p>
-      </div>
+      <Card>
+        <CardContent className="p-6 text-sm">
+          Your notice was received. Reference: <code>{done}</code>. We review every notice
+          before any action is taken.
+        </CardContent>
+      </Card>
     )
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const f = new FormData(e.currentTarget)
     const input: NoticeInput & { website?: string } = {
       notice_type: noticeType,
-      target_content_object_id: String(f.get("target_content_object_id") ?? ""),
-      complainant_name: String(f.get("complainant_name") ?? ""),
-      complainant_email: String(f.get("complainant_email") ?? ""),
-      complainant_address: String(f.get("complainant_address") ?? ""),
-      complainant_role: String(f.get("complainant_role") ?? "owner") as "owner" | "agent",
-      work_identification: String(f.get("work_identification") ?? ""),
-      infringing_urls: String(f.get("infringing_urls") ?? "")
+      target_content_object_id: contentObjectId,
+      complainant_name: name,
+      complainant_email: email,
+      complainant_address: address,
+      complainant_role: role,
+      work_identification: workId,
+      infringing_urls: infringingUrls
         .split("\n")
         .map((s) => s.trim())
         .filter(Boolean),
-      good_faith_statement: f.get("good_faith_statement") === "on",
-      accuracy_statement: f.get("accuracy_statement") === "on",
-      signature: String(f.get("signature") ?? ""),
-      website: String(f.get("website") ?? ""), // honeypot
+      good_faith_statement: goodFaith,
+      accuracy_statement: accuracy,
+      signature,
+      website,
     }
     start(async () => {
       const res = await fileDmcaNotice(input)
@@ -59,84 +82,146 @@ export function NoticeForm({ noticeType }: { noticeType: "dmca" | "grievance" })
     errors[k] && <p className="mt-1 text-xs text-destructive">{errors[k]}</p>
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      {/* honeypot: visually hidden, bots fill it */}
-      <input
-        type="text"
-        name="website"
-        tabIndex={-1}
-        autoComplete="off"
-        className="hidden"
-        aria-hidden="true"
-      />
+    <Card>
+      <CardContent className="p-6">
+        <form onSubmit={onSubmit} className="space-y-5">
+          {/* honeypot: visually hidden, bots fill it */}
+          <input
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            className="hidden"
+            aria-hidden="true"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
+          />
 
-      <label className="block text-sm">
-        Content URL(s) being reported
-        <textarea
-          name="infringing_urls"
-          required
-          className="hairline mt-1 w-full rounded-md p-2"
-          rows={2}
-          placeholder="One URL per line"
-        />
-        {err("infringing_urls")}
-      </label>
-      <label className="block text-sm">
-        The content object ID (from the piece URL or page), if known
-        <input name="target_content_object_id" required className="hairline mt-1 w-full rounded-md p-2" />
-        {err("target_content_object_id")}
-      </label>
-      <label className="block text-sm">
-        The copyrighted work you own
-        <textarea name="work_identification" required className="hairline mt-1 w-full rounded-md p-2" rows={2} />
-        {err("work_identification")}
-      </label>
-      <label className="block text-sm">
-        Your full legal name
-        <input name="complainant_name" required className="hairline mt-1 w-full rounded-md p-2" />
-        {err("complainant_name")}
-      </label>
-      <label className="block text-sm">
-        Contact email
-        <input name="complainant_email" type="email" required className="hairline mt-1 w-full rounded-md p-2" />
-        {err("complainant_email")}
-      </label>
-      <label className="block text-sm">
-        Contact mailing address
-        <input name="complainant_address" required className="hairline mt-1 w-full rounded-md p-2" />
-        {err("complainant_address")}
-      </label>
-      <label className="block text-sm">
-        You are the
-        <select name="complainant_role" className="hairline mt-1 w-full rounded-md p-2">
-          <option value="owner">copyright owner</option>
-          <option value="agent">authorized agent of the owner</option>
-        </select>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="good_faith_statement" className="mt-1" />
-        <span>
-          I have a good-faith belief that the use is not authorized by the owner, its
-          agent, or the law.{" "}
-          {errors.good_faith_statement && <span className="text-destructive">(required)</span>}
-        </span>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="accuracy_statement" className="mt-1" />
-        <span>
-          The information in this notice is accurate, and under penalty of perjury I am
-          the owner or authorized to act for the owner.{" "}
-          {errors.accuracy_statement && <span className="text-destructive">(required)</span>}
-        </span>
-      </label>
-      <label className="block text-sm">
-        Electronic signature (type your full name)
-        <input name="signature" required className="hairline mt-1 w-full rounded-md p-2" />
-        {err("signature")}
-      </label>
-      <Button type="submit" disabled={pending}>
-        {pending ? "Submitting…" : "Submit notice"}
-      </Button>
-    </form>
+          <div>
+            <Label htmlFor="infringing_urls">Content URL(s) being reported</Label>
+            <Textarea
+              id="infringing_urls"
+              required
+              rows={2}
+              className="mt-1"
+              placeholder="One URL per line"
+              value={infringingUrls}
+              onChange={(e) => setInfringingUrls(e.target.value)}
+            />
+            {err("infringing_urls")}
+          </div>
+
+          <div>
+            <Label htmlFor="content_object_id">
+              The content object ID (from the piece URL or page), if known
+            </Label>
+            <Input
+              id="content_object_id"
+              required
+              className="mt-1"
+              value={contentObjectId}
+              onChange={(e) => setContentObjectId(e.target.value)}
+            />
+            {err("target_content_object_id")}
+          </div>
+
+          <div>
+            <Label htmlFor="work_identification">The copyrighted work you own</Label>
+            <Textarea
+              id="work_identification"
+              required
+              rows={2}
+              className="mt-1"
+              value={workId}
+              onChange={(e) => setWorkId(e.target.value)}
+            />
+            {err("work_identification")}
+          </div>
+
+          <div>
+            <Label htmlFor="complainant_name">Your full legal name</Label>
+            <Input
+              id="complainant_name"
+              required
+              className="mt-1"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            {err("complainant_name")}
+          </div>
+
+          <div>
+            <Label htmlFor="complainant_email">Contact email</Label>
+            <Input
+              id="complainant_email"
+              type="email"
+              required
+              className="mt-1"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            {err("complainant_email")}
+          </div>
+
+          <div>
+            <Label htmlFor="complainant_address">Contact mailing address</Label>
+            <Input
+              id="complainant_address"
+              required
+              className="mt-1"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+            {err("complainant_address")}
+          </div>
+
+          <div>
+            <Label htmlFor="complainant_role">You are the</Label>
+            <Select value={role} onValueChange={(v) => setRole(v as "owner" | "agent")}>
+              <SelectTrigger id="complainant_role" className="mt-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="owner">copyright owner</SelectItem>
+                <SelectItem value="agent">authorized agent of the owner</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox checked={goodFaith} onCheckedChange={(v) => setGoodFaith(v === true)} className="mt-0.5" />
+            <span>
+              I have a good-faith belief that the use is not authorized by the owner, its
+              agent, or the law.{" "}
+              {errors.good_faith_statement && <span className="text-destructive">(required)</span>}
+            </span>
+          </label>
+
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox checked={accuracy} onCheckedChange={(v) => setAccuracy(v === true)} className="mt-0.5" />
+            <span>
+              The information in this notice is accurate, and under penalty of perjury I am
+              the owner or authorized to act for the owner.{" "}
+              {errors.accuracy_statement && <span className="text-destructive">(required)</span>}
+            </span>
+          </label>
+
+          <div>
+            <Label htmlFor="signature">Electronic signature (type your full name)</Label>
+            <Input
+              id="signature"
+              required
+              className="mt-1"
+              value={signature}
+              onChange={(e) => setSignature(e.target.value)}
+            />
+            {err("signature")}
+          </div>
+
+          <Button type="submit" disabled={pending}>
+            {pending ? "Submitting…" : "Submit notice"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   )
 }
