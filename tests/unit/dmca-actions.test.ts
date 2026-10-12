@@ -159,6 +159,7 @@ test("restoreFromCounterNotice: eligible -> republishes + audits", async () => {
   currentFake = adminFake({
     counter: { id: "cn1", notice_id: "n1", status: "forwarded", restore_eligible_at: past },
     notice: { target_content_object_id: "c1" },
+    piece: { status: "archived" },
   })
   const r = await dmca.restoreFromCounterNotice({ counterNoticeId: "cn1" })
   assert.equal(r.success, true)
@@ -242,4 +243,121 @@ test("fileCounterNotice: duplicate -> idempotent success, no second insert/email
   assert.equal(r.success, true)
   assert.equal(currentFake.calls.find((c) => c.table === "dmca_counter_notices" && c.op === "insert"), undefined)
   assert.equal(sent.length, 0)
+})
+
+// ---------- final-review fixes ----------
+
+// Critical #1: a counter-notice restore must not republish a piece that was
+// independently removed (e.g. hard-removed for an unrelated, legally-mandated
+// reason) while the restore clock ran. Only a still-archived piece restores.
+test("restoreFromCounterNotice: refuses when piece is no longer archived", async () => {
+  const past = new Date(Date.now() - 86400_000).toISOString()
+  currentFake = adminFake({
+    counter: { id: "cn1", notice_id: "n1", status: "forwarded", restore_eligible_at: past },
+    notice: { target_content_object_id: "c1" },
+    piece: { status: "deleted" },
+  })
+  const r = await dmca.restoreFromCounterNotice({ counterNoticeId: "cn1" })
+  assert.equal(r.success, false)
+  assert.equal(
+    currentFake.calls.find((c) => c.table === "content_objects" && c.op === "update"),
+    undefined,
+    "must not republish an independently-removed piece"
+  )
+})
+
+// Important #4: a second notice on an already-disabled piece must not stack a
+// second strike (abuse-escalation vector) or re-email the author. The notice is
+// still cleared from the queue.
+test("actionDmcaNotice: disable on an already-archived piece does not re-strike or re-email", async () => {
+  sent.length = 0
+  currentFake = adminFake({
+    notice: { id: "n2", status: "received", target_content_object_id: "c1", complainant_email: "k@x.test" },
+    piece: { author_id: "a1", title: "Stolen", slug: "stolen", status: "archived" },
+  })
+  const r = await dmca.actionDmcaNotice({ id: "n2", decision: "disable" })
+  assert.equal(r.success, true)
+  assert.ok(
+    !sent.some((s) => /disabled following a copyright/i.test(s.subject)),
+    "no duplicate strike email on a re-notice"
+  )
+  const upd = currentFake.calls.find((c) => c.table === "dmca_notices" && c.op === "update") as any
+  assert.equal(upd.vals.status, "actioned", "notice still leaves the queue")
+})
+
+// #8 (folded in): disable with a missing target piece errors out before writing
+// an audit row or marking the notice actioned.
+test("actionDmcaNotice: disable when target piece is missing -> error, no audit", async () => {
+  currentFake = adminFake({
+    notice: { id: "n3", status: "received", target_content_object_id: "cgone" },
+    piece: null,
+  })
+  const r = await dmca.actionDmcaNotice({ id: "n3", decision: "disable" })
+  assert.equal(r.success, false)
+  assert.equal(currentFake.calls.find((c) => c.table === "moderation_actions"), undefined)
+})
+
+// Important #3: the one-counter-per-notice rule is backed by a DB unique
+// constraint; a lost concurrency race surfaces as a unique violation, which we
+// treat as idempotent success (no error to the loser, no second forward email).
+test("fileCounterNotice: unique violation on insert -> idempotent success", async () => {
+  sent.length = 0
+  currentFake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "dmca_notices" && op === "select")
+      return {
+        data: {
+          id: "n1",
+          status: "actioned",
+          target_content_object_id: "c1",
+          complainant_email: "jane@x.test",
+        },
+      }
+    if (table === "content_objects" && op === "select")
+      return { data: { author_id: "a1", status: "archived", title: "T" } }
+    if (table === "dmca_counter_notices" && op === "select") return { data: null }
+    if (table === "dmca_counter_notices" && op === "insert")
+      return { error: { code: "23505", message: "duplicate key" } }
+    return { data: null, error: null }
+  }, "a1")
+  const r = await dmca.fileCounterNotice(goodCounter)
+  assert.equal(r.success, true, "unique violation treated as idempotent success")
+  assert.equal(sent.length, 0, "no second complainant email on the losing race")
+})
+
+// Important #2: external rightsholders file by URL, not the internal content
+// object UUID. With no id supplied, the piece is resolved from the infringing
+// URL's slug; an unresolvable URL still captures the notice (null target) for
+// admin triage rather than rejecting a valid §512 notice.
+test("fileDmcaNotice: no id -> resolves piece from the infringing URL slug", async () => {
+  rlOk = true
+  currentFake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "content_objects" && op === "select") return { data: { id: "c9" } }
+    if (table === "dmca_notices" && op === "insert") return { data: { id: "n9" } }
+    return { data: null, error: null }
+  })
+  const r = await dmca.fileDmcaNotice({
+    ...goodNotice,
+    target_content_object_id: undefined,
+    infringing_urls: ["https://mycelium.social/u/jane/my-piece"],
+  })
+  assert.equal(r.success, true)
+  const ins = currentFake.calls.find((c) => c.table === "dmca_notices" && c.op === "insert") as any
+  assert.equal(ins.rows.target_content_object_id, "c9", "slug my-piece resolved to content object")
+})
+
+test("fileDmcaNotice: no id and unresolvable URL -> captures notice with null target", async () => {
+  rlOk = true
+  currentFake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "content_objects" && op === "select") return { data: null }
+    if (table === "dmca_notices" && op === "insert") return { data: { id: "n10" } }
+    return { data: null, error: null }
+  })
+  const r = await dmca.fileDmcaNotice({
+    ...goodNotice,
+    target_content_object_id: undefined,
+    infringing_urls: ["https://mycelium.social/about"],
+  })
+  assert.equal(r.success, true)
+  const ins = currentFake.calls.find((c) => c.table === "dmca_notices" && c.op === "insert") as any
+  assert.equal(ins.rows.target_content_object_id, null, "notice captured for admin triage, not rejected")
 })

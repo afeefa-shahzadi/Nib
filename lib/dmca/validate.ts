@@ -1,6 +1,8 @@
 export type NoticeInput = {
   notice_type: "dmca" | "grievance"
-  target_content_object_id: string
+  // Optional: external rightsholders file by URL, not the internal content
+  // object id. When absent it is resolved server-side from infringing_urls.
+  target_content_object_id?: string | null
   complainant_name: string
   complainant_email: string
   complainant_address: string
@@ -29,8 +31,6 @@ export function validateNotice(input: Partial<NoticeInput>): ValidationResult {
   const errors: Record<string, string> = {}
   if (input.notice_type !== "dmca" && input.notice_type !== "grievance")
     errors.notice_type = "Choose a notice type."
-  if (!nonEmpty(input.target_content_object_id))
-    errors.target_content_object_id = "Identify the content."
   if (!nonEmpty(input.complainant_name)) errors.complainant_name = "Your name is required."
   if (!nonEmpty(input.complainant_email)) errors.complainant_email = "A contact email is required."
   if (!nonEmpty(input.complainant_address))

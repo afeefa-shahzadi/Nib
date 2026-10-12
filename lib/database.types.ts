@@ -1215,7 +1215,7 @@ export type Database = {
           notice_type: string
           signature: string
           status: string
-          target_content_object_id: string
+          target_content_object_id: string | null
           work_identification: string
         }
         ComputedFields: never
@@ -1235,7 +1235,7 @@ export type Database = {
           notice_type: string
           signature: string
           status?: string
-          target_content_object_id: string
+          target_content_object_id?: string | null
           work_identification: string
         }
         Update: {
@@ -1254,7 +1254,7 @@ export type Database = {
           notice_type?: string
           signature?: string
           status?: string
-          target_content_object_id?: string
+          target_content_object_id?: string | null
           work_identification?: string
         }
         Relationships: [

@@ -87,7 +87,8 @@ export function DmcaQueue({ notices, counters }: { notices: DmcaNotice[]; counte
                     <Button
                       size="sm"
                       variant="destructive"
-                      disabled={b}
+                      disabled={b || !n.piece}
+                      title={n.piece ? undefined : "No matched piece — resolve from the reported URL first"}
                       onClick={() => run(n.id, () => actionDmcaNotice({ id: n.id, decision: "disable" }), "Content disabled")}
                     >
                       Disable

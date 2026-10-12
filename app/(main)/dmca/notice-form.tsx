@@ -112,12 +112,12 @@ export function NoticeForm({ noticeType }: { noticeType: "dmca" | "grievance" })
 
           <div>
             <Label htmlFor="content_object_id">
-              The content object ID (from the piece URL or page), if known
+              Content ID <span className="text-muted-foreground">(optional)</span>
             </Label>
             <Input
               id="content_object_id"
-              required
               className="mt-1"
+              placeholder="Leave blank — we identify the content from the URL above"
               value={contentObjectId}
               onChange={(e) => setContentObjectId(e.target.value)}
             />

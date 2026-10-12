@@ -28,6 +28,12 @@ test("validateNotice: a complete notice passes", () => {
   assert.deepEqual(validateNotice(goodNotice), { ok: true })
 })
 
+test("validateNotice: no target id is accepted (resolved from URL server-side)", () => {
+  assert.deepEqual(validateNotice({ ...goodNotice, target_content_object_id: undefined }), {
+    ok: true,
+  })
+})
+
 test("validateNotice: a false sworn statement is rejected", () => {
   const r = validateNotice({ ...goodNotice, accuracy_statement: false })
   assert.equal(r.ok, false)

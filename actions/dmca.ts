@@ -32,11 +32,19 @@ export async function fileDmcaNotice(input: NoticeInput & { website?: string }) 
   if (!rl.ok) return { success: false, error: "Too many notices filed. Please try again later." }
 
   const svc = await createServiceRoleClient()
+
+  // External rightsholders know the URL, not the internal id. Prefer a supplied
+  // id; otherwise resolve from the infringing URL's slug. An unresolvable URL
+  // still captures the notice (null target) for admin triage — never reject a
+  // valid §512 notice just because we couldn't auto-match the piece.
+  const target =
+    (input.target_content_object_id ?? "").trim() || (await resolvePieceId(svc, input.infringing_urls))
+
   const { data, error } = await svc
     .from("dmca_notices")
     .insert({
       notice_type: input.notice_type,
-      target_content_object_id: input.target_content_object_id,
+      target_content_object_id: target,
       complainant_name: input.complainant_name.trim(),
       complainant_email: email,
       complainant_address: input.complainant_address.trim(),
@@ -62,6 +70,25 @@ export async function fileDmcaNotice(input: NoticeInput & { website?: string }) 
 // fall back to the production host.
 function siteUrl() {
   return process.env.NEXT_PUBLIC_SITE_URL ?? "https://mycelium.social"
+}
+
+// Resolve a content object from an infringing URL by its slug (last path
+// segment of /u/{handle}/{slug}). Returns the first match, or null.
+// ponytail: slug lookup only — a renamed slug or an ambiguous match falls
+// through to null and admin triage, which is the intended fallback.
+async function resolvePieceId(svc: any, urls: string[]): Promise<string | null> {
+  for (const raw of urls) {
+    let slug: string | null = null
+    try {
+      slug = new URL(raw.trim()).pathname.split("/").filter(Boolean).pop() ?? null
+    } catch {
+      slug = raw.trim().split("/").filter(Boolean).pop() ?? null
+    }
+    if (!slug) continue
+    const { data } = await svc.from("content_objects").select("id").eq("slug", slug).maybeSingle()
+    if (data?.id) return data.id as string
+  }
+  return null
 }
 
 export async function listDmcaNotices(status?: string) {
@@ -170,16 +197,24 @@ export async function actionDmcaNotice(args: {
   }
 
   // disable: archive the piece (reversible), audit, mark actioned, strike, notify.
+  const targetId = (notice as any).target_content_object_id
   const { data: piece } = await supabaseAdmin
     .from("content_objects")
-    .update({ status: "archived" })
-    .eq("id", (notice as any).target_content_object_id)
-    .select("author_id, title, slug")
+    .select("author_id, title, slug, status")
+    .eq("id", targetId)
     .maybeSingle()
+  if (!piece) return { success: false, error: "The reported content no longer exists." }
+
+  // A prior notice may have already archived this piece. Re-archiving is a
+  // no-op; the point is to NOT stack a second strike or re-email the author.
+  const alreadyDown = (piece as any).status === "archived"
+  if (!alreadyDown) {
+    await supabaseAdmin.from("content_objects").update({ status: "archived" }).eq("id", targetId)
+  }
 
   await supabaseAdmin.from("moderation_actions").insert({
     moderator_id: userId,
-    content_object_id: (notice as any).target_content_object_id,
+    content_object_id: targetId,
     action: "dmca_disable",
   })
   await supabaseAdmin
@@ -187,8 +222,8 @@ export async function actionDmcaNotice(args: {
     .update({ status: "actioned", admin_note: note ?? null, actioned_by: userId, actioned_at: now })
     .eq("id", id)
 
-  const authorId = (piece as any)?.author_id
-  if (authorId) {
+  const authorId = (piece as any).author_id
+  if (authorId && !alreadyDown) {
     await applyStrike(supabaseAdmin, {
       authorId,
       moderatorId: userId,
@@ -227,13 +262,27 @@ export async function restoreFromCounterNotice(args: { counterNoticeId: string }
     .maybeSingle()
   if (!notice) return { success: false, error: "Linked notice is missing." }
 
-  await supabaseAdmin
+  // Only republish if the piece is STILL archived by the DMCA disable. If it was
+  // independently removed (e.g. hard-removed for an unrelated reason) or the
+  // author moved it meanwhile, restoring would resurrect content taken down for
+  // a different, possibly legally-mandated reason. Refuse instead.
+  const targetId = (notice as any).target_content_object_id
+  const { data: piece } = await supabaseAdmin
     .from("content_objects")
-    .update({ status: "published" })
-    .eq("id", (notice as any).target_content_object_id)
+    .select("status")
+    .eq("id", targetId)
+    .maybeSingle()
+  if (!piece) return { success: false, error: "The content no longer exists." }
+  if ((piece as any).status !== "archived")
+    return {
+      success: false,
+      error: "This content is no longer under the copyright hold and can't be restored here.",
+    }
+
+  await supabaseAdmin.from("content_objects").update({ status: "published" }).eq("id", targetId)
   await supabaseAdmin.from("moderation_actions").insert({
     moderator_id: userId,
-    content_object_id: (notice as any).target_content_object_id,
+    content_object_id: targetId,
     action: "dmca_restore",
   })
   await supabaseAdmin
@@ -289,6 +338,10 @@ export async function fileCounterNotice(input: CounterNoticeInput) {
     status: "received",
   })
   if (error) {
+    // 23505 = unique_violation on notice_id: a concurrent submit already created
+    // the one allowed counter-notice. Idempotent success — the winning request
+    // forwards to the complainant; don't error the loser or forward twice.
+    if ((error as any).code === "23505") return { success: true }
     console.error("[server] fileCounterNotice failed:", error)
     return { success: false, error: "Could not file your counter-notice. Please try again." }
   }
