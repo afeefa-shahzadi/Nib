@@ -2,8 +2,10 @@ import { redirect } from "next/navigation"
 import { ShieldAlert } from "lucide-react"
 import { getMyRole } from "@/actions/content/profile"
 import { listReports, listAppeals } from "@/actions/moderation"
+import { listDmcaNotices, listDmcaCounterNotices } from "@/actions/dmca"
 import { ModerationQueue, type ModerationReport } from "./moderation-queue"
 import { AppealsQueue } from "./appeals-queue"
+import { DmcaQueue, type DmcaNotice, type DmcaCounter } from "./dmca-queue"
 
 export default async function ModerationPage() {
   const { primary } = await getMyRole()
@@ -11,6 +13,8 @@ export default async function ModerationPage() {
 
   const reports = (await listReports()) as ModerationReport[]
   const appeals = await listAppeals()
+  const dmcaNotices = (await listDmcaNotices()) as DmcaNotice[]
+  const dmcaCounters = (await listDmcaCounterNotices()) as DmcaCounter[]
 
   return (
     <div className="mx-auto w-full max-w-350 space-y-8 p-6 md:p-8">
@@ -30,6 +34,10 @@ export default async function ModerationPage() {
           Restriction appeals
         </h2>
         <AppealsQueue appeals={appeals} />
+      </section>
+
+      <section>
+        <DmcaQueue notices={dmcaNotices} counters={dmcaCounters} />
       </section>
     </div>
   )
