@@ -2,12 +2,22 @@
 
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { sendEmail } from "@/lib/email"
+import { decryptSecret } from "@/lib/crypto"
+import {
+  razorpayxConfigured,
+  createContact,
+  createFundAccount,
+  createPayout,
+  payoutModeFor,
+} from "@/lib/razorpayx/client"
 import {
   tdsOnPayoutPaise,
   gstFromInclusiveFeePaise,
   indianFyQuarter,
   fyQuarterBounds,
 } from "@/lib/tax"
+
+type ServiceClient = Awaited<ReturnType<typeof createServiceRoleClient>>
 
 // ponytail: requireAdmin is duplicated from actions/moderation.ts. Extract to a
 // shared lib only when a third admin domain needs it — two copies of a ~15-line
@@ -74,14 +84,121 @@ export async function listPendingPayouts(): Promise<PendingPayout[]> {
   }))
 }
 
-// Record the outcome of a manual payout. This is the whole state machine:
-// requested/processing -> paid | failed. On 'failed' the reserved funds return to
-// the creator's available balance automatically (computeWithdrawableBalancePaise
-// excludes failed rows) — no ledger write here.
-//
-// ponytail: manual settle. To automate, swap the body for a RazorpayX
-// /v1/payouts call and let its webhook drive paid/failed — the state machine and
-// admin surface stay the same.
+const inr = (p: number) => `₹${(p / 100).toLocaleString("en-IN")}`
+
+// Best-effort creator notification. Never block or fail settlement on email.
+async function notifyPayout(
+  svc: ServiceClient,
+  userId: string | null,
+  subject: string,
+  html: string
+) {
+  try {
+    if (!userId) return
+    const { data: u } = await svc.auth.admin.getUserById(userId)
+    const email = u?.user?.email
+    if (email) await sendEmail(email, subject, html)
+  } catch (e) {
+    console.error("[server] payout notify failed (non-blocking):", e)
+  }
+}
+
+// Gated processing/requested -> paid. Records 1% TDS (Sec 194-O, idempotent via
+// the unique payout_id index) and emails the creator the net. Idempotent: only
+// an open row transitions, so a webhook retry or a manual double-settle is a
+// no-op. `reference` is the RazorpayX payout id (automated) or UTR (manual).
+// Shared by settlePayout and the RazorpayX payout webhook so both drive the
+// same state machine.
+export async function markPayoutPaid(
+  svc: ServiceClient,
+  id: string,
+  reference: string,
+  processedBy: string | null = null
+): Promise<{ settled: boolean }> {
+  const { data: row } = await svc
+    .from("payout_requests")
+    .update({
+      status: "paid",
+      reference: reference.trim(),
+      failure_reason: null,
+      processed_by: processedBy,
+      processed_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .in("status", ["requested", "processing"])
+    .select("user_id, amount_paise")
+    .maybeSingle()
+  if (!row) return { settled: false }
+
+  const gross = row.amount_paise ?? 0
+  const tds = tdsOnPayoutPaise(gross)
+  const netToCreator = gross - tds
+  if (tds > 0) {
+    const { error: tdsErr } = await svc.from("tds_withholdings").insert({
+      user_id: row.user_id,
+      payout_id: id,
+      gross_paise: gross,
+      tds_paise: tds,
+      net_paise: netToCreator,
+      quarter: indianFyQuarter(new Date()),
+    })
+    if (tdsErr && tdsErr.code !== "23505")
+      console.error("[server] TDS record failed (payout already settled):", tdsErr)
+  }
+
+  await notifyPayout(
+    svc,
+    row.user_id as string | null,
+    `Your ${inr(netToCreator)} payout is on its way`,
+    `<p>Your payout of <strong>${inr(netToCreator)}</strong> has been sent.</p>` +
+      `<p>${inr(gross)} gross, less <strong>${inr(tds)}</strong> withheld as 1% TDS (Sec 194-O) — claim it as a TDS credit in your return.</p>` +
+      `<p>Reference: ${reference.trim()}</p>`
+  )
+  return { settled: true }
+}
+
+// Gated processing/requested -> failed. The reserved funds return to the
+// creator's available balance automatically (computeWithdrawableBalancePaise
+// excludes failed rows). Idempotent, like markPayoutPaid.
+export async function markPayoutFailed(
+  svc: ServiceClient,
+  id: string,
+  reason: string | null,
+  processedBy: string | null = null
+): Promise<{ settled: boolean }> {
+  const { data: row } = await svc
+    .from("payout_requests")
+    .update({
+      status: "failed",
+      failure_reason: reason?.trim() || null,
+      // Clear the reference (manual settle's long-standing behaviour). On the
+      // automated path this drops the RazorpayX payout id from the row; it stays
+      // recoverable from RazorpayX via reference_id = the request id.
+      reference: null,
+      processed_by: processedBy,
+      processed_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .in("status", ["requested", "processing"])
+    .select("user_id, amount_paise")
+    .maybeSingle()
+  if (!row) return { settled: false }
+
+  const gross = row.amount_paise ?? 0
+  await notifyPayout(
+    svc,
+    row.user_id as string | null,
+    `Your ${inr(gross)} payout couldn't be processed`,
+    `<p>Your payout of <strong>${inr(gross)}</strong> was not processed; the amount is back in your available balance.</p>${
+      reason?.trim() ? `<p>Reason: ${reason.trim()}</p>` : ""
+    }`
+  )
+  return { settled: true }
+}
+
+// Record the outcome of a manual payout (out-of-band disbursement). This and the
+// webhook both route through markPayoutPaid/markPayoutFailed, so the manual path
+// stays the permanent fallback when RazorpayX is unconfigured or a payout fails.
 export async function settlePayout(args: {
   data: {
     id: string
@@ -97,79 +214,112 @@ export async function settlePayout(args: {
   if (status === "paid" && !reference?.trim())
     throw new Error("A payment reference (UTR / txn id) is required to mark a payout paid.")
 
-  // Gated transition: only an open row can be settled, so a double-submit can't
-  // re-settle or flip an already-paid payout. Same idempotency shape as
-  // settlePaidPurchase's created->paid guard.
-  const { data: row, error } = await supabaseAdmin
-    .from("payout_requests")
-    .update({
-      status,
-      reference: status === "paid" ? reference!.trim() : null,
-      failure_reason: status === "failed" ? failureReason?.trim() || null : null,
-      processed_by: userId,
-      processed_at: new Date().toISOString(),
-    })
-    .eq("id", id)
-    .in("status", ["requested", "processing"])
-    .select("user_id, amount_paise, status")
-    .maybeSingle()
-  if (error) {
-    console.error("[server] settlePayout failed:", error)
-    throw new Error("Settle failed. Please try again.")
-  }
-  if (!row) throw new Error("Payout not found or already settled.")
-
-  // Guard C — TDS (Sec 194-O): on a paid payout, withhold 1% of the gross the
-  // creator requested and record it for the quarterly return. The admin
-  // disburses the NET out-of-band; the withheld amount is owed to the govt
-  // against the creator's PAN (they reclaim it in their ITR). Balance math is
-  // untouched — the full gross still leaves the creator's available balance.
-  const gross = row.amount_paise ?? 0
-  const tds = status === "paid" ? tdsOnPayoutPaise(gross) : 0
-  const netToCreator = gross - tds
-  if (status === "paid" && tds > 0) {
-    // Unique index on payout_id makes this idempotent under a settle replay.
-    const { error: tdsErr } = await supabaseAdmin.from("tds_withholdings").insert({
-      user_id: row.user_id,
-      payout_id: id,
-      gross_paise: gross,
-      tds_paise: tds,
-      net_paise: netToCreator,
-      quarter: indianFyQuarter(new Date()),
-    })
-    if (tdsErr && tdsErr.code !== "23505")
-      console.error("[server] TDS record failed (payout already settled):", tdsErr)
-  }
-
-  // Best-effort creator notification. Never block or fail settlement on email.
-  try {
-    const { data: u } = await supabaseAdmin.auth.admin.getUserById(
-      row.user_id as string
-    )
-    const email = u?.user?.email
-    if (email) {
-      const inr = (p: number) => `₹${(p / 100).toLocaleString("en-IN")}`
-      const [subject, html] =
-        status === "paid"
-          ? [
-              `Your ${inr(netToCreator)} payout is on its way`,
-              `<p>Your payout of <strong>${inr(netToCreator)}</strong> has been sent.</p>` +
-                `<p>${inr(gross)} gross, less <strong>${inr(tds)}</strong> withheld as 1% TDS (Sec 194-O) — claim it as a TDS credit in your return.</p>` +
-                `<p>Reference: ${reference!.trim()}</p>`,
-            ]
-          : [
-              `Your ${inr(gross)} payout couldn't be processed`,
-              `<p>Your payout of <strong>${inr(gross)}</strong> was not processed; the amount is back in your available balance.</p>${
-                failureReason?.trim() ? `<p>Reason: ${failureReason.trim()}</p>` : ""
-              }`,
-            ]
-      await sendEmail(email, subject, html)
-    }
-  } catch (e) {
-    console.error("[server] payout notify failed (non-blocking):", e)
-  }
-
+  const res =
+    status === "paid"
+      ? await markPayoutPaid(supabaseAdmin, id, reference!.trim(), userId)
+      : await markPayoutFailed(supabaseAdmin, id, failureReason ?? null, userId)
+  if (!res.settled) throw new Error("Payout not found or already settled.")
   return { success: true }
+}
+
+// Admin approves a payout and the system disburses it via RazorpayX. Lazily
+// provisions the RazorpayX contact + fund_account (ids cached on the method so a
+// retry never double-creates), then POSTs /v1/payouts with an idempotency key =
+// the payout_request id. The row moves requested -> processing; the webhook
+// finishes it (paid/failed), where TDS + email happen. Gated on RAZORPAYX_*: when
+// unconfigured, the admin uses settlePayout (manual) instead.
+export async function disbursePayout(args: { data: { id: string } }) {
+  const { supabaseAdmin } = await requireAdmin()
+  if (!razorpayxConfigured())
+    return {
+      success: false,
+      error: "RazorpayX is not configured. Settle this payout manually.",
+    }
+
+  const { data: req } = await supabaseAdmin
+    .from("payout_requests")
+    .select("id, user_id, amount_paise, status, payout_method_id")
+    .eq("id", args.data.id)
+    .maybeSingle()
+  if (!req || req.status !== "requested")
+    return { success: false, error: "Payout is not awaiting disbursement." }
+  if (!req.payout_method_id)
+    return {
+      success: false,
+      error: "This payout has no structured method; settle it manually.",
+    }
+
+  const { data: m } = await supabaseAdmin
+    .from("payout_methods")
+    .select(
+      "id, method_type, account_name, account_number, ifsc, vpa, pan, razorpayx_contact_id, razorpayx_fund_account_id"
+    )
+    .eq("id", req.payout_method_id)
+    .maybeSingle()
+  if (!m) return { success: false, error: "Payout method not found." }
+
+  try {
+    let contactId = m.razorpayx_contact_id as string | null
+    let fundAccountId = m.razorpayx_fund_account_id as string | null
+    if (!contactId) {
+      const c = await createContact({
+        name: m.account_name || "Creator",
+        referenceId: m.id,
+      })
+      contactId = c.id
+      await supabaseAdmin
+        .from("payout_methods")
+        .update({ razorpayx_contact_id: contactId })
+        .eq("id", m.id)
+    }
+    if (!fundAccountId) {
+      const fa = await createFundAccount({
+        contactId: contactId!,
+        methodType: m.method_type,
+        bank:
+          m.method_type === "bank_account"
+            ? {
+                name: m.account_name!,
+                ifsc: m.ifsc!,
+                accountNumber: decryptSecret(m.account_number!),
+              }
+            : undefined,
+        vpa: m.method_type === "vpa" ? m.vpa! : undefined,
+      })
+      fundAccountId = fa.id
+      await supabaseAdmin
+        .from("payout_methods")
+        .update({ razorpayx_fund_account_id: fundAccountId })
+        .eq("id", m.id)
+    }
+
+    const pout = await createPayout({
+      fundAccountId: fundAccountId!,
+      amountPaise: req.amount_paise ?? 0,
+      idempotencyKey: req.id,
+      mode: payoutModeFor(m.method_type),
+      referenceId: req.id,
+    })
+
+    const { data: upd } = await supabaseAdmin
+      .from("payout_requests")
+      .update({
+        status: "processing",
+        reference: pout.id,
+        processed_at: new Date().toISOString(),
+      })
+      .eq("id", req.id)
+      .in("status", ["requested"])
+      .select("id")
+      .maybeSingle()
+    if (!upd) return { success: false, error: "Payout already being processed." }
+    return { success: true }
+  } catch (e) {
+    // Row stays 'requested', reserve still held; admin retries (idempotency key
+    // prevents a double payout) or settles manually.
+    console.error("[server] disbursePayout:", e)
+    return { success: false, error: (e as Error).message }
+  }
 }
 
 // Guard D — GST/TDS liability report for the CA. Read-only: sums the platform
