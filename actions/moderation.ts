@@ -8,7 +8,7 @@ import { applyStrike, clearRestriction } from "@/lib/restrictions"
 // check and all downstream admin work run on a true service-role client, because
 // createAdminClient forwards the user JWT and so is bound by RLS/table grants —
 // which would hide other users' rows (empty moderation queue) and block writes.
-async function requireAdmin() {
+export async function requireAdmin() {
   const auth = await createAdminClient()
   const { data: authData } = await auth.auth.getUser()
   const userId = authData?.user?.id

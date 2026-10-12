@@ -3,6 +3,10 @@
 import { createServiceRoleClient } from "@/lib/supabase/server"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { validateNotice, type NoticeInput } from "@/lib/dmca/validate"
+import { requireAdmin } from "@/actions/moderation"
+import { applyStrike } from "@/lib/restrictions"
+import { sendEmail } from "@/lib/email"
+import { authorDisabledEmail } from "@/lib/dmca/emails"
 
 // Public: a rightsholder (usually not a signed-in user) files a copyright notice
 // or an India grievance. This NEVER disables content — it queues for an admin.
@@ -45,4 +49,189 @@ export async function fileDmcaNotice(input: NoticeInput & { website?: string }) 
     return { success: false, error: "Could not file your notice. Please try again." }
   }
   return { success: true, reference: data.id as string }
+}
+
+// Base URL for links in emails. NEXT_PUBLIC_SITE_URL is already used elsewhere;
+// fall back to the production host.
+function siteUrl() {
+  return process.env.NEXT_PUBLIC_SITE_URL ?? "https://mycelium.social"
+}
+
+export async function listDmcaNotices(status?: string) {
+  const { supabaseAdmin } = await requireAdmin()
+  const { data: notices, error } = await supabaseAdmin
+    .from("dmca_notices")
+    .select(
+      "id, notice_type, status, created_at, complainant_name, complainant_email, work_identification, infringing_urls, target_content_object_id"
+    )
+    .eq("status", status ?? "received")
+    .order("created_at", { ascending: true })
+  if (error) {
+    console.error("[server] listDmcaNotices failed:", error)
+    throw new Error("Request failed. Please try again.")
+  }
+  const pieceIds = [
+    ...new Set((notices ?? []).map((n: any) => n.target_content_object_id).filter(Boolean)),
+  ]
+  const pieceMap = new Map<
+    string,
+    { title: string; slug: string | null; status: string; author_handle: string | null }
+  >()
+  if (pieceIds.length) {
+    const { data: pieces } = await supabaseAdmin
+      .from("content_objects")
+      .select("id, title, slug, status, author_id")
+      .in("id", pieceIds)
+    const authorIds = [...new Set((pieces ?? []).map((p: any) => p.author_id))]
+    const { data: authors } = authorIds.length
+      ? await supabaseAdmin.from("profiles").select("id, handle").in("id", authorIds)
+      : { data: [] as any[] }
+    const handleById = new Map((authors ?? []).map((a: any) => [a.id, a.handle]))
+    for (const p of pieces ?? [])
+      pieceMap.set(p.id, {
+        title: p.title,
+        slug: p.slug,
+        status: p.status,
+        author_handle: handleById.get(p.author_id) ?? null,
+      })
+  }
+  return (notices ?? []).map((n: any) => ({
+    ...n,
+    piece: pieceMap.get(n.target_content_object_id) ?? null,
+  }))
+}
+
+export async function listDmcaCounterNotices() {
+  const { supabaseAdmin } = await requireAdmin()
+  const { data: counters, error } = await supabaseAdmin
+    .from("dmca_counter_notices")
+    .select("id, notice_id, status, restore_eligible_at, created_at, statement")
+    .in("status", ["received", "forwarded"])
+    .order("restore_eligible_at", { ascending: true })
+  if (error) {
+    console.error("[server] listDmcaCounterNotices failed:", error)
+    throw new Error("Request failed. Please try again.")
+  }
+  const noticeIds = [...new Set((counters ?? []).map((c: any) => c.notice_id))]
+  const titleByNotice = new Map<string, string | null>()
+  if (noticeIds.length) {
+    const { data: notices } = await supabaseAdmin
+      .from("dmca_notices")
+      .select("id, target_content_object_id")
+      .in("id", noticeIds)
+    const pieceIds = [...new Set((notices ?? []).map((n: any) => n.target_content_object_id))]
+    const { data: pieces } = pieceIds.length
+      ? await supabaseAdmin.from("content_objects").select("id, title").in("id", pieceIds)
+      : { data: [] as any[] }
+    const titleById = new Map((pieces ?? []).map((p: any) => [p.id, p.title]))
+    for (const n of notices ?? [])
+      titleByNotice.set(n.id, titleById.get(n.target_content_object_id) ?? null)
+  }
+  return (counters ?? []).map((c: any) => ({
+    ...c,
+    piece_title: titleByNotice.get(c.notice_id) ?? null,
+  }))
+}
+
+// ponytail: not transactional, matching takedownContent. Wrap in an RPC only if
+// audit/email atomicity ever matters.
+export async function actionDmcaNotice(args: {
+  id: string
+  decision: "disable" | "reject"
+  note?: string
+}) {
+  const { supabaseAdmin, userId } = await requireAdmin()
+  const { id, decision, note } = args
+
+  const { data: notice } = await supabaseAdmin
+    .from("dmca_notices")
+    .select("id, status, target_content_object_id, complainant_email")
+    .eq("id", id)
+    .maybeSingle()
+  if (!notice) return { success: false, error: "Notice not found." }
+  if ((notice as any).status !== "received")
+    return { success: false, error: "This notice was already actioned." }
+
+  const now = new Date().toISOString()
+
+  if (decision === "reject") {
+    await supabaseAdmin
+      .from("dmca_notices")
+      .update({ status: "rejected", admin_note: note ?? null, actioned_by: userId, actioned_at: now })
+      .eq("id", id)
+    return { success: true }
+  }
+
+  // disable: archive the piece (reversible), audit, mark actioned, strike, notify.
+  const { data: piece } = await supabaseAdmin
+    .from("content_objects")
+    .update({ status: "archived" })
+    .eq("id", (notice as any).target_content_object_id)
+    .select("author_id, title, slug")
+    .maybeSingle()
+
+  await supabaseAdmin.from("moderation_actions").insert({
+    moderator_id: userId,
+    content_object_id: (notice as any).target_content_object_id,
+    action: "dmca_disable",
+  })
+  await supabaseAdmin
+    .from("dmca_notices")
+    .update({ status: "actioned", admin_note: note ?? null, actioned_by: userId, actioned_at: now })
+    .eq("id", id)
+
+  const authorId = (piece as any)?.author_id
+  if (authorId) {
+    await applyStrike(supabaseAdmin, {
+      authorId,
+      moderatorId: userId,
+      contentObjectId: (notice as any).target_content_object_id,
+      reason: "dmca",
+    })
+    const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(authorId)
+    const email = authUser?.user?.email
+    if (email) {
+      const mail = authorDisabledEmail({
+        pieceTitle: (piece as any)?.title ?? "your piece",
+        counterUrl: `${siteUrl()}/dmca/counter/${id}`,
+      })
+      await sendEmail(email, mail.subject, mail.html)
+    }
+  }
+  return { success: true }
+}
+
+export async function restoreFromCounterNotice(args: { counterNoticeId: string }) {
+  const { supabaseAdmin, userId } = await requireAdmin()
+  const { data: cn } = await supabaseAdmin
+    .from("dmca_counter_notices")
+    .select("id, notice_id, status, restore_eligible_at")
+    .eq("id", args.counterNoticeId)
+    .maybeSingle()
+  if (!cn) return { success: false, error: "Counter-notice not found." }
+  if ((cn as any).status === "restored") return { success: true }
+  if (new Date() < new Date((cn as any).restore_eligible_at))
+    return { success: false, error: "Not yet eligible to restore." }
+
+  const { data: notice } = await supabaseAdmin
+    .from("dmca_notices")
+    .select("target_content_object_id")
+    .eq("id", (cn as any).notice_id)
+    .maybeSingle()
+  if (!notice) return { success: false, error: "Linked notice is missing." }
+
+  await supabaseAdmin
+    .from("content_objects")
+    .update({ status: "published" })
+    .eq("id", (notice as any).target_content_object_id)
+  await supabaseAdmin.from("moderation_actions").insert({
+    moderator_id: userId,
+    content_object_id: (notice as any).target_content_object_id,
+    action: "dmca_restore",
+  })
+  await supabaseAdmin
+    .from("dmca_counter_notices")
+    .update({ status: "restored", restored_at: new Date().toISOString() })
+    .eq("id", args.counterNoticeId)
+  return { success: true }
 }

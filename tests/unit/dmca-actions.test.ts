@@ -85,3 +85,85 @@ test("fileDmcaNotice: rate-limited -> rejected", async () => {
   assert.match(r.error ?? "", /too many/i)
   rlOk = true
 })
+
+// ---------- admin actions ----------
+
+// user_roles=['admin'] passes requireAdmin; notice/piece/counter rows are the
+// resolver's canned reads. getUserById is stubbed on the fake for author email.
+function adminFake(opts: {
+  roles?: string[]
+  notice?: any
+  piece?: any
+  counter?: any
+}) {
+  const fake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "user_roles") return { data: (opts.roles ?? ["admin"]).map((r) => ({ role: r })) }
+    if (table === "dmca_notices" && op === "select") return { data: opts.notice ?? null }
+    if (table === "content_objects" && op === "update") return { data: opts.piece ?? null }
+    if (table === "content_objects" && op === "select") return { data: opts.piece ?? null }
+    if (table === "dmca_counter_notices" && op === "select") return { data: opts.counter ?? null }
+    return { data: null, error: null }
+  }) as any
+  fake.auth.admin = { getUserById: async () => ({ data: { user: { email: "author@x.test" } } }) }
+  return fake as ReturnType<typeof makeFakeClient> & { auth: any }
+}
+
+test("actionDmcaNotice: non-admin rejected", async () => {
+  currentFake = adminFake({ roles: [], notice: { id: "n1", status: "received", target_content_object_id: "c1" } })
+  await assert.rejects(() => dmca.actionDmcaNotice({ id: "n1", decision: "disable" }), /Unauthorized/)
+})
+
+test("actionDmcaNotice: disable archives the piece, audits, strikes, emails", async () => {
+  sent.length = 0
+  currentFake = adminFake({
+    notice: { id: "n1", status: "received", target_content_object_id: "c1", complainant_email: "jane@x.test" },
+    piece: { author_id: "a1", title: "Stolen", slug: "stolen" },
+  })
+  const r = await dmca.actionDmcaNotice({ id: "n1", decision: "disable" })
+  assert.equal(r.success, true)
+  const upd = currentFake.calls.find((c) => c.table === "content_objects" && c.op === "update") as any
+  assert.equal(upd.vals.status, "archived")
+  const audit = currentFake.calls.find((c) => c.table === "moderation_actions" && c.op === "insert") as any
+  assert.equal(audit.rows.action, "dmca_disable")
+  // applyStrike also emails the author (strike warning); assert the DMCA
+  // counter-notice email specifically was sent, not an exact count.
+  assert.ok(sent.some((s) => /disabled following a copyright/i.test(s.subject)), "author emailed the DMCA notice")
+})
+
+test("actionDmcaNotice: already-actioned notice is a no-op reject", async () => {
+  currentFake = adminFake({ notice: { id: "n1", status: "actioned", target_content_object_id: "c1" } })
+  const r = await dmca.actionDmcaNotice({ id: "n1", decision: "disable" })
+  assert.equal(r.success, false)
+  assert.equal(currentFake.calls.find((c) => c.table === "content_objects" && c.op === "update"), undefined)
+})
+
+test("actionDmcaNotice: reject sets status, no content change", async () => {
+  currentFake = adminFake({ notice: { id: "n1", status: "received", target_content_object_id: "c1" } })
+  const r = await dmca.actionDmcaNotice({ id: "n1", decision: "reject", note: "invalid" })
+  assert.equal(r.success, true)
+  assert.equal(currentFake.calls.find((c) => c.table === "content_objects" && c.op === "update"), undefined)
+  const upd = currentFake.calls.find((c) => c.table === "dmca_notices" && c.op === "update") as any
+  assert.equal(upd.vals.status, "rejected")
+})
+
+test("restoreFromCounterNotice: before eligible date rejected", async () => {
+  const future = new Date(Date.now() + 5 * 86400_000).toISOString()
+  currentFake = adminFake({ counter: { id: "cn1", notice_id: "n1", status: "forwarded", restore_eligible_at: future } })
+  const r = await dmca.restoreFromCounterNotice({ counterNoticeId: "cn1" })
+  assert.equal(r.success, false)
+  assert.match(r.error ?? "", /not yet eligible/i)
+})
+
+test("restoreFromCounterNotice: eligible -> republishes + audits", async () => {
+  const past = new Date(Date.now() - 86400_000).toISOString()
+  currentFake = adminFake({
+    counter: { id: "cn1", notice_id: "n1", status: "forwarded", restore_eligible_at: past },
+    notice: { target_content_object_id: "c1" },
+  })
+  const r = await dmca.restoreFromCounterNotice({ counterNoticeId: "cn1" })
+  assert.equal(r.success, true)
+  const upd = currentFake.calls.find((c) => c.table === "content_objects" && c.op === "update") as any
+  assert.equal(upd.vals.status, "published")
+  const audit = currentFake.calls.find((c) => c.table === "moderation_actions" && c.op === "insert") as any
+  assert.equal(audit.rows.action, "dmca_restore")
+})
