@@ -3,10 +3,16 @@
 import { createServiceRoleClient } from "@/lib/supabase/server"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { validateNotice, type NoticeInput } from "@/lib/dmca/validate"
+import { createAdminClient } from "@/lib/supabase/server"
 import { requireAdmin } from "@/actions/moderation"
 import { applyStrike } from "@/lib/restrictions"
 import { sendEmail } from "@/lib/email"
-import { authorDisabledEmail } from "@/lib/dmca/emails"
+import { authorDisabledEmail, complainantCounterEmail } from "@/lib/dmca/emails"
+import {
+  validateCounterNotice,
+  restoreEligibleAt,
+  type CounterNoticeInput,
+} from "@/lib/dmca/validate"
 
 // Public: a rightsholder (usually not a signed-in user) files a copyright notice
 // or an India grievance. This NEVER disables content — it queues for an admin.
@@ -233,5 +239,72 @@ export async function restoreFromCounterNotice(args: { counterNoticeId: string }
     .from("dmca_counter_notices")
     .update({ status: "restored", restored_at: new Date().toISOString() })
     .eq("id", args.counterNoticeId)
+  return { success: true }
+}
+
+export async function fileCounterNotice(input: CounterNoticeInput) {
+  const auth = await createAdminClient()
+  const { data: a } = await auth.auth.getUser()
+  const userId = a?.user?.id
+  if (!userId) return { success: false, error: "Sign in to file a counter-notice." }
+
+  const v = validateCounterNotice(input)
+  if (!v.ok) return { success: false, errors: v.errors }
+
+  const svc = await createServiceRoleClient()
+  const { data: notice } = await svc
+    .from("dmca_notices")
+    .select("id, status, target_content_object_id, complainant_email")
+    .eq("id", input.notice_id)
+    .maybeSingle()
+  if (!notice || (notice as any).status !== "actioned")
+    return { success: false, error: "There is no active claim to counter." }
+
+  const { data: piece } = await svc
+    .from("content_objects")
+    .select("author_id, title, status")
+    .eq("id", (notice as any).target_content_object_id)
+    .maybeSingle()
+  if (!piece || (piece as any).author_id !== userId)
+    return { success: false, error: "That is not your content." }
+
+  // One counter-notice per notice.
+  const { data: existing } = await svc
+    .from("dmca_counter_notices")
+    .select("id")
+    .eq("notice_id", input.notice_id)
+    .maybeSingle()
+  if (existing) return { success: true }
+
+  const { error } = await svc.from("dmca_counter_notices").insert({
+    notice_id: input.notice_id,
+    author_id: userId,
+    statement: input.statement.trim(),
+    consent_jurisdiction: input.consent_jurisdiction,
+    good_faith: input.good_faith,
+    signature: input.signature.trim(),
+    contact: input.contact.trim(),
+    restore_eligible_at: restoreEligibleAt(new Date()),
+    status: "received",
+  })
+  if (error) {
+    console.error("[server] fileCounterNotice failed:", error)
+    return { success: false, error: "Could not file your counter-notice. Please try again." }
+  }
+
+  // §512(g)(2): forward the counter-notice to the complainant.
+  const complainantEmail = (notice as any).complainant_email
+  if (complainantEmail) {
+    const mail = complainantCounterEmail({
+      pieceTitle: (piece as any).title ?? "the content",
+      statement: input.statement.trim(),
+      contact: input.contact.trim(),
+    })
+    await sendEmail(complainantEmail, mail.subject, mail.html)
+    await svc
+      .from("dmca_counter_notices")
+      .update({ status: "forwarded" })
+      .eq("notice_id", input.notice_id)
+  }
   return { success: true }
 }

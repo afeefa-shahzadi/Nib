@@ -167,3 +167,79 @@ test("restoreFromCounterNotice: eligible -> republishes + audits", async () => {
   const audit = currentFake.calls.find((c) => c.table === "moderation_actions" && c.op === "insert") as any
   assert.equal(audit.rows.action, "dmca_restore")
 })
+
+// ---------- fileCounterNotice (author) ----------
+
+// authorFake: getUser() returns the given uid; canned notice/piece/existing rows.
+function authorFake(opts: { uid?: string | null; notice?: any; piece?: any; existing?: any }) {
+  const fake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "dmca_notices" && op === "select") return { data: opts.notice ?? null }
+    if (table === "content_objects" && op === "select") return { data: opts.piece ?? null }
+    if (table === "dmca_counter_notices" && op === "select") return { data: opts.existing ?? null }
+    return { data: null, error: null }
+  }, opts.uid === undefined ? "a1" : opts.uid)
+  return fake
+}
+
+const goodCounter = {
+  notice_id: "n1",
+  statement: "I own it.",
+  consent_jurisdiction: true,
+  good_faith: true,
+  signature: "Bob",
+  contact: "Bob, 2 Side St",
+}
+
+test("fileCounterNotice: signed-out rejected", async () => {
+  currentFake = authorFake({ uid: null })
+  const r = await dmca.fileCounterNotice(goodCounter)
+  assert.equal(r.success, false)
+  assert.match(r.error ?? "", /sign in/i)
+})
+
+test("fileCounterNotice: notice not actioned -> rejected (no live-content clock)", async () => {
+  currentFake = authorFake({ notice: { id: "n1", status: "received", target_content_object_id: "c1", complainant_email: "j@x.test" } })
+  const r = await dmca.fileCounterNotice(goodCounter)
+  assert.equal(r.success, false)
+  assert.match(r.error ?? "", /no active claim/i)
+})
+
+test("fileCounterNotice: not the owner -> rejected", async () => {
+  currentFake = authorFake({
+    uid: "someone-else",
+    notice: { id: "n1", status: "actioned", target_content_object_id: "c1", complainant_email: "j@x.test" },
+    piece: { author_id: "a1", status: "archived" },
+  })
+  const r = await dmca.fileCounterNotice(goodCounter)
+  assert.equal(r.success, false)
+  assert.match(r.error ?? "", /not your/i)
+})
+
+test("fileCounterNotice: owner files -> inserts, sets clock, emails complainant", async () => {
+  sent.length = 0
+  currentFake = authorFake({
+    uid: "a1",
+    notice: { id: "n1", status: "actioned", target_content_object_id: "c1", complainant_email: "jane@x.test" },
+    piece: { author_id: "a1", status: "archived" },
+  })
+  const r = await dmca.fileCounterNotice(goodCounter)
+  assert.equal(r.success, true)
+  const ins = currentFake.calls.find((c) => c.table === "dmca_counter_notices" && c.op === "insert") as any
+  assert.equal(ins.rows.author_id, "a1")
+  assert.ok(ins.rows.restore_eligible_at, "restore clock set")
+  assert.equal(sent.length, 1, "complainant forwarded the counter-notice")
+})
+
+test("fileCounterNotice: duplicate -> idempotent success, no second insert/email", async () => {
+  sent.length = 0
+  currentFake = authorFake({
+    uid: "a1",
+    notice: { id: "n1", status: "actioned", target_content_object_id: "c1", complainant_email: "jane@x.test" },
+    piece: { author_id: "a1", status: "archived" },
+    existing: { id: "cn-existing" },
+  })
+  const r = await dmca.fileCounterNotice(goodCounter)
+  assert.equal(r.success, true)
+  assert.equal(currentFake.calls.find((c) => c.table === "dmca_counter_notices" && c.op === "insert"), undefined)
+  assert.equal(sent.length, 0)
+})
