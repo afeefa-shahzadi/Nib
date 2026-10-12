@@ -115,15 +115,18 @@ export async function markPayoutPaid(
   reference: string,
   processedBy: string | null = null
 ): Promise<{ settled: boolean }> {
+  const patch: Record<string, unknown> = {
+    status: "paid",
+    reference: reference.trim(),
+    failure_reason: null,
+    processed_at: new Date().toISOString(),
+  }
+  // Only stamp processed_by when we have one (manual settle). The webhook passes
+  // null and must not erase the admin recorded at disburse time.
+  if (processedBy) patch.processed_by = processedBy
   const { data: row } = await svc
     .from("payout_requests")
-    .update({
-      status: "paid",
-      reference: reference.trim(),
-      failure_reason: null,
-      processed_by: processedBy,
-      processed_at: new Date().toISOString(),
-    })
+    .update(patch)
     .eq("id", id)
     .in("status", ["requested", "processing"])
     .select("user_id, amount_paise")
@@ -166,18 +169,19 @@ export async function markPayoutFailed(
   reason: string | null,
   processedBy: string | null = null
 ): Promise<{ settled: boolean }> {
+  const patch: Record<string, unknown> = {
+    status: "failed",
+    failure_reason: reason?.trim() || null,
+    // Clear the reference (manual settle's long-standing behaviour). On the
+    // automated path this drops the RazorpayX payout id from the row; it stays
+    // recoverable from RazorpayX via reference_id = the request id.
+    reference: null,
+    processed_at: new Date().toISOString(),
+  }
+  if (processedBy) patch.processed_by = processedBy
   const { data: row } = await svc
     .from("payout_requests")
-    .update({
-      status: "failed",
-      failure_reason: reason?.trim() || null,
-      // Clear the reference (manual settle's long-standing behaviour). On the
-      // automated path this drops the RazorpayX payout id from the row; it stays
-      // recoverable from RazorpayX via reference_id = the request id.
-      reference: null,
-      processed_by: processedBy,
-      processed_at: new Date().toISOString(),
-    })
+    .update(patch)
     .eq("id", id)
     .in("status", ["requested", "processing"])
     .select("user_id, amount_paise")
@@ -229,7 +233,7 @@ export async function settlePayout(args: {
 // finishes it (paid/failed), where TDS + email happen. Gated on RAZORPAYX_*: when
 // unconfigured, the admin uses settlePayout (manual) instead.
 export async function disbursePayout(args: { data: { id: string } }) {
-  const { supabaseAdmin } = await requireAdmin()
+  const { supabaseAdmin, userId } = await requireAdmin()
   if (!razorpayxConfigured())
     return {
       success: false,
@@ -293,9 +297,15 @@ export async function disbursePayout(args: { data: { id: string } }) {
         .eq("id", m.id)
     }
 
+    // Disburse the NET: the creator's balance drops by the full gross, the
+    // platform withholds 1% TDS (recorded + remitted at the paid transition in
+    // markPayoutPaid), and the creator's bank receives gross - TDS — the same
+    // net the manual path pays by hand and the "payout on its way" email states.
+    const gross = req.amount_paise ?? 0
+    const netPaise = gross - tdsOnPayoutPaise(gross)
     const pout = await createPayout({
       fundAccountId: fundAccountId!,
-      amountPaise: req.amount_paise ?? 0,
+      amountPaise: netPaise,
       idempotencyKey: req.id,
       mode: payoutModeFor(m.method_type),
       referenceId: req.id,
@@ -306,6 +316,7 @@ export async function disbursePayout(args: { data: { id: string } }) {
       .update({
         status: "processing",
         reference: pout.id,
+        processed_by: userId,
         processed_at: new Date().toISOString(),
       })
       .eq("id", req.id)

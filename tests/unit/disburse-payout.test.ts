@@ -70,6 +70,25 @@ test("disbursePayout creates beneficiary, calls payout with idempotency key, set
   assert.equal(upd.vals.reference, "pout_1")
 })
 
+test("disbursePayout sends NET (gross minus 1% TDS) and records processed_by", async () => {
+  created = []
+  currentFake = adminFake(({ table, op }: ResolveCtx): any => {
+    if (table === "payout_requests" && op === "select")
+      return { data: { id: "p1", user_id: "u1", amount_paise: 50000, status: "requested", payout_method_id: "pm1" } }
+    if (table === "payout_methods" && op === "select")
+      return { data: { id: "pm1", method_type: "vpa", vpa: "alice@okhdfc", account_name: null, ifsc: null, account_number: null, pan: "enc:v1:x", razorpayx_contact_id: "cont_1", razorpayx_fund_account_id: "fa_1" } }
+    if (table === "payout_requests" && op === "update") return { data: { id: "p1" } }
+    return { data: null, error: null }
+  })
+  await adm.disbursePayout({ data: { id: "p1" } })
+  const payoutCall = created.find((c) => c && c.idempotencyKey)
+  assert.equal(payoutCall.amountPaise, 49500, "RazorpayX receives net (50000 - 1% TDS)")
+  const upd = currentFake.calls.find(
+    (c) => c.table === "payout_requests" && c.op === "update"
+  ) as any
+  assert.equal(upd.vals.processed_by, "admin1", "disbursing admin recorded for audit")
+})
+
 test("disbursePayout skips beneficiary creation when ids are cached", async () => {
   created = []
   currentFake = adminFake(({ table, op }: ResolveCtx): any => {
