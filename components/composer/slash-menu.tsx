@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { KIND_META, type BlockKind } from "./types"
 
-const ORDER: BlockKind[] = [
+// Exported so the public docs list exactly what the menu offers.
+export const ORDER: BlockKind[] = [
   "paragraph",
   "heading",
   "image",

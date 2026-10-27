@@ -14,6 +14,13 @@ import {
   BUNDLE_TYPES,
   PRIVACY_POINTS,
   FAQ_ITEMS,
+  SLASH_BLOCKS,
+  MARKDOWN_SHORTCUTS,
+  KEYBOARD_SHORTCUTS,
+  INLINE_TRIGGERS,
+  BLOCK_NOTES,
+  COMPOSER_TOOLS,
+  IMPORT_EXPORT,
 } from "@/lib/content/docs/data"
 import { SectionHeader } from "./components/section-header"
 import { ModeDemo } from "./components/mode-demo"
@@ -234,14 +241,150 @@ export default function DocsPage() {
                       <kbd className="rounded bg-muted px-1.5 py-0.5 text-xs">
                         [[
                       </kbd>{" "}
-                      links to a past piece or block.{" "}
+                      links to one of your pieces.{" "}
                       <kbd className="rounded bg-muted px-1.5 py-0.5 text-xs">
                         @
                       </kbd>{" "}
-                      inserts a citation.
+                      mentions a person. Select text for the citation button.
                     </p>
                   </div>
                 </div>
+              </section>
+            )}
+
+            {show("reference") && (
+              <section id="reference" className="scroll-mt-20">
+                <SectionHeader
+                  id="reference"
+                  eyebrow="Editor reference"
+                  title="Every block, shortcut, and tool."
+                />
+                <p className="mt-4 mb-6 leading-relaxed text-muted-foreground">
+                  Everything below works in any text block of the composer
+                  (paragraph, quote, callout, question, and the
+                  thesis/evidence/counter/footnote/gated kinds).
+                </p>
+
+                <h3 className="mb-3 font-display text-2xl">Slash commands</h3>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {SLASH_BLOCKS.map((b) => (
+                    <div
+                      key={b.cmd}
+                      className="surface flex items-start gap-3 rounded-lg border border-border/60 p-3 text-sm"
+                    >
+                      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded bg-muted text-xs">
+                        {b.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <p>
+                          <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
+                            {b.cmd}
+                          </kbd>{" "}
+                          {b.label}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {b.hint}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <h3 className="mt-10 mb-3 font-display text-2xl">
+                  Typing triggers
+                </h3>
+                <ul className="space-y-0">
+                  {INLINE_TRIGGERS.map((x) => (
+                    <li
+                      key={x.k}
+                      className="hairline-t last:hairline-b grid grid-cols-12 gap-4 py-3"
+                    >
+                      <p className="col-span-3">
+                        <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
+                          {x.k}
+                        </kbd>
+                      </p>
+                      <p className="col-span-9 text-sm leading-relaxed text-muted-foreground">
+                        {x.v}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-10 grid gap-6 md:grid-cols-2">
+                  <div>
+                    <h3 className="mb-3 font-display text-2xl">
+                      Markdown shortcuts
+                    </h3>
+                    <dl className="surface divide-y divide-border/60 rounded-lg border border-border/60 text-sm">
+                      {MARKDOWN_SHORTCUTS.map((x) => (
+                        <div
+                          key={x.type}
+                          className="flex items-center justify-between gap-3 px-4 py-2"
+                        >
+                          <dt className="font-mono text-xs">{x.type}</dt>
+                          <dd className="text-muted-foreground">{x.result}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      # (H1) and &gt; don&apos;t convert — use the Heading and
+                      Quote blocks.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="mb-3 font-display text-2xl">
+                      Keyboard shortcuts
+                    </h3>
+                    <dl className="surface divide-y divide-border/60 rounded-lg border border-border/60 text-sm">
+                      {KEYBOARD_SHORTCUTS.map((x) => (
+                        <div
+                          key={x.keys}
+                          className="flex items-center justify-between gap-3 px-4 py-2"
+                        >
+                          <dt className="font-mono text-xs">{x.keys}</dt>
+                          <dd className="text-right text-muted-foreground">
+                            {x.does}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                </div>
+
+                <h3 className="mt-10 mb-3 font-display text-2xl">
+                  Block details
+                </h3>
+                <ul>
+                  {BLOCK_NOTES.map((x) => (
+                    <li
+                      key={x.k}
+                      className="hairline-t last:hairline-b grid grid-cols-12 gap-4 py-3"
+                    >
+                      <p className="col-span-3 font-display text-lg">{x.k}</p>
+                      <p className="col-span-9 text-sm leading-relaxed text-muted-foreground">
+                        {x.v}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+
+                <h3 className="mt-10 mb-3 font-display text-2xl">
+                  Composer toolbar
+                </h3>
+                <ul>
+                  {COMPOSER_TOOLS.map((x) => (
+                    <li
+                      key={x.k}
+                      className="hairline-t last:hairline-b grid grid-cols-12 gap-4 py-3"
+                    >
+                      <p className="col-span-3 font-display text-lg">{x.k}</p>
+                      <p className="col-span-9 text-sm leading-relaxed text-muted-foreground">
+                        {x.v}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
 
@@ -253,9 +396,13 @@ export default function DocsPage() {
                   title="Same draft. Five readers. One toggle."
                 />
                 <p className="mt-4 mb-6 leading-relaxed text-muted-foreground">
-                  Below is a real piece with 7 blocks. Switch modes and watch
-                  the visible blocks change. Turn on &quot;show hidden&quot; to
-                  see what&apos;s filtered out.
+                  Below is an example piece with 7 blocks. Switch modes and
+                  watch the visible blocks change. Turn on &quot;show
+                  hidden&quot; to see what&apos;s filtered out. On a live
+                  piece, readers switch with the mode control or a link like
+                  /u/&lt;handle&gt;/&lt;slug&gt;?mode=skim. New blocks show in
+                  every mode until you untick one under Inspector → Mode
+                  visibility (the dots on each block show the current set).
                 </p>
                 <ModeDemo />
               </section>
@@ -269,10 +416,12 @@ export default function DocsPage() {
                   title="Counter-arguments without dilution."
                 />
                 <p className="mt-4 leading-relaxed text-foreground/85">
-                  A branch is a first-class sibling of a piece. It can be an
-                  audio reading, a translation, a response from a guest, or an
-                  expanded methodology section. Branches keep the canonical
-                  piece clean while preserving the conversation around it.
+                  A branch is a labelled companion to a piece. Create one in
+                  Studio → Branches: pick the parent piece, a type (audio,
+                  teaching, premium, debate, or localized), a purpose, a
+                  summary, and who can see it (public, member, or private).
+                  Readers find branches in the piece&apos;s sidebar, so the
+                  canonical piece stays clean.
                 </p>
                 <div className="surface mt-6 rounded-xl border border-border/60 p-6 font-mono text-sm">
                   <div className="flex items-center gap-2">
@@ -280,16 +429,11 @@ export default function DocsPage() {
                     piece: &quot;Why publishing is broken&quot;
                   </div>
                   <div className="mt-2 ml-5 space-y-1 text-muted-foreground">
-                    <div>├─ branch: audio · narrated by author</div>
-                    <div>
-                      ├─ branch: response · &quot;A defense of the article&quot;
-                      by guest
-                    </div>
-                    <div>
-                      ├─ branch: expansion · &quot;The data behind the 3.4×
-                      retention claim&quot;
-                    </div>
-                    <div>└─ branch: translation · हिंदी</div>
+                    <div>├─ audio · &quot;Narrated by the author&quot; · public</div>
+                    <div>├─ teaching · &quot;For beginners&quot; · public</div>
+                    <div>├─ premium · &quot;The full dataset&quot; · member</div>
+                    <div>├─ debate · &quot;A defense of the article&quot; · public</div>
+                    <div>└─ localized · &quot;हिंदी&quot; · public</div>
                   </div>
                 </div>
               </section>
@@ -303,9 +447,11 @@ export default function DocsPage() {
                   title="Outcome-shaped products."
                 />
                 <p className="mt-4 mb-6 leading-relaxed text-foreground/85">
-                  Group pieces into a course, a dossier, or a starter kit. Sell
-                  as one-time purchases, attach to membership tiers, or hand
-                  free to students.
+                  Bundles package your pieces around an outcome — a course, a
+                  reference set, a starter kit — with a price you set (or ₹0).
+                  You can build and price bundles today; reader checkout for
+                  bundles is still on the way. Collections are free public
+                  reading lists you can share now.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-3">
                   {BUNDLE_TYPES.map((x) => (
@@ -335,9 +481,11 @@ export default function DocsPage() {
                   title="Structured disagreement, not comment threads."
                 />
                 <p className="mt-4 mb-6 leading-relaxed text-muted-foreground">
-                  Turn any claim block into a debate. Responses are tagged to
-                  the specific claim, ranked by argument quality. Try adding
-                  your own below.
+                  Open a debate room on any of your pieces from Studio →
+                  Debates. Give it a title and an opening prompt, and choose
+                  who can join: everyone (sign-in to post), people you invite,
+                  your organization, or members of a specific tier. Try adding
+                  a response below.
                 </p>
                 <DebateDemo />
               </section>
@@ -351,11 +499,17 @@ export default function DocsPage() {
                   title="Generation alongside, never overwriting."
                 />
                 <p className="mt-4 leading-relaxed text-foreground/85">
-                  For any block, the inspector offers an AI tray: &quot;draft a
-                  Skim variant&quot;, &quot;draft a teaching reframe&quot;,
-                  &quot;draft a counter-argument&quot;. Variants are stored as
-                  siblings. You preview, compare, and accept — your original is
-                  untouched until you say so.
+                  Click a block, then use the wand icon on it (or Inspector →
+                  AI variants) and pick a reading mode: Skim condenses, Expert
+                  deepens, Teach adds an analogy and a check-question, Debate
+                  steel-mans the counter-argument. The rewrite opens as a diff
+                  against your text — Apply replaces the block, Discard drops
+                  it. Nothing changes until you choose.
+                </p>
+                <p className="mt-4 leading-relaxed text-muted-foreground">
+                  AI also drafts your summary, thesis, and tags (Meta → AI),
+                  scores block themes and suggests links in the Synthesis tab,
+                  and proposes pieces for a bundle from a topic.
                 </p>
                 <div className="surface mt-6 rounded-xl border border-border/60 p-6">
                   <div className="grid gap-4 md:grid-cols-2">
@@ -383,10 +537,10 @@ export default function DocsPage() {
                           size="sm"
                           variant="outline"
                           onClick={() =>
-                            toast.success("Variant accepted (demo)")
+                            toast.success("Variant applied (demo)")
                           }
                         >
-                          <Check className="mr-1 size-3" /> Accept
+                          <Check className="mr-1 size-3" /> Apply
                         </Button>
                         <Button
                           size="sm"
@@ -394,6 +548,13 @@ export default function DocsPage() {
                           onClick={() => toast("Regenerating… (demo)")}
                         >
                           Regenerate
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => toast("Variant discarded (demo)")}
+                        >
+                          Discard
                         </Button>
                       </div>
                     </div>
@@ -405,10 +566,12 @@ export default function DocsPage() {
                     Bring Your Own Key (BYOK)
                   </h3>
                   <p className="mb-6 leading-relaxed text-foreground/85">
-                    Don&apos;t let platform limits hold back your productivity.
-                    Plug in your own API key for Mistral, OpenAI, Anthropic,
-                    Google, or even local models via Ollama to enjoy unlimited
-                    generation with zero middleman fees.
+                    Every account gets a daily AI allowance. To go past it, add
+                    your own key in Studio → Settings → AI Provider (BYOK):
+                    Mistral, OpenAI, Anthropic, Google Gemini, OpenRouter, or
+                    NVIDIA NIM, with an optional model name. Requests then run
+                    on your key with no Mycelium daily limit, and you pay the
+                    provider directly.
                   </p>
                   <ByokDemo />
                 </div>
@@ -420,12 +583,16 @@ export default function DocsPage() {
                 <SectionHeader
                   id="monetization"
                   eyebrow="Monetization"
-                  title="Three paths to revenue."
+                  title="Several paths to revenue."
                 />
                 <p className="mt-4 mb-6 leading-relaxed text-foreground/85">
-                  Gated blocks for premium-within-a-free-piece. Bundles for
-                  one-time purchases. Membership tiers for recurring support.
-                  Tips for gratitude.
+                  Gated blocks for premium-within-a-free-piece: mark a block
+                  &quot;Supporters only&quot; in the Inspector (or insert
+                  /gated) and only your members see it — everyone else gets a
+                  locked placeholder, and the text never reaches their
+                  browser. Membership tiers (Studio → Tiers) for recurring
+                  support. Tips and sponsors, switched on per piece in Meta.
+                  During launch, every creator can use all of these for free.
                 </p>
                 <div className="grid gap-4 md:grid-cols-2">
                   <div>
@@ -442,8 +609,9 @@ export default function DocsPage() {
                   </div>
                 </div>
                 <p className="mt-6 text-sm text-muted-foreground">
-                  Payments flow through Razorpay in INR, directly to your bank
-                  account. See{" "}
+                  Readers pay through Razorpay in INR. The money lands in your
+                  earnings balance (Studio → Earnings), and you withdraw to
+                  your saved payout method once it reaches ₹400. See{" "}
                   <Link
                     href="/pricing"
                     className="text-primary underline-offset-4 hover:underline"
@@ -452,6 +620,29 @@ export default function DocsPage() {
                   </Link>{" "}
                   for fees.
                 </p>
+              </section>
+            )}
+
+            {show("import") && (
+              <section id="import" className="scroll-mt-20">
+                <SectionHeader
+                  id="import"
+                  eyebrow="Import, export & feeds"
+                  title="Come in easily. Leave anytime."
+                />
+                <ul className="mt-6">
+                  {IMPORT_EXPORT.map((x) => (
+                    <li
+                      key={x.k}
+                      className="hairline-t last:hairline-b grid grid-cols-12 gap-4 py-3"
+                    >
+                      <p className="col-span-3 font-mono text-sm">{x.k}</p>
+                      <p className="col-span-9 text-sm leading-relaxed text-muted-foreground">
+                        {x.v}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
 

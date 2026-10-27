@@ -343,7 +343,7 @@ export const KIND_META: Record<
   flowchart: { label: "Flowchart", hint: "Interactive node graph", icon: "⎈" },
   exercise: { label: "Exercise", hint: "Prompt + reveal", icon: "✎" },
   audio_note: { label: "Audio / Video", hint: "Audio or video clip", icon: "♪" },
-  embed: { label: "Embed", hint: "URL iframe / tweet / video", icon: "⊡" },
+  embed: { label: "Embed", hint: "YouTube, Loom, Vimeo, or any URL", icon: "⊡" },
   thesis: { label: "Thesis", hint: "Core claim", icon: "◆" },
   evidence: { label: "Evidence", hint: "Supporting fact", icon: "✓" },
   counter: { label: "Counter", hint: "Strongest objection", icon: "↻" },

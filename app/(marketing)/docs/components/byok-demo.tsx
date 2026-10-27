@@ -11,11 +11,12 @@ export function ByokDemo() {
   const [apiKey, setApiKey] = useState("")
 
   const providers = [
-    { id: "mycelium", name: "Mycelium Default", limits: "50k tokens/day" },
-    { id: "mistral", name: "Mistral AI", limits: "Unlimited (BYOK)" },
-    { id: "openai", name: "OpenAI", limits: "Unlimited (BYOK)" },
-    { id: "anthropic", name: "Anthropic", limits: "Unlimited (BYOK)" },
-    { id: "ollama", name: "Ollama Local", limits: "Unlimited & Private" },
+    { id: "mycelium", name: "Mycelium Default", limits: "Daily allowance" },
+    { id: "mistral", name: "Mistral AI", limits: "No Mycelium limit (your key)" },
+    { id: "openai", name: "OpenAI", limits: "No Mycelium limit (your key)" },
+    { id: "anthropic", name: "Anthropic", limits: "No Mycelium limit (your key)" },
+    { id: "google", name: "Google Gemini", limits: "No Mycelium limit (your key)" },
+    { id: "openrouter", name: "OpenRouter", limits: "No Mycelium limit (your key)" },
   ]
 
   return (
@@ -74,7 +75,7 @@ export function ByokDemo() {
                 </p>
               </div>
 
-              {provider !== "mycelium" && provider !== "ollama" && (
+              {provider !== "mycelium" && (
                 <div className="animate-in space-y-1.5 fade-in slide-in-from-top-2">
                   <Label className="text-xs text-muted-foreground">
                     API Key
@@ -87,28 +88,19 @@ export function ByokDemo() {
                     className="h-8 bg-background text-xs"
                   />
                   <p className="text-[10px] text-muted-foreground">
-                    Your key is stored securely on your own device.
+                    Stored encrypted on Mycelium&apos;s server and never shown
+                    again. This demo doesn&apos;t send it anywhere.
                   </p>
                 </div>
               )}
 
-              {provider === "ollama" && (
+              {provider !== "mycelium" && apiKey.length > 5 && (
                 <div className="animate-in rounded border border-emerald-500/20 bg-emerald-500/10 p-3 fade-in">
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400">
-                    Local inference selected. Zero data leaves your device.
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                    <Check className="size-3" /> Key saved (demo)
                   </p>
                 </div>
               )}
-
-              {provider !== "mycelium" &&
-                provider !== "ollama" &&
-                apiKey.length > 5 && (
-                  <div className="animate-in rounded border border-emerald-500/20 bg-emerald-500/10 p-3 fade-in">
-                    <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                      <Check className="size-3" /> Connection established
-                    </p>
-                  </div>
-                )}
             </div>
           </div>
         </div>
