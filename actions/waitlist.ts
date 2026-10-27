@@ -14,13 +14,14 @@ export async function joinWaitlist(args: {
   const admin = await createAdminClient()
   const { data: auth } = await admin.auth.getUser()
   const user = auth?.user
-  const addr = (user?.email ?? email ?? "").trim().toLowerCase()
-  if (!EMAIL_RE.test(addr)) return { error: "Enter a valid email" }
+  const raw = user?.email ?? email
+  const addr = typeof raw === "string" ? raw.trim().toLowerCase() : ""
+  if (addr.length > 254 || !EMAIL_RE.test(addr)) return { error: "Enter a valid email" }
 
   // RLS denies all client access to waitlist; write via service role.
   const db = await createServiceRoleClient()
   const { error } = await db.from("waitlist").upsert(
-    { email: addr, user_id: user?.id ?? null, item, source: source ?? null },
+    { email: addr, user_id: user?.id ?? null, item, source: typeof source === "string" ? source.slice(0, 64) : null },
     { onConflict: "email,item", ignoreDuplicates: true }
   )
   return error ? { error: "Could not join the waitlist" } : { ok: true }
@@ -31,17 +32,19 @@ export async function listWaitlist(): Promise<
 > {
   if ((await getMyRole()).primary !== "admin") return []
   const db = await createServiceRoleClient()
-  const { data } = await db
-    .from("waitlist")
-    .select("item,email,created_at")
-    .order("created_at", { ascending: false })
-    .limit(1000)
-  const by = new Map<string, { item: string; count: number; recent: { email: string; created_at: string }[] }>()
-  for (const r of (data ?? []) as { item: string; email: string; created_at: string }[]) {
-    const g = by.get(r.item) ?? { item: r.item, count: 0, recent: [] }
-    g.count++
-    if (g.recent.length < 10) g.recent.push({ email: r.email, created_at: r.created_at })
-    by.set(r.item, g)
+  const out = []
+  for (const item of WAITLIST_ITEMS) {
+    const [{ count, error: e1 }, { data, error: e2 }] = await Promise.all([
+      db.from("waitlist").select("id", { count: "exact", head: true }).eq("item", item),
+      db
+        .from("waitlist")
+        .select("email,created_at")
+        .eq("item", item)
+        .order("created_at", { ascending: false })
+        .limit(10),
+    ])
+    if (e1 || e2) throw new Error("Could not load waitlist")
+    if (count) out.push({ item, count, recent: (data ?? []) as { email: string; created_at: string }[] })
   }
-  return [...by.values()]
+  return out
 }

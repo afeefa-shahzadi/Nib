@@ -45,7 +45,7 @@ test("joinWaitlist normalises anon email", async () => {
 test("joinWaitlist rejects unknown item", async () => {
   fake = makeFakeClient(() => ({ error: null }), null)
   const r: any = await wl.joinWaitlist({ data: { item: "boost" as any, email: "a@b.co" } })
-  assert.ok(r.error)
+  assert.deepEqual(r, { error: "Unknown waitlist item" })
   assert.equal(upserts().length, 0)
 })
 
@@ -71,8 +71,47 @@ test("joinWaitlist db error", async () => {
   assert.deepEqual(r, { error: "Could not join the waitlist" })
 })
 
-test("listWaitlist non-admin gets empty", async () => {
+test("joinWaitlist guards non-string / oversized input", async () => {
+  fake = makeFakeClient(() => ({ error: null }), null)
+  for (const email of [123 as any, "a".repeat(250) + "@b.co"]) {
+    const r = await wl.joinWaitlist({ data: { item: "studio", email } })
+    assert.deepEqual(r, { error: "Enter a valid email" })
+  }
+  assert.equal(upserts().length, 0)
+  await wl.joinWaitlist({ data: { item: "studio", email: "a@b.co", source: "s".repeat(100) } })
+  assert.equal(upserts()[0].rows.source.length, 64)
+  await wl.joinWaitlist({ data: { item: "studio", email: "c@b.co", source: 5 as any } })
+  assert.equal(upserts()[1].rows.source, null)
+})
+
+test("listWaitlist non-admin gets empty and queries nothing", async () => {
   role = "reader"
-  fake = makeFakeClient(() => ({ data: [{ item: "studio", email: "a@b.co", created_at: "t" }] }))
+  let queried = 0
+  fake = makeFakeClient(() => {
+    queried++
+    return { data: [] }
+  })
   assert.deepEqual(await wl.listWaitlist(), [])
+  assert.equal(queried, 0)
+})
+
+test("listWaitlist admin: count from count response, recent capped", async () => {
+  role = "admin"
+  const recent = Array.from({ length: 10 }, (_, i) => ({ email: `e${i}@x.y`, created_at: `t${i}` }))
+  fake = makeFakeClient((ctx: any) => {
+    const item = ctx.filters.find((f: any) => f[0] === "item")?.[1]
+    if (item !== "studio") return { data: [], count: 0 }
+    return { data: recent, count: 1500 } // same resolver for head count and recent query
+  })
+  const r = await wl.listWaitlist()
+  assert.equal(r.length, 1)
+  assert.equal(r[0].item, "studio")
+  assert.equal(r[0].count, 1500)
+  assert.equal(r[0].recent.length, 10)
+})
+
+test("listWaitlist admin: query error throws", async () => {
+  role = "admin"
+  fake = makeFakeClient(() => ({ error: { message: "boom" } }))
+  await assert.rejects(() => wl.listWaitlist())
 })
