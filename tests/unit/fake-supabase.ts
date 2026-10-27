@@ -43,6 +43,7 @@ export function makeFakeClient(
         return stub
       },
       in: () => stub,
+      neq: () => stub,
       lt: () => stub,
       gt: () => stub,
       gte: () => stub,
