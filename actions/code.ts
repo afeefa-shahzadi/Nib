@@ -10,9 +10,12 @@ import { canonicalRunLang } from "@/lib/code-languages"
 // deployed (default: local docker on :2000). When the box is reachable over the
 // public internet, set PISTON_AUTH_TOKEN to a shared secret and configure Piston
 // to require it — so only this app can hit /execute.
-const PISTON_BASE_URL = process.env.PISTON_API_URL ?? "http://localhost:2000"
-const PISTON_API_URL = `${PISTON_BASE_URL.replace(/\/$/, "")}/api/v2/execute`
-const PISTON_AUTH_TOKEN = process.env.PISTON_AUTH_TOKEN
+// Run is only offered when PISTON_API_URL is set; env is read at call time.
+// All Run gates (UI + executeCode) go through codeRunEnabled so other
+// execution providers can be added there later.
+export async function codeRunEnabled(): Promise<boolean> {
+  return !!process.env.PISTON_API_URL
+}
 
 async function fetchWithRetry(url: string, options: RequestInit, retries = 3, backoffMs = 1000): Promise<Response> {
   let attempt = 0;
@@ -35,6 +38,7 @@ async function fetchWithRetry(url: string, options: RequestInit, retries = 3, ba
 
 export async function executeCode(language: string, codeOrFiles: string | { name?: string; content: string }[]) {
   try {
+    if (!(await codeRunEnabled())) return { success: false, error: "Code execution is not configured" }
     // Gate: a "use server" action is a public endpoint. Without this, anyone
     // could drive our Piston box with arbitrary code. Require a signed-in user
     // and cap runs per user (Piston is the expensive external resource).
@@ -66,9 +70,11 @@ export async function executeCode(language: string, codeOrFiles: string | { name
     };
 
     const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (PISTON_AUTH_TOKEN) headers.Authorization = `Bearer ${PISTON_AUTH_TOKEN}`;
+    const token = process.env.PISTON_AUTH_TOKEN
+    if (token) headers.Authorization = `Bearer ${token}`;
 
-    const response = await fetchWithRetry(PISTON_API_URL, {
+    const base = process.env.PISTON_API_URL!.replace(/\/$/, "")
+    const response = await fetchWithRetry(`${base}/api/v2/execute`, {
       method: "POST",
       headers,
       body: JSON.stringify(payload),

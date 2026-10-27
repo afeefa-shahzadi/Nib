@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Highlight, themes } from "prism-react-renderer"
 import { Block, getText, getStr } from "../block-renderer"
-import { executeCode } from "@/actions/code"
+import { executeCode, codeRunEnabled } from "@/actions/code"
 import { isRunnableLang } from "@/lib/code-languages"
 import { CodePreview, isWebBlock } from "@/components/code-preview"
 import { Play, Loader2, FileCode2, X, Copy, Check, Eye } from "lucide-react"
@@ -24,6 +24,8 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
   const [outputTab, setOutputTab] = useState<"output" | "console">("output")
   const [copied, setCopied] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
+  const [runEnabled, setRunEnabled] = useState(false)
+  useEffect(() => { codeRunEnabled().then(setRunEnabled).catch(() => {}) }, [])
   const web = isWebBlock(files)
 
   const handleCopy = () => {
@@ -96,7 +98,7 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
             </button>
           )}
 
-          {!isPreview && isRunnable && (
+          {!isPreview && isRunnable && runEnabled && (
             <button
               onClick={handleRun}
               disabled={isRunning || !activeFile?.content.trim()}

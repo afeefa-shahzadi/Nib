@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Play, Loader2, Plus, X, FileCode2, Copy, Check, Eye } from "lucide-react"
-import { executeCode } from "@/actions/code"
+import { executeCode, codeRunEnabled } from "@/actions/code"
 import { CodePreview, isWebBlock } from "@/components/code-preview"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
@@ -40,6 +40,8 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
   const [outputTab, setOutputTab] = useState<"output" | "console">("output")
   const [copied, setCopied] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
+  const [runEnabled, setRunEnabled] = useState(false)
+  useEffect(() => { codeRunEnabled().then(setRunEnabled).catch(() => {}) }, [])
 
   // Manage files locally, syncing up on change. If no files prop, start with a default file.
   const [files, setFiles] = useState<CodeFile[]>(() => {
@@ -350,7 +352,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
           </Button>
 
-          {isRunnable && (
+          {isRunnable && runEnabled && (
             <Button
               size="sm"
               variant="secondary"
