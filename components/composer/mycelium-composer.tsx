@@ -1,4 +1,5 @@
 "use client"
+import { textToParagraphHtml } from "@/lib/html"
 import { useCallback, useEffect, useRef, useState, useMemo } from "react"
 import { ChevronLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -1172,7 +1173,7 @@ export function MyceliumComposer({ pieceId }: Props) {
           // the next edit and never reaches collaborators or the server.
           const nb = makeBlock("paragraph")
           nb.content.text = text
-          nb.content.html = `<p>${text}</p>`
+          nb.content.html = textToParagraphHtml(text)
           insertReadyBlock(nb)
         }}
       />
