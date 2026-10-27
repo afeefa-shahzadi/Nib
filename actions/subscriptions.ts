@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { CurrencyCode } from "@/lib/currency"
 import { getServerLocalAmount } from "@/lib/currency-server"
+import { isLaunchFree, type Plan } from "@/lib/plan"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
 
@@ -309,17 +310,12 @@ export async function getMyPlan() {
   }
 
   const __handler = async ({ context }: { context: ActionContext }) => {
+    if (isLaunchFree())
+      return { plan: "org" as Plan, subscription: null as any, launchFree: true }
     const { data: profile } = await supabaseAdmin
       .from("profiles")
       .select("plan, studio_credit_until")
       .eq("id", context.userId!)
-      .maybeSingle()
-    const { data: sub } = await supabaseAdmin
-      .from("studio_subscriptions")
-      .select("status, current_period_end")
-      .eq("user_id", context.userId!)
-      .order("created_at", { ascending: false })
-      .limit(1)
       .maybeSingle()
     const { data: readerSub } = await supabaseAdmin
       .from("reader_subscriptions")
@@ -329,22 +325,18 @@ export async function getMyPlan() {
       .limit(1)
       .maybeSingle()
 
-    // Studio access can come from a Razorpay sub OR earnings-funded credit
-    // (studio_credit_until). Honour live credit; lazily downgrade a stale
-    // 'studio' profile whose credit lapsed and has no active Razorpay sub —
-    // this read-time check replaces a cron.
+    // Studio access is earnings-funded: it comes from studio_credit_until.
+    // Honour live credit; lazily downgrade a stale 'studio' profile whose
+    // credit has lapsed — this read-time check replaces a cron.
     const nowIso = new Date().toISOString()
     const creditUntil = profile?.studio_credit_until as string | null
     const hasCredit = !!creditUntil && creditUntil > nowIso
-    const hasRazorpayStudio = ["active", "authenticated"].includes(
-      sub?.status ?? ""
-    )
     let plan =
       (profile?.plan as "free" | "studio" | "org" | "reader") ?? "free"
     if (plan !== "org") {
       if (hasCredit) {
         plan = "studio"
-      } else if (plan === "studio" && !hasRazorpayStudio) {
+      } else if (plan === "studio") {
         plan = "free"
         await supabaseAdmin
           .from("profiles")
@@ -354,13 +346,12 @@ export async function getMyPlan() {
     }
 
     return {
-      plan,
-      subscription:
-        sub ??
-        readerSub ??
+      plan: plan as Plan,
+      subscription: (readerSub ??
         (hasCredit
           ? { status: "credit", current_period_end: creditUntil }
-          : null),
+          : null)) as any,
+      launchFree: false,
     }
   }
   return await __handler({ context })
