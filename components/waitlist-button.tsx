@@ -1,8 +1,9 @@
 "use client"
-import { useId, useState, type ComponentProps } from "react"
+import { useId, useRef, useState, type ComponentProps } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { cn } from "@/lib/utils"
 import { joinWaitlist } from "@/actions/waitlist"
 import type { WaitlistItem } from "@/lib/waitlist"
 
@@ -24,20 +25,27 @@ export function WaitlistButton({
   const [pending, setPending] = useState(false)
   const [status, setStatus] = useState("")
   const [done, setDone] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const statusRef = useRef<HTMLParagraphElement>(null)
 
   const submit = async () => {
     setPending(true)
     setStatus("")
+    setFailed(false)
     try {
       const res = await joinWaitlist({
         data: signedIn ? { item, source } : { item, source, email },
       })
-      if ("error" in res) setStatus(res.error)
-      else {
+      if ("error" in res) {
+        setFailed(true)
+        setStatus(res.error)
+      } else {
         setDone(true)
         setStatus("You're on the list")
+        setTimeout(() => statusRef.current?.focus(), 0)
       }
     } catch {
+      setFailed(true)
       setStatus("Could not join the waitlist")
     } finally {
       setPending(false)
@@ -45,7 +53,7 @@ export function WaitlistButton({
   }
 
   return (
-    <div className={buttonProps.className}>
+    <div className={cn("w-fit max-sm:w-full", buttonProps.className)}>
       {!done &&
         (signedIn || !open ? (
           <Button
@@ -71,6 +79,7 @@ export function WaitlistButton({
               id={id}
               type="email"
               required
+              autoFocus
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -80,7 +89,12 @@ export function WaitlistButton({
             </Button>
           </form>
         ))}
-      <p aria-live="polite" className="mt-2 text-xs text-muted-foreground empty:hidden">
+      <p
+        ref={statusRef}
+        tabIndex={-1}
+        aria-live="polite"
+        className={cn("mt-2 min-h-4 text-xs outline-none", failed ? "text-destructive" : "text-muted-foreground")}
+      >
         {status}
       </p>
     </div>

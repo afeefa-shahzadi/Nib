@@ -31,6 +31,12 @@ test.describe("waitlist", () => {
     expect(r[0]).toMatchObject({ item: "studio", source: "pricing" })
   })
 
+  test("pricing says Free during launch", async ({ page }) => {
+    await page.goto("/pricing")
+    await expect(page.getByText("Free during launch").first()).toBeVisible()
+    await expect(page.getByText(/via Razorpay/)).toHaveCount(0)
+  })
+
   test("anon bad email shows error", async ({ page }) => {
     await page.goto("/pricing")
     await article(page, "Studio").getByRole("button", { name: "Join waitlist" }).click()

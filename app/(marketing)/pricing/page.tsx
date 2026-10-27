@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Check, X } from "lucide-react"
 import { useState, useEffect } from "react"
+import { useMyPlan } from "@/hooks/use-my-plan"
 import { WaitlistButton } from "@/components/waitlist-button"
 import { supabase } from "@/lib/supabase/client"
 import {
@@ -38,6 +39,7 @@ export default function Pricing() {
   const router = useRouter()
   const [user, setUser] = useState<any>(null)
   const { code } = useCurrency()
+  const { launchFree } = useMyPlan()
   const allTiers = getTiers()
   const faqList = getFAQ(code)
   const [isEdu, setIsEdu] = useState(false)
@@ -66,7 +68,13 @@ export default function Pricing() {
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
             <span>Showing prices in</span>
             <CurrencySelector />
-            <span className="opacity-70">· billed in {code} via Razorpay</span>
+            {launchFree ? (
+              <span className="rounded-full bg-primary/10 px-2.5 py-0.5 font-semibold text-primary">
+                Free during launch
+              </span>
+            ) : (
+              <span className="opacity-70">· billed in {code} via Razorpay</span>
+            )}
           </div>
         </section>
 
@@ -190,7 +198,7 @@ export default function Pricing() {
               })}
           </div>
           <div className="container-wide">
-            <PaymentConsentNote className="mt-8 text-center" />
+            {!launchFree && <PaymentConsentNote className="mt-8 text-center" />}
           </div>
         </section>
 

@@ -72,7 +72,7 @@ export default function SettingsPage() {
   const q = useQuery({ queryKey: ["my-profile"], queryFn: () => getFn() })
   const roleQ = useQuery({ queryKey: ["my-role"], queryFn: () => getRoleFn() })
 
-  const { plan } = useMyPlan()
+  const { plan, launchFree } = useMyPlan()
   const hasStudio = hasStudioAccess(plan)
 
   const [displayName, setDisplayName] = useState("")
@@ -728,12 +728,20 @@ export default function SettingsPage() {
       </h2>
       <div className="surface-elevated space-y-4 rounded-md p-6">
         <div>
-          <p className="font-medium text-foreground">Free launch — all features unlocked</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Paid plans are on hold while we launch. Join the waitlist to hear when they open.
-          </p>
+          {launchFree ? (
+            <>
+              <p className="font-medium text-foreground">Free launch — all features unlocked</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Paid plans are on hold while we launch. Join the waitlist to hear when they open.
+              </p>
+            </>
+          ) : (
+            <p className="font-medium text-foreground">
+              Current Plan: <span className="capitalize">{plan === "reader" ? "Reader Pass" : plan}</span>
+            </p>
+          )}
         </div>
-        <WaitlistButton item="studio" source="settings" signedIn />
+        {launchFree && <WaitlistButton item="studio" source="settings" signedIn />}
       </div>
 
       <h2 className="mt-12 mb-3 font-display text-xl text-foreground">
