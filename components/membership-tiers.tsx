@@ -1,61 +1,18 @@
 "use client"
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { useRazorpayCheckout } from "@/hooks/use-razorpay-checkout"
-import { createRazorpaySubscription } from "@/actions/payments"
-import { useRouter } from "next/navigation"
-import { toast } from "sonner"
-import { supabase } from "@/lib/supabase/client"
+import { WaitlistButton } from "@/components/waitlist-button"
+import { useAuth } from "@/hooks/use-auth"
 import { Sparkles } from "lucide-react"
 import { TierItem } from "@/lib/types/content"
-import { PaymentConsentNote } from "@/components/payment-consent-note"
 
 export function MembershipTiers({
   tiers,
-  authorName,
 }: {
   tiers: TierItem[]
-  authorName: string
+  authorName?: string
 }) {
-  const { openCheckout } = useRazorpayCheckout()
-  const createSub = createRazorpaySubscription
-  const router = useRouter()
-  const [loadingId, setLoadingId] = useState<string | null>(null)
+  const { user } = useAuth()
 
   if (tiers.length === 0) return null
-
-  const subscribe = async (tier: TierItem) => {
-    const { data } = await supabase.auth.getSession()
-    if (!data.session) {
-      toast.info("Sign in to subscribe")
-      router.push(`/login?redirect=${window.location.pathname}`)
-      return
-    }
-    setLoadingId(tier.id)
-    try {
-      const sub = await createSub({ data: { tierId: tier.id } })
-      const { data: u } = await supabase.auth.getUser()
-      await openCheckout({
-        key: sub.keyId,
-        name: "Mycelium",
-        description: `${tier.name} — ${authorName}`,
-        subscription_id: sub.subscriptionId,
-        currency: "INR",
-        prefill: { email: u.user?.email ?? undefined },
-        theme: { color: "#10b981" },
-        handler: () => {
-          toast.success("Subscription started. You'll see it activate shortly.")
-        },
-        modal: { ondismiss: () => setLoadingId(null) },
-      })
-    } catch (e) {
-      toast.error(
-        e instanceof Error ? e.message : "Could not start subscription"
-      )
-    } finally {
-      setLoadingId(null)
-    }
-  }
 
   return (
     <section className="mt-12">
@@ -82,21 +39,14 @@ export function MembershipTiers({
                 ))}
               </ul>
             )}
-            <Button
-              className="mt-4"
-              disabled={loadingId !== null || t.price_cents <= 0}
-              onClick={() => subscribe(t)}
-            >
-              {loadingId === t.id
-                ? "Opening checkout…"
-                : t.price_cents > 0
-                  ? "Subscribe"
-                  : "Free"}
-            </Button>
+            {t.price_cents > 0 ? (
+              <WaitlistButton className="mt-4" item="membership" source="membership_tiers" signedIn={!!user} />
+            ) : (
+              <p className="mt-4 text-sm text-muted-foreground">Free</p>
+            )}
           </article>
         ))}
       </div>
-      <PaymentConsentNote className="mt-4" />
     </section>
   )
 }

@@ -53,7 +53,6 @@ export function getTiers(): Tier[] {
       blurb: "For professional creators and independent studios. Sell at scale and cap your platform fees.",
       features: [
         "Everything in Free",
-        "7-day free trial, cancel anytime",
         "0% platform fee (up to ₹50k/mo GMV, then 5%)",
         "Custom domain + SSL",
         "Advanced analytics & cohorts",
@@ -62,7 +61,7 @@ export function getTiers(): Tier[] {
         "Membership tiers (subscriptions)",
         "Unlimited AI usage via BYOK integration",
       ],
-      cta: "Start 7-day free trial",
+      cta: "Free during launch",
       ctaTo: "/studio/settings",
       accent: true,
     },

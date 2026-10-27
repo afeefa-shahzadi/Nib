@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useMyPlan } from "@/hooks/use-my-plan"
 import { toast } from "sonner"
 import { Wallet, TrendingUp, Coins, Sparkles } from "lucide-react"
 import { formatCompactNumber } from "@/lib/utils"
@@ -35,6 +36,7 @@ export default function EarningsPage() {
   const [methods, setMethods] = useState<MaskedPayoutMethod[]>([])
   const [methodId, setMethodId] = useState("")
   const [busy, setBusy] = useState(false)
+  const { launchFree } = useMyPlan()
   const [redeeming, setRedeeming] = useState(false)
 
   const reload = useCallback(
@@ -198,7 +200,7 @@ export default function EarningsPage() {
         )}
       </section>
 
-      {data.available >= 49900 && (
+      {!launchFree && data.available >= 49900 && (
         <section className="surface rounded-md p-5">
           <h2 className="mb-1 font-display text-lg">Pay Studio from earnings</h2>
           <p className="mb-3 text-sm text-muted-foreground">

@@ -29,7 +29,6 @@ import {
   getMyRole,
   toggleAuthorMode,
 } from "@/actions/content"
-import { cancelStudioSubscription, cancelReaderSubscription } from "@/actions/subscriptions"
 import { supabase } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -51,6 +50,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import { toast } from "sonner"
+import { WaitlistButton } from "@/components/waitlist-button"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Upload, Lock } from "lucide-react"
 import { useMyPlan } from "@/hooks/use-my-plan"
@@ -72,43 +72,8 @@ export default function SettingsPage() {
   const q = useQuery({ queryKey: ["my-profile"], queryFn: () => getFn() })
   const roleQ = useQuery({ queryKey: ["my-role"], queryFn: () => getRoleFn() })
 
-  const { plan, subscription, refetch: refetchPlan } = useMyPlan()
+  const { plan } = useMyPlan()
   const hasStudio = hasStudioAccess(plan)
-
-  // current_period_end is a timestamptz string (and an ISO date for the
-  // earnings-credit pseudo-subscription) — not epoch seconds. Locale and zone
-  // are pinned so the server and client render the same string.
-  const periodEnd = subscription?.current_period_end
-    ? new Date(subscription.current_period_end)
-    : null
-  const periodEndLabel =
-    periodEnd && !Number.isNaN(periodEnd.getTime())
-      ? periodEnd.toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          timeZone: "UTC",
-        })
-      : "—"
-
-  const [cancelingPlan, setCancelingPlan] = useState(false)
-
-  const handleCancelPlan = async () => {
-    setCancelingPlan(true)
-    try {
-      if (plan === "studio") {
-        await cancelStudioSubscription()
-      } else if (plan === "reader") {
-        await cancelReaderSubscription()
-      }
-      toast.success("Subscription canceled. It will remain active until the end of the billing cycle.")
-      refetchPlan()
-    } catch (err) {
-      toast.error((err as Error).message)
-    } finally {
-      setCancelingPlan(false)
-    }
-  }
 
   const [displayName, setDisplayName] = useState("")
   const [handle, setHandle] = useState("")
@@ -763,36 +728,12 @@ export default function SettingsPage() {
       </h2>
       <div className="surface-elevated space-y-4 rounded-md p-6">
         <div>
-          <p className="font-medium text-foreground">Current Plan: <span className="capitalize">{plan === "reader" ? "Reader Pass" : plan}</span></p>
-          {subscription?.status === "credit" ? (
-            <p className="mt-1 text-sm text-muted-foreground">
-              Studio is funded by your earnings credit until {periodEndLabel}.
-            </p>
-          ) : subscription?.status === "active" || subscription?.status === "authenticated" ? (
-            <p className="mt-1 text-sm text-muted-foreground">
-              Your subscription is active and will renew on {periodEndLabel}.
-            </p>
-          ) : plan !== "free" && subscription ? (
-            <p className="mt-1 text-sm text-muted-foreground">
-              Your subscription is canceled but remains active until {periodEndLabel}.
-            </p>
-          ) : (
-            <p className="mt-1 text-sm text-muted-foreground">
-              You are currently on the free plan.
-            </p>
-          )}
+          <p className="font-medium text-foreground">Free launch — all features unlocked</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Paid plans are on hold while we launch. Join the waitlist to hear when they open.
+          </p>
         </div>
-        
-        {(plan === "studio" || plan === "reader") && (subscription?.status === "active" || subscription?.status === "authenticated") && (
-          <ConfirmDialog
-            trigger={<Button variant="outline" disabled={cancelingPlan}>{cancelingPlan ? "Canceling..." : "Cancel Subscription"}</Button>}
-            title="Cancel Subscription?"
-            description="Your subscription will remain active until the end of the current billing cycle. After that, you will be downgraded to the Free plan."
-            destructive
-            confirmLabel="Yes, cancel my plan"
-            onConfirm={handleCancelPlan}
-          />
-        )}
+        <WaitlistButton item="studio" source="settings" signedIn />
       </div>
 
       <h2 className="mt-12 mb-3 font-display text-xl text-foreground">
