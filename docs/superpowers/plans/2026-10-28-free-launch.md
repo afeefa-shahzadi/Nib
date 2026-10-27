@@ -263,3 +263,24 @@
 - [ ] `npx playwright test` (all projects) against `pnpm build && pnpm start` — all pass.
 - [ ] `grep -rn "checkout.razorpay.com" app components hooks` — only inside the unmounted hook.
 - [ ] Ledger final line; hand to whole-branch review. Do not push or open a PR (user holds PRs).
+
+### Task 15: App bugs found by the docs audit
+
+Executed after Task 8, before Task 11 (so the route/flow e2e runs on fixed code). Source: docs audit report, 2026-10-28.
+
+**Files:** `app/feed.xml/route.ts:28`, `components/composer/rich-block-editor.tsx:~157`, reader block renderer under `app/(main)/u/[handle]/[slug]/` + `components/reader/**`, `actions/debate.ts:15-56`, `actions/ai.ts:79-83` + BYOK provider picker in settings, `app/api/export/route.ts:32`, `components/composer/mycelium-composer.tsx:~1175`, markdown import parser (find via `app/api/import`).
+**Test:** `tests/unit/audit-bugs.test.ts` (create) + one e2e in `tests/e2e/editor.spec.ts` (create) for the slash menu.
+
+- [ ] **Step 1: Failing tests (one per bug):**
+  - `feed.xml links use the author handle` — fake returns a piece with to-one `profiles: { handle: "creator_demo" }` ⇒ output contains `/u/creator_demo/<slug>` and no `undefined`. (Mirror `app/sitemap.ts`'s handling.)
+  - `members debate room` — `listRoomsForPiece` with an `access_mode: "members"` room: under launch any signed-in user sees it; with `LAUNCH_FREE=0` a user with an active `memberships` row for the room's author sees it, one without does not; anonymous never.
+  - `export keeps image URLs and code language` — image block `content.imageUrl` ⇒ markdown `![…](url)`; code block with `language: "ts"` ⇒ fence ```` ```ts ````.
+  - `voice dictation escapes text` — the function that builds the inserted HTML, given `<img src=x onerror=alert(1)>`, produces escaped text (extract the HTML-building line into an exported helper if needed to test it).
+  - `markdown import maps H1 to H2` — `# Title` ⇒ heading block level 2.
+  - `reader shows mode variant` — given a block with `content.aiVariants.skim = "short text"` and reading mode `skim`, the reader's block-content resolver returns `"short text"`; standard mode returns the original. (Extract a pure `resolveBlockForMode(block, mode)` in the reader if none exists.)
+  - `Ollama hidden when hosted` — provider list helper excludes `ollama` unless `NODE_ENV !== "production"`; `actions/ai.ts` rejects provider `ollama` in production with `{ error: "Ollama is only available when running locally" }`.
+  - e2e `slash menu closes when the match ends` — in a draft, type `ratio 50 / 50 today`, press Enter ⇒ slash menu not visible and block count unchanged except the new line.
+- [ ] **Step 2: Run.** Expected: each FAILS for the reported reason.
+- [ ] **Step 3: Fix each at its root** (one shared function where callers share it).
+- [ ] **Step 4: Run** new tests + `pnpm test:unit` + `pnpm typecheck` + `pnpm lint` + the e2e. Expected: PASS.
+- [ ] **Step 5: Commit** — one commit per bug, `fix(<area>): …`.
