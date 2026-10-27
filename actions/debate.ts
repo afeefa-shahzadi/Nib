@@ -3,6 +3,7 @@
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { SupabaseClient } from "@supabase/supabase-js"
+import { isLaunchFree } from "@/lib/plan"
 
 type RoomAccess = {
   id: string
@@ -41,6 +42,7 @@ async function canAccessRoom(
     return !!data
   }
   if (room.access_mode === "tier" && room.required_tier_id) {
+    if (isLaunchFree()) return true
     const { data } = await supabase
       .from("memberships")
       .select("id")

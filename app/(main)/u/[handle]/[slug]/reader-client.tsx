@@ -36,6 +36,7 @@ import { ChevronLeft, ChevronRight, Menu, BookOpen } from "lucide-react"
 import { useReaderTelemetry } from "@/hooks/use-telemetry"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FollowButton } from "@/components/follow-button"
 import { SourceCitation } from "@/lib/types/content"
@@ -81,6 +82,7 @@ export function ReaderClient({
   prev,
   next,
   viewerHasAccess,
+  launchFree = false,
   initialRooms,
   initialRelated,
   initialBoosts,
@@ -101,6 +103,7 @@ export function ReaderClient({
   prev: PrevNextPiece | null
   next: PrevNextPiece | null
   viewerHasAccess: boolean
+  launchFree?: boolean
   initialRooms: DebateRoomItem[]
   initialRelated: RelatedPiece[]
   initialBoosts: Record<string, unknown>[]
@@ -555,6 +558,9 @@ export function ReaderClient({
           </Sheet>
 
           <div className="mt-8 relative">
+            {launchFree && bodyBlocks.some((b: any) => b.monetization_eligible) && (
+              <Badge variant="secondary" className="mb-4">Free during launch</Badge>
+            )}
             <ReaderBody
               blocks={bodyBlocks}
               mode={mode}

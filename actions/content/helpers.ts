@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { createAdminClient } from "@/lib/supabase/server"
 import { SupabaseClient } from "@supabase/supabase-js"
+import { isLaunchFree } from "@/lib/plan"
 
 // Explicit column list excludes search_tsv (tsvector, not serializable)
 export const CO_COLS =
@@ -23,6 +24,7 @@ export async function viewerHasAuthorAccess(
   viewerId: string | null,
   authorId: string
 ): Promise<boolean> {
+  if (isLaunchFree()) return true
   if (!viewerId) return false
   if (viewerId === authorId) return true
   const admin = await createAdminClient()

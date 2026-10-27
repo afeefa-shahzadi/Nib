@@ -11,6 +11,7 @@ import { getMyProfile } from "@/actions/content"
 import { getMyHighlights } from "@/actions/highlights"
 import { listComments } from "@/actions/comments"
 import { jsonLdHtml } from "@/lib/json-ld"
+import { isLaunchFree } from "@/lib/plan"
 import { ReaderClient } from "./reader-client"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
@@ -130,7 +131,8 @@ export default async function ReaderPage({
     isAdult = age >= 18
   }
 
-  let hasAccess = res.viewerHasAccess
+  const launchFree = isLaunchFree()
+  let hasAccess = launchFree || res.viewerHasAccess
   if (viewerId && accessData) {
     const ownsViaSub = (accessData.subscriptions as Record<string, unknown>[]).some(
       (s) => s.author_id === res.piece.author_id
@@ -191,6 +193,7 @@ export default async function ReaderPage({
           prev={res.prev}
           next={res.next}
           viewerHasAccess={hasAccess}
+          launchFree={launchFree}
           isAdult={isAdult}
           hasDob={hasDob}
           initialRooms={rooms as any as Parameters<typeof ReaderClient>[0]["initialRooms"]}
