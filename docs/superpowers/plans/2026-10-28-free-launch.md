@@ -1,0 +1,265 @@
+# Free Launch Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Ship Mycelium on Vercel with every feature free for everyone, every checkout replaced by a waitlist, unready bits hidden, and tests covering every route on phone/tablet/desktop.
+
+**Architecture:** One env-driven switch (`isLaunchFree()` in `lib/plan.ts`) that every plan gate and paywall consults server-side. A `waitlist` table + `joinWaitlist` action + one `<WaitlistButton>` replace all Razorpay entry points. Razorpay code stays but has no UI caller; removed code is preserved on `park/paid-features`.
+
+**Tech Stack:** Next.js 16.2.6 App Router (server actions), Supabase (Postgres + RLS), node:test via tsx, Playwright.
+
+**Spec:** `docs/superpowers/specs/2026-10-28-free-launch-design.md`
+
+## Global Constraints
+
+- Branch: `launch/free-launch`. Never commit secrets. Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- AGENTS.md: read the relevant guide in `node_modules/next/dist/docs/` before writing Next.js code (instrumentation, server actions, route handlers).
+- Switch semantics: `LAUNCH_FREE` unset ⇒ free launch ON; only the exact value `"0"` turns it off.
+- Platform-funded AI under launch uses the **studio** ceiling (250k/day), never org's 1M. BYOK bypasses caps (unchanged).
+- User-facing copy: "Free during launch" (badge/pricing), "Free launch — all features unlocked" (settings plan), "You're on the list" (waitlist success).
+- Waitlist items (exact strings): `studio`, `reader_pass`, `org`, `tip`, `membership`, `sponsorship`.
+- No new runtime dependencies. Dev dependencies only if a task says so.
+- Unit test command: `pnpm test:unit`. Single file: `npx tsx --test --experimental-test-module-mocks tests/unit/<file>.test.ts`.
+- Unit tests use `tests/unit/fake-supabase.ts` and `mock.module("@/lib/supabase/server", …)` as in `tests/unit/getmyplan.test.ts`.
+- Every task ends green on `pnpm test:unit`, `pnpm typecheck`, `pnpm lint` (0 errors; 2 pre-existing warnings in `rich-block-editor.tsx:124`, `scripts/seed_test_users.ts:47` are allowed).
+- Concurrent work in this tree: a blog agent owns `scripts/seed_official_blog.ts` and `public/blog/**`; a docs agent edits the `/docs` page content. Do not touch those; do not `git add -A` — add files by path.
+
+## Review Focus
+
+1. Anonymous waitlist join with empty or malformed email ⇒ inline error, no row, no 500 (Task 4 + Task 5 e2e).
+2. Same email joining the same item twice ⇒ success both times, one row (Task 4).
+3. `LAUNCH_FREE` absent in Vercel env ⇒ app is in free-launch mode (Task 1 test `isLaunchFree defaults on`).
+4. Paid block viewed by anon, by a non-member, and by its author, with the switch on and off ⇒ content visible on, blanked off except author (Task 3).
+5. Pricing cards at 375px with the anonymous email field expanded ⇒ no horizontal overflow (Task 11 responsive spec covers `/pricing` with the field opened).
+6. Legacy plaintext BYOK row after enforcing encryption ⇒ still decrypts (passthrough) (Task 9).
+
+---
+
+### Task 1: Launch switch and getMyPlan
+
+**Files:**
+- Modify: `lib/plan.ts`
+- Modify: `actions/subscriptions.ts:302-355` (`getMyPlan`; the uncommitted credit-only rewrite stays as the switch-off branch)
+- Test: `tests/unit/plan.test.ts` (create), `tests/unit/getmyplan.test.ts` (extend)
+
+**Interfaces:**
+- Produces: `isLaunchFree(): boolean` (reads env at call time — ruling vs spec's `const`: needed so tests can toggle; same behaviour). `hasStudioAccess(plan)` → `true` when `isLaunchFree()`. New `hasOrgAccess(plan: string | null | undefined): boolean` → `plan === "org" || isLaunchFree()`. `getMyPlan()` returns `{ plan: Plan; subscription: unknown | null; launchFree: boolean }`.
+
+- [ ] **Step 1: Write failing tests** in `tests/unit/plan.test.ts`:
+  - `isLaunchFree defaults on` — `delete process.env.LAUNCH_FREE` ⇒ `true`.
+  - `isLaunchFree off only for "0"` — `"0"` ⇒ false; `"false"` ⇒ true; `"1"` ⇒ true.
+  - `hasStudioAccess unlocks free under launch` — `"free"` ⇒ true with switch on; false with `"0"`; `"studio"` ⇒ true with `"0"`.
+  - `hasOrgAccess` — `"studio"` ⇒ true on, false off; `"org"` ⇒ true off.
+  In `getmyplan.test.ts`: set `process.env.LAUNCH_FREE = "0"` in `beforeEach` for the existing three tests; add `getMyPlan returns org with no writes under launch` — profile `{plan:"studio", studio_credit_until:null}`, switch on ⇒ `res.plan === "org"`, `res.launchFree === true`, no `update` in `currentFake.calls`.
+- [ ] **Step 2: Run** both files. Expected: FAIL (`isLaunchFree` not exported; launch test gets `"free"`).
+- [ ] **Step 3: Implement** `isLaunchFree`, `hasOrgAccess`, updated `hasStudioAccess` in `lib/plan.ts` (comment: "Free launch: every paid-tier feature is unlocked for everyone until the paid release. Set LAUNCH_FREE=0 to restore plan gating."). In `getMyPlan` handler, first line: `if (isLaunchFree()) return { plan: "org" as const, subscription: null, launchFree: true }`; existing path returns `launchFree: false`.
+- [ ] **Step 4: Run** both files, then `pnpm test:unit`. Expected: PASS.
+- [ ] **Step 5: Commit** `lib/plan.ts actions/subscriptions.ts tests/unit/plan.test.ts tests/unit/getmyplan.test.ts` — `feat(plan): LAUNCH_FREE switch unlocks every plan; getMyPlan stops reading studio_subscriptions`.
+
+### Task 2: Server gates, AI cap, listen credit
+
+**Files:**
+- Modify: `actions/content/tiers.ts:63-65,123-125,172-174`, `actions/content/bundles.ts:67-69,124-126,169-171`, `actions/content/pieces/creator/queries.ts:128-129`, `actions/orgs.ts:80-82`, `actions/ai.ts:156,266,357`, `actions/monetization/quests.ts:223` (`consumeListeningCredit`)
+- Test: `tests/unit/launch-gates.test.ts` (create)
+
+**Interfaces:**
+- Consumes: `hasStudioAccess`, `hasOrgAccess`, `isLaunchFree` from Task 1.
+- Produces: `aiPlanForLimit(plan: string | null | undefined): string` in `lib/ai-limits.ts` → `isLaunchFree() ? "studio" : plan`; callers do `aiDailyTokenLimit(aiPlanForLimit(profile?.plan))`.
+
+- [ ] **Step 1: Failing tests:**
+  - `createTier allowed for free profile under launch` — fake returns `{plan:"free"}` for profiles; call `createTier` with minimal valid data (read the action's zod schema); assert no "requires the Studio" error and an `insert` into the tiers table in `calls`.
+  - `createTier rejected for free profile when LAUNCH_FREE=0` — error message contains `Studio or Organizations plan`.
+  - Same pair for `createBundle`.
+  - `createOrg allowed for free profile under launch`.
+  - `aiPlanForLimit caps launch users at studio` — on: `aiDailyTokenLimit(aiPlanForLimit("free")) === 250_000` and `aiPlanForLimit("org")` ⇒ `250_000`; off: `"free"` ⇒ `50_000`.
+  - `consumeListeningCredit is free under launch` — profile `{credits:0, disability_visual:false}` ⇒ `success === true`, no `profiles` update.
+- [ ] **Step 2: Run** `tests/unit/launch-gates.test.ts`. Expected: FAIL on the "allowed" cases.
+- [ ] **Step 3: Implement** — replace each inline `profile?.plan !== "studio" && profile?.plan !== "org"` with `!hasStudioAccess(profile?.plan)`, orgs with `!hasOrgAccess(profile?.plan)`; add `aiPlanForLimit` and use it at the three `ai.ts` sites; in `consumeListeningCredit` return `{ success: true, remainingCredits: currentCredits, bypassed: true }` when `isLaunchFree()` (alongside the disability bypass). Export and API gates already use `hasStudioAccess` — no edit.
+- [ ] **Step 4: Run** file + `pnpm test:unit`. Expected: PASS.
+- [ ] **Step 5: Commit** — `feat(launch): route server plan gates through launch switch; cap launch AI at studio`.
+
+### Task 3: Open paywalls
+
+**Files:**
+- Modify: `actions/content/helpers.ts:22-47` (`viewerHasAuthorAccess`), `actions/debate.ts:43-52` (`canAccessRoom` tier branch)
+- Modify (UI): `app/(main)/u/[handle]/[slug]/reader-client.tsx` (paywall overlay ~577) and the paid-block render site — badge instead of overlay when `launchFree`
+- Test: `tests/unit/paywall.test.ts` (create)
+
+**Interfaces:**
+- Consumes: `isLaunchFree`. `getPieceBySlug`-style public loader in `actions/content/pieces/public.ts:168` already calls `viewerHasAuthorAccess`.
+- Produces: page passes `launchFree: boolean` (from `getMyPlan()` or a direct `isLaunchFree()` in the server page) to the reader client.
+
+- [ ] **Step 1: Failing tests:**
+  - `viewerHasAuthorAccess grants anon under launch` — `(null, "a1")` ⇒ true; no DB select made.
+  - `viewerHasAuthorAccess blanks anon when off` — `"0"` ⇒ false.
+  - `viewerHasAuthorAccess author always` — off, `("a1","a1")` ⇒ true.
+  - `viewerHasAuthorAccess non-member when off` — memberships/purchases empty ⇒ false.
+  - Debate: `canAccessRoom` is not exported — test via the exported room-listing action that calls it (read `actions/debate.ts` for the exported caller) with a `tier` room and a user with no membership: visible on, hidden off.
+- [ ] **Step 2: Run.** Expected: FAIL on the "under launch" cases.
+- [ ] **Step 3: Implement** — `if (isLaunchFree()) return true` at top of `viewerHasAuthorAccess`; in `canAccessRoom` tier branch `if (isLaunchFree()) return true` (note: only the tier branch; invite/org rooms remain private — they are not paid). UI: when `launchFree`, render paid blocks normally with a small badge "Free during launch" (reuse existing badge component in `components/ui`), and do not mount the paywall overlay.
+- [ ] **Step 4: Run** file + `pnpm test:unit` + `pnpm typecheck`. Expected: PASS.
+- [ ] **Step 5: Commit** — `feat(launch): paid blocks and tier debates open to everyone during launch`.
+
+### Task 4: Waitlist table and action
+
+**Files:**
+- Create: `supabase/migrations/20261028000000_waitlist.sql` (SQL verbatim from spec §3)
+- Create: `lib/waitlist.ts`, `actions/waitlist.ts`
+- Modify: `tests/unit/fake-supabase.ts` (add `upsert`)
+- Test: `tests/unit/waitlist.test.ts` (create)
+
+**Interfaces:**
+- Produces: `lib/waitlist.ts` → `export const WAITLIST_ITEMS = ["studio","reader_pass","org","tip","membership","sponsorship"] as const`, `export type WaitlistItem = typeof WAITLIST_ITEMS[number]`. `actions/waitlist.ts` ("use server") → `joinWaitlist(args: { data: { item: WaitlistItem; email?: string; source?: string } }): Promise<{ ok: true } | { error: string }>`; `listWaitlist(): Promise<{ item: string; count: number; recent: { email: string; created_at: string }[] }[]>` (admin-only via `getMyRole().primary === "admin"`, else `[]`).
+- Fake: `upsert(rows, opts)` records `{ table, op: "upsert", rows, opts }` in `calls` and resolves via `resolve` with `op: "upsert"` (extend `ResolveCtx["op"]` and `FakeCall`).
+
+- [ ] **Step 1: Failing tests:**
+  - `joinWaitlist stores signed-in user's email` — auth user `{id:"u1"}`, fake `auth.getUser` returns email `a@b.co` (extend fake to accept an email arg, default undefined); call with `email: "other@x.y"` ⇒ upsert row `{email:"a@b.co", user_id:"u1", item:"studio"}`.
+  - `joinWaitlist normalises anon email` — userId null, `email: "  A@B.Co "` ⇒ row email `"a@b.co"`, `user_id: null`.
+  - `joinWaitlist rejects unknown item` — `item: "boost"` ⇒ `{ error }`, no upsert.
+  - `joinWaitlist rejects bad email` — `""`, `"nope"`, `"a@b"` ⇒ `{ error: "Enter a valid email" }`, no upsert.
+  - `joinWaitlist duplicate is success` — upsert opts `{ onConflict: "email,item", ignoreDuplicates: true }`; resolver returns `{ error: null }` ⇒ `{ ok: true }`.
+  - `joinWaitlist db error` — resolver `{ error: {message:"x"} }` ⇒ `{ error: "Could not join the waitlist" }`.
+  - `listWaitlist non-admin gets empty` (mock `@/actions/content/profile` `getMyRole` → `{primary:"reader"}`).
+- [ ] **Step 2: Run.** Expected: FAIL (module missing).
+- [ ] **Step 3: Implement.** Email check `/^[^\s@]+@[^\s@]+\.[^\s@]+$/`. Use `createAdminClient()` for `auth.getUser()` and `createServiceRoleClient()` for the upsert (RLS denies clients — see `consumeListeningCredit` comment for why). Apply migration locally: `npx supabase migration up` (or `docker exec supabase_db_mycelium-next psql -U postgres -f -` with the file if tracking is drifted; record which in the ledger).
+- [ ] **Step 4: Run** file + `pnpm test:unit`. Verify table: `docker exec supabase_db_mycelium-next psql -U postgres -c "\d public.waitlist"` shows the unique constraint and RLS enabled.
+- [ ] **Step 5: Commit** — `feat(waitlist): waitlist table and joinWaitlist action`.
+
+### Task 5: WaitlistButton replaces every checkout
+
+**Files:**
+- Create: `components/waitlist-button.tsx` ("use client")
+- Modify: `app/(marketing)/pricing/page.tsx` (CTAs ~251-308; delete `upgradeStudio`/`upgradeReader`, the `?checkout=` effect, Razorpay imports), `lib/content/pricing/data.ts` (Studio cta → "Free during launch"; remove "7-day free trial" copy), `app/(auth)/signup/page.tsx:57` (drop `checkout` redirect param), `app/studio/settings/page.tsx:96-111,766-792` (plan card text "Free launch — all features unlocked", remove cancel buttons and `handleCancelPlan`), `app/studio/earnings/page.tsx:79` (hide pay-Studio-from-earnings), `components/tip-jar.tsx`, `components/membership-tiers.tsx`, `components/reader/public-sponsor-card.tsx`
+- Test: `tests/e2e/waitlist.spec.ts` (create)
+
+**Interfaces:**
+- Consumes: `joinWaitlist`, `WaitlistItem` (Task 4); `getMyPlan().launchFree` (Task 1).
+- Produces: `<WaitlistButton item: WaitlistItem; source: string; label?: string; signedIn: boolean />`. Signed-in ⇒ single button calling `joinWaitlist({data:{item, source}})`. Anonymous ⇒ button reveals an `<input type="email" required>` with a visible `<label>` + submit. Status text in an `aria-live="polite"` region: success "You're on the list", error = returned message. Button disabled while pending. Uses existing `components/ui/button` and `input`.
+- Sources (exact): `pricing`, `settings`, `tip_jar`, `membership_tiers`, `sponsor_card`.
+
+- [ ] **Step 1: Failing e2e** `tests/e2e/waitlist.spec.ts` (chromium):
+  - `anon joins Studio waitlist from pricing` — `/pricing`, click Studio "Join waitlist", fill unique email `e2e+<ts>@example.com`, submit ⇒ "You're on the list" visible; DB row exists (query via service key REST `GET /rest/v1/waitlist?email=eq.…` using `.env.development.local` vars).
+  - `anon bad email shows error` — `"nope"` ⇒ native validity blocks submit or "Enter a valid email" visible; no row.
+  - `signed-in joins with one click` — log in `test_reader@example.com` (password from `scripts/seed_test_users.ts`), `/pricing` Reader Pass ⇒ success without email field.
+  - `tip jar shows waitlist, not checkout` — `/u/creator_demo/the-shape-of-attention` ⇒ no request to `checkout.razorpay.com`; tip jar contains "Join waitlist".
+  - `/pricing?checkout=studio` does not open Razorpay.
+- [ ] **Step 2: Run** `npx playwright test tests/e2e/waitlist.spec.ts --project=chromium`. Expected: FAIL (no "Join waitlist").
+- [ ] **Step 3: Implement** component and swaps. Remove now-unused imports so lint is clean. Manual ₹0 sponsor label (`components/composer/meta-dialog.tsx:139`) untouched.
+- [ ] **Step 4: Run** e2e file, `pnpm typecheck`, `pnpm lint`, `pnpm test:unit`. Expected: PASS. `grep -rn "openCheckout\|useRazorpayCheckout" app components` returns only the hook definition and nothing mounted.
+- [ ] **Step 5: Commit** — `feat(launch): every checkout becomes a waitlist`.
+
+### Task 6: Admin waitlist view
+
+**Files:**
+- Create: `app/admin/waitlist/page.tsx`
+- Modify: admin nav if one exists (find where `/admin/payouts` is linked) to add "Waitlist"
+
+**Interfaces:**
+- Consumes: `listWaitlist()` (Task 4), `getMyRole` (`@/actions/content/profile`).
+
+- [ ] **Step 1: Failing e2e** in `tests/e2e/waitlist.spec.ts`: `admin sees waitlist counts` — log in `test_studio@example.com` (has admin role locally), `/admin/waitlist` ⇒ heading "Waitlist" and the item `studio` with a count ≥ 1 (after the anon test row). `non-admin redirected` — `test_reader` ⇒ URL is `/`.
+- [ ] **Step 2: Run.** Expected: FAIL (404).
+- [ ] **Step 3: Implement** following `app/admin/payouts/page.tsx` structure (role check + `redirect("/")`, same header markup): one card per item with count and the 10 most recent emails/dates.
+- [ ] **Step 4: Run** e2e + typecheck + lint. Expected: PASS.
+- [ ] **Step 5: Commit** — `feat(admin): waitlist overview`.
+
+### Task 7: Park and remove unready features
+
+**Files:**
+- Delete: `components/boost-dialog.tsx`; boost server actions in `actions/monetization/payments.ts:45-~140` only if no other caller (`grep -rn "createBoost\|verifyBoost" app components actions`).
+- Modify: `actions/payments.ts:79-93` (drop `kind === "bundle"` branch; reject like `piece`), `lib/content/pricing/data.ts:58,151,183` (custom-domain lines) and `:80` (co-authoring line), `components/accessibility-settings.tsx:93` region (hide document upload; keep the self-declared/admin flags display)
+- Test: `tests/unit/payments.test.ts` (extend)
+
+- [ ] **Step 1: Park branch** — `git branch park/paid-features` at current HEAD (before any deletion). Expected: `git branch --list park/paid-features` prints it. (Local only; do not push.)
+- [ ] **Step 2: Failing test** in `payments.test.ts`: `createRazorpayOrder rejects bundle kind` — returns/throws the same error shape as the `piece` rejection.
+- [ ] **Step 3: Run.** Expected: FAIL.
+- [ ] **Step 4: Implement** deletions/edits. `grep -rni "custom domain\|co-author" lib/content app components` ⇒ no marketing claims left (proxy.ts untouched).
+- [ ] **Step 5: Run** `pnpm test:unit`, `pnpm typecheck`, `pnpm lint`. Expected: PASS.
+- [ ] **Step 6: Commit** — `chore(launch): remove boost, bundle checkout, unbuilt claims, AI disability upload (parked on park/paid-features)`.
+
+### Task 8: Code run only when Piston configured
+
+**Files:**
+- Modify: `actions/code.ts` (add exported `codeRunEnabled()`), `components/reader/code-block.tsx:62,99`, and any other `executeCode` caller (`grep -rn executeCode components app`)
+- Test: `tests/unit/code-run.test.ts` (create)
+
+**Interfaces:**
+- Produces: `codeRunEnabled(): Promise<boolean>` → `!!process.env.PISTON_API_URL` (server action; returns boolean, never the URL). `executeCode` returns `{ error: "Code execution is not configured" }` without fetching when disabled.
+
+- [ ] **Step 1: Failing tests:** `codeRunEnabled false without env`; `codeRunEnabled true with env`; `executeCode does not fetch when unconfigured` (stub `globalThis.fetch` to record calls; assert zero calls and the error string).
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement.** Read env at call time (not the module-level const) for the enabled check. Client: fetch `codeRunEnabled()` once on mount; render Run only when `isRunnable && enabled`.
+- [ ] **Step 4: Run** file + suite + typecheck. Expected: PASS.
+- [ ] **Step 5: Commit** — `feat(code): show Run only when PISTON_API_URL is configured`.
+
+### Task 9: Production env safety and deploy doc
+
+**Files:**
+- Modify: `lib/crypto.ts:18-22`, `lib/email.ts:8-36`, `actions/content/profile.ts:130` (surface error)
+- Create: `lib/env-check.ts`, `instrumentation.ts` (read `node_modules/next/dist/docs/` for the `register` hook first), `docs/deploy/vercel.md`
+- Test: `tests/unit/crypto.test.ts`, `tests/unit/env-check.test.ts` (create)
+
+**Interfaces:**
+- Produces: `encryptSecret` throws `Error("BYOK_ENCRYPTION_KEY is not configured")` when `NODE_ENV === "production"` and no key; dev keeps plaintext fallback. `getTransporter()` returns `null` in production without `SMTP_HOST`; callers skip sending and `console.warn` (find callers in `lib/email.ts`, `lib/newsletter-send.ts`). `checkEnv(env = process.env): string[]` returns warning lines; `register()` logs each with `console.warn("[env] " + line)` when `NODE_ENV === "production"`.
+- Vars checked: `BYOK_ENCRYPTION_KEY`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `CRON_SECRET`, `MISTRAL_API_KEY`, `EMAIL_TOKEN_SECRET`, `NEXT_PUBLIC_APP_URL`, `PISTON_API_URL` (info).
+
+- [ ] **Step 1: Failing tests:**
+  - `encryptSecret round-trips with key` (64-hex key) — `decryptSecret(encryptSecret("sk-x")) === "sk-x"` and output starts `enc:v1:`.
+  - `encryptSecret throws in production without key`.
+  - `encryptSecret plaintext fallback in dev`.
+  - `decryptSecret passes legacy plaintext through` (Review Focus 6).
+  - `checkEnv flags missing BYOK and CRON` — `{}` ⇒ includes lines mentioning `BYOK_ENCRYPTION_KEY` and `CRON_SECRET`; full env ⇒ only the Piston info line absent when set.
+  - `getTransporter null in production without SMTP_HOST`.
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement.** BYOK save in `profile.ts`: catch the error and return `{ error: "AI key storage is not configured. Contact support." }`. Write `docs/deploy/vercel.md`: required/optional env table (var, required?, effect if missing), Supabase cloud `supabase db push`, `vercel.json` crons need `CRON_SECRET`, `LAUNCH_FREE` semantics, AI provider hard spend limit before launch, Piston on Oracle Cloud Always Free (`docker run --privileged -p 2000:2000 ghcr.io/engineer-man/piston`, set `PISTON_API_URL` + `PISTON_AUTH_TOKEN` behind a reverse proxy). No secret values in the doc.
+- [ ] **Step 4: Run** files + suite + typecheck + `pnpm build` (instrumentation must compile). Expected: PASS.
+- [ ] **Step 5: Commit** — `feat(env): fail closed on BYOK key, no Ethereal in prod, boot-time env warnings, Vercel deploy doc`.
+
+### Task 10: Coverage report
+
+**Files:** Modify `package.json` scripts.
+
+- [ ] **Step 1:** Add `"test:coverage"` = the `test:unit` command plus `--experimental-test-coverage` (Node built-in; no dependency). Ruling if the report is unusable under tsx (e.g. no source-mapped files): add `c8` as devDependency and use `c8 --reporter=text --reporter=lcov pnpm test:unit` instead; ledger it.
+- [ ] **Step 2: Run** `pnpm test:coverage`. Expected: all tests pass and a per-file coverage table prints including `lib/plan.ts` and `actions/waitlist.ts`.
+- [ ] **Step 3: Commit** — `chore(test): coverage script`.
+
+### Task 11: Route smoke + responsive e2e
+
+**Files:**
+- Create: `tests/e2e/routes.ts` (route list), `tests/e2e/routes.spec.ts`, `tests/e2e/responsive.spec.ts`, `tests/e2e/auth.ts` (login helper reused by Tasks 5/6 if not already extracted)
+- Modify: `playwright.config.ts` — add projects `mobile` (`devices["iPhone 13"]`, 390 wide is fine; also explicit 375×812 viewport), `tablet` (768×1024), keep `chromium` desktop (1280×800); `webServer.command` = `process.env.CI ? "pnpm start" : "pnpm dev"`; reporter `[["list"],["html",{open:"never"}]]`.
+
+**Interfaces:**
+- `routes.ts` exports `PUBLIC_ROUTES`, `READER_ROUTES`, `AUTHOR_ROUTES`, `ADMIN_ROUTES: string[]`. Use every `app/**/page.tsx` route; dynamic ones resolved with seed data: `/u/creator_demo`, `/u/creator_demo/the-shape-of-attention`, `/org/demo-studio`, `/collections/eeeeeeee-0000-0000-0000-000000000001`, `/studio/drafts/<first draft id of test_studio, fetched in beforeAll>`. Skip `/dmca/counter/[noticeId]` and `/reset-password` unless a valid token is available (note it).
+
+- [ ] **Step 1: Write specs.** For each route × role: navigate, wait for `networkidle`, assert response status < 400, no element matching Next error overlay / `text=Application error`, no `console` errors (collect `page.on("console")` type error and `pageerror`; allowlist: none initially), no same-origin request with status ≥ 500. Unauthenticated hits on studio/admin routes must redirect to `/login` (assert URL). Responsive spec: for each public + author route in each viewport assert `document.documentElement.scrollWidth <= window.innerWidth + 1` and that the primary nav or its mobile toggle is visible. `/pricing` additionally: open anon waitlist field on Studio card, re-assert no overflow (Review Focus 5).
+- [ ] **Step 2: Run** `npx playwright test tests/e2e/routes.spec.ts tests/e2e/responsive.spec.ts`. Expected: failures list real bugs. Each failure is a defect: fix in source (systematic-debugging), not by allowlisting, unless it is a third-party console message — ledger any allowlist entry as a ruling.
+- [ ] **Step 3: Iterate** until green on all three projects. Commit fixes in focused commits (`fix(<area>): …`).
+- [ ] **Step 4: Commit** specs/config — `test(e2e): every route, every role, three viewports`.
+
+### Task 12: Core flow e2e
+
+**Files:** Create `tests/e2e/flows.spec.ts`.
+
+- [ ] **Step 1: Write:**
+  - `signup to published piece` — sign up `e2e+<ts>@example.com` via `/signup` (local Supabase autoconfirm; if confirmation required, read link from Mailpit API `http://127.0.0.1:54324/api/v1/messages`), enable author mode in `/studio/settings`, create draft, add heading + paragraph, publish, open public URL, see title.
+  - `free user uses studio features` — new user: `/studio/tiers` create a tier succeeds; `/studio/analytics` shows no "plan required"; `/studio/org` create org succeeds.
+  - `anon reads paid block` — seed (in `beforeAll` via service-role REST) one published piece by creator_demo with a block `monetization_eligible: true` containing a unique phrase; anon sees phrase and "Free during launch".
+  - `BYOK save works` — with `BYOK_ENCRYPTION_KEY` set in `.env.development.local` (check; if absent, skip with reason), save a dummy key `sk-test-e2e` in settings ⇒ success toast; DB value starts `enc:v1:`.
+- [ ] **Step 2: Run** `npx playwright test tests/e2e/flows.spec.ts --project=chromium`. Fix real defects as in Task 11.
+- [ ] **Step 3: Commit** — `test(e2e): signup-to-publish, unlocked studio, open paywall, BYOK`.
+
+### Task 13: CI e2e job
+
+**Files:** Modify `.github/workflows/ci.yml`.
+
+- [ ] **Step 1:** Add job `e2e` (needs `ci`): checkout, pnpm/node 20, `pnpm install --frozen-lockfile`, `supabase/setup-cli@v1`, `supabase start`, export local URL/keys from `supabase status -o env` into `$GITHUB_ENV` (map to `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`), set a throwaway `BYOK_ENCRYPTION_KEY` generated in-job (`openssl rand -hex 32`), `pnpm seed` + `npx tsx scripts/seed_test_users.ts`, `npx playwright install --with-deps chromium`, `pnpm build`, `npx playwright test --project=chromium --project=mobile`, upload `playwright-report` on failure. Also add `pnpm test:coverage` in place of `pnpm test:unit` in the `ci` job.
+- [ ] **Step 2: Verify locally** what can be: `npx supabase db reset` on a clean local DB applies every migration without error (this is the drift check the CI job will hit). Expected: success. If a migration fails, fix it (it would fail in production `db push` too) and ledger.
+- [ ] **Step 3: Commit** — `ci: run e2e against local Supabase`.
+
+### Task 14: Final verification
+
+- [ ] `pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build` — all pass.
+- [ ] `npx playwright test` (all projects) against `pnpm build && pnpm start` — all pass.
+- [ ] `grep -rn "checkout.razorpay.com" app components hooks` — only inside the unmounted hook.
+- [ ] Ledger final line; hand to whole-branch review. Do not push or open a PR (user holds PRs).
