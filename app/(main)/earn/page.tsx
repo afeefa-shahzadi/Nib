@@ -12,7 +12,6 @@ import { monthlyLeaderboard } from "@/actions/monetization"
 import {
   Coins,
   Heart,
-  Rocket,
   Layers,
   Megaphone,
   Flame,
@@ -47,19 +46,6 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Rocket className="size-5 text-primary" />,
-      title: "Boosts (author-paid)",
-      who: "Annotator",
-      payout: `30% of every ${fmt(20)}–${fmt(200)} boost`,
-      blurb:
-        "Authors pay to surface a piece. 30% of the boost flows to that piece's top annotators.",
-      details: [
-        "Authors pay ₹20–200 per boost",
-        "Platform retains 70% (covers placement + IP pool)",
-        "30% split across the piece's top annotators by upvotes",
-      ],
-    },
-    {
       icon: <Layers className="size-5 text-emerald-500" />,
       title: "Curator Collections",
       who: "Curator",
@@ -91,7 +77,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       who: "Reader",
       payout: `Up to 58 IP/day (≈ ${fmt(5.8)})`,
       blurb:
-        "Auto-tracked as you read, clap, annotate, follow, publish, reply, or boost.",
+        "Auto-tracked as you read, clap, annotate, follow, publish, or reply.",
       details: [
         "Reader quests cap at 25 IP/day",
         "Author quests cap at 33 IP/day",
@@ -220,7 +206,7 @@ export default function EarnPage() {
                   comes only from the streams below.
                 </li>
                 <li>
-                  · Tips, Boost shares, Curator splits, and Sponsored deals
+                  · Tips, Curator splits, and Sponsored deals
                   settle the moment the buyer&apos;s payment clears.
                 </li>
                 <li>
@@ -287,8 +273,8 @@ export default function EarnPage() {
               Start earning today.
             </h2>
             <p className="mt-4 text-muted-foreground">
-              Sign up free. Your first published piece is eligible for tips,
-              Boosts, and IP from day one.
+              Sign up free. Your first published piece is eligible for tips
+              and IP from day one.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link

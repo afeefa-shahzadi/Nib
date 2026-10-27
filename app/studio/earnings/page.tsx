@@ -101,7 +101,7 @@ export default function EarningsPage() {
       <header>
         <h1 className="font-display text-3xl">Earnings</h1>
         <p className="text-sm text-muted-foreground">
-          Tips, boost pool shares, sponsorships, and insight points.
+          Tips, sponsorships, and insight points.
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           <strong className="text-foreground">{IP_PER_RUPEE} Insight Points = ₹1.</strong>{" "}

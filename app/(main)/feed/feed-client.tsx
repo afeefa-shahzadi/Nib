@@ -127,7 +127,6 @@ export function FeedClient({
   const [sortBy, setSortBy] = useState<"recent" | "oldest" | "a-z">("recent")
   const [filterTags, setFilterTags] = useState<"all" | "tagged" | "untagged">("all")
   const [filterTime, setFilterTime] = useState<"any" | "today" | "week" | "month" | "year">("any")
-  const [filterQuality, setFilterQuality] = useState<"all" | "boosted">("all")
   const [hiddenPieces, setHiddenPieces] = useState<Set<string>>(new Set())
 
   useEffect(() => {
@@ -158,7 +157,6 @@ export function FeedClient({
 
     if (filterTags === "tagged") list = list.filter((p) => p.tags && p.tags.length > 0)
     if (filterTags === "untagged") list = list.filter((p) => !p.tags || p.tags.length === 0)
-    if (filterQuality === "boosted") list = list.filter((p) => p.boosted)
     
     if (filterTime !== "any") {
       const now = new Date().getTime()
@@ -207,15 +205,6 @@ export function FeedClient({
           <SelectItem value="week" className="text-xs">Past Week</SelectItem>
           <SelectItem value="month" className="text-xs">Past Month</SelectItem>
           <SelectItem value="year" className="text-xs">Past Year</SelectItem>
-        </SelectContent>
-      </Select>
-      <Select value={filterQuality} onValueChange={(v) => setFilterQuality(v as typeof filterQuality)}>
-        <SelectTrigger className="h-8 w-full text-xs md:w-32.5">
-          <SelectValue placeholder="Quality" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all" className="text-xs">All Pieces</SelectItem>
-          <SelectItem value="boosted" className="text-xs">Boosted Only</SelectItem>
         </SelectContent>
       </Select>
       <Select value={filterTags} onValueChange={(v) => setFilterTags(v as typeof filterTags)}>

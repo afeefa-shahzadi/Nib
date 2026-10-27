@@ -41,5 +41,4 @@ export const QUEST_LABELS: Record<string, string> = {
   follow_1: "Follow a new author",
   publish_1: "Publish 1 piece",
   reply_1: "Reply to a reader's annotation",
-  boost_1: "Boost a piece",
 }

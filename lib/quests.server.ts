@@ -11,8 +11,8 @@ import { createServiceRoleClient } from "@/lib/supabase/server"
 
 // Rebalanced so a dedicated reader+author can clear the ₹400 payout floor
 // in roughly 2–3 months of daily activity (≈58 IP/day max ≈ ₹5.8/day).
-// Funded by Studio subs, the 10% Free-tier fee on tips/boosts/sponsorships,
-// and the Boost pool — quests are a small slice of that, not the whole pie.
+// Funded by Studio subs, the 10% Free-tier fee on tips/sponsorships,
+// and the reader pool — quests are a small slice of that, not the whole pie.
 export const QUEST_POINTS = {
   // Reader quests — max 25 IP/day (≈ ₹2.5)
   read_3: 8,
@@ -22,7 +22,6 @@ export const QUEST_POINTS = {
   // Author quests — max 33 IP/day (≈ ₹3.3)
   publish_1: 20,
   reply_1: 8,
-  boost_1: 5,
 } as const
 
 export type QuestKey = keyof typeof QUEST_POINTS
@@ -33,7 +32,7 @@ export const READER_QUESTS: QuestKey[] = [
   "clap_5",
   "follow_1",
 ]
-export const AUTHOR_QUESTS: QuestKey[] = ["publish_1", "reply_1", "boost_1"]
+export const AUTHOR_QUESTS: QuestKey[] = ["publish_1", "reply_1"]
 
 function startOfTodayISO() {
   const t = new Date()
@@ -81,7 +80,7 @@ export async function tickQuest(userId: string, key: QuestKey) {
 export async function getQuestProgress(userId: string) {
   const supabase = await createServiceRoleClient()
   const today = startOfTodayISO()
-  const [reads, claps, follows, annots, publishes, todaysAnnotations, boosts] =
+  const [reads, claps, follows, annots, publishes, todaysAnnotations] =
     await Promise.all([
       supabase
         .from("telemetry_events")
@@ -115,12 +114,6 @@ export async function getQuestProgress(userId: string) {
         .select("content_object_id")
         .eq("user_id", userId)
         .gte("created_at", today),
-      supabase
-        .from("boosts")
-        .select("id")
-        .eq("author_id", userId)
-        .eq("status", "active")
-        .gte("created_at", today),
     ])
   const distinctReads = new Set((reads.data ?? []).map((r) => r.piece_id)).size
   const distinctClaps = new Set((claps.data ?? []).map((r) => r.piece_id)).size
@@ -150,7 +143,6 @@ export async function getQuestProgress(userId: string) {
       target: 1,
     },
     reply_1: { current: Math.min(replyOwn, 1), target: 1 },
-    boost_1: { current: Math.min((boosts.data ?? []).length, 1), target: 1 },
   }
 }
 

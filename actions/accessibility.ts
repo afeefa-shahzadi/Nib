@@ -25,11 +25,17 @@ function isOwnVerificationUrl(rawUrl: string, userId: string): boolean {
   return u.pathname.includes(`/verifications/${userId}/`)
 }
 
+// Parked (park/paid-features): AI auto-approval of medical flags is off for
+// launch. Flip to true only when the verification flow is rebuilt.
+const VERIFICATION_ENABLED = false
+
 export async function verifyDisabilityDocuments(args: {
   documentUrl: string
   photoUrl: string
   type: "visual" | "cognitive" | "hearing" | "motor"
 }) {
+  if (!VERIFICATION_ENABLED)
+    return { error: "Verification is not available right now." }
   const supabaseAdmin = await createAdminClient()
   const {
     data: { user },
