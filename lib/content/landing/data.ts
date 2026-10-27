@@ -57,7 +57,7 @@ export const FEATURE_BLOCKS = [
     icon: Shield,
     label: "Sovereignty",
     title: "Your audience is yours.",
-    body: "Direct payments. Custom domain on Studio plan. No algorithm between you and the readers you earned.",
+    body: "Direct payments. No algorithm between you and the readers you earned.",
   },
   {
     icon: Cpu,

@@ -9,8 +9,6 @@ export {
 } from "./monetization/quests"
 
 export {
-  createBoostOrder,
-  verifyBoostPayment,
   listActiveBoosts,
   togglePieceMonetization,
   getActiveSponsorships,
