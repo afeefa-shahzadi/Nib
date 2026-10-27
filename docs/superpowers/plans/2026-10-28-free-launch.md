@@ -284,3 +284,44 @@ Executed after Task 8, before Task 11 (so the route/flow e2e runs on fixed code)
 - [ ] **Step 3: Fix each at its root** (one shared function where callers share it).
 - [ ] **Step 4: Run** new tests + `pnpm test:unit` + `pnpm typecheck` + `pnpm lint` + the e2e. Expected: PASS.
 - [ ] **Step 5: Commit** — one commit per bug, `fix(<area>): …`.
+
+## Design pass and rebrand (spec §7)
+
+Execution order after Task 15: 16 → 17 → 18 → 19 → 20 → 21 → 22, then Tasks 11–14 (e2e/CI/final) so tests cover the final design. Every task: verify visually with Playwright screenshots at 375×812, 768×1024, 1280×800 in light and dark (save to `.superpowers/sdd/2026-10-28-free-launch/shots/task-N/`), and keep `pnpm test:unit`, `pnpm typecheck`, `pnpm lint` green. Reference critique + screenshots: `C:\Users\omkar\AppData\Local\Temp\claude\O--Projects-mycelium-next\9a942f39-44cf-4d15-af2f-0bb0470c0b5d\scratchpad\design-audit\`.
+
+### Task 16: Reader typography
+**Files:** `app/layout.tsx` (add `Source_Serif_4` as `--font-reading`), `app/globals.css` (token), `app/(main)/u/[handle]/[slug]/reader-client.tsx:~414`, `components/reader/text-blocks.tsx:~93`.
+- [ ] Failing e2e `tests/e2e/reader-typography.spec.ts` on `/u/creator_demo/the-shape-of-attention`: first body paragraph computed `font-family` contains "Source Serif"; width at most 720px at 1280 wide (68ch); `font-size` 20px at 1280 and 18px at 375; `line-height` about 1.6x; color equals the `--foreground` token (no /90); the aside is not beside the body below 1280 (moves under the article or into a drawer); no H2 identical to the title.
+- [ ] Implement; screenshots; commit `feat(reader): long-form typography — serif body, 68ch measure`.
+
+### Task 17: Light mode, rich-text basics, hairline
+**Files:** `app/providers.tsx` (mount existing `components/theme-provider.tsx`, `attribute="class"`, `defaultTheme="system"`), `app/globals.css:~114` (dark tokens under `.dark`, light under `:root`/`.light`), a theme toggle in `components/site-chrome.tsx` header and the reader, rich-text CSS for lists/links (plain CSS scoped to the rich-text container; ruling: no `@tailwindcss/typography` dependency for two rules), define `.hairline`/`.hairline-b` or replace usages (`components/**/role-step.tsx:27`).
+- [ ] Failing e2e: with `colorScheme: "light"` the `body` background is light and differs from dark; toggle switches and persists across reload; a rich-text `<ul>` has `list-style-type: disc`, `<ol>` decimal; body links have `text-decoration-line: underline`; login role cards have a visible border.
+- [ ] Implement; check AA contrast for text/muted/primary in light; screenshots; commit.
+
+### Task 18: Reader chrome and mobile ergonomics
+**Files:** `components/subscribe-modal.tsx:46-47,80,114`, reader action bar in `reader-client.tsx`, the mode tabs component.
+- [ ] Failing e2e: modal not visible after 3s idle at top; visible after scrolling past 60% of the article; not shown again in the same session (sessionStorage wrapped in try/catch); styled with `bg-popover` + default `Button`. Above the body at most: mode segmented control + Save + Share + "More" menu — Listen, Responses, ELI5, Repost, Report live in More. At 375px every interactive element in the reader header is at least 44px tall; no visible text under 12px.
+- [ ] Implement; screenshots; commit.
+
+### Task 19: Composer at 375px and toolbar
+**Files:** composer shell (`components/composer/mycelium-composer.tsx`), `components/composer/inspector-pane.tsx:81,126,140`, outline pane, `hooks/use-composer-tour.ts:24`.
+- [ ] Failing e2e (as test_studio, on a draft): at 375×812 outline and inspector don't overlap the editor (each a Sheet opened by a button, closed by default); title wraps (`scrollWidth <= clientWidth`); at 1280 the top bar shows at most 6 visible actions plus a "More" menu containing Heatmap, Minimap, Archive, Schedule; checkboxes use the theme (shadcn `Checkbox` or `accent-color: var(--primary)`); tour copy has no emoji.
+- [ ] Implement; screenshots; commit.
+
+### Task 20: Palette discipline
+**Files:** `app/globals.css` (add `--note`, `--warn`, `--info` + foregrounds for both themes; dark L about 0.75, C at most 0.08; matching light values), every file with raw hue utilities (grep: `(text|bg|border|ring|fill|stroke)-(amber|rose|blue|zinc|red|green|yellow|orange|purple|pink|sky|emerald|teal|indigo|violet|cyan|lime|fuchsia|slate|gray|neutral|stone)-[0-9]{2,3}` over app/ and components/).
+- [ ] Failing unit test `tests/unit/palette.test.ts`: runs that scan over app/ and components/ and asserts zero matches (an allowlist file for unavoidable cases, each entry with a reason).
+- [ ] Replace with tokens (`text-muted-foreground`, `text-primary`, the new semantic tokens); screenshots; commit.
+
+### Task 21: Rebrand to Nib
+**Files:** create `lib/brand.ts` (`BRAND_NAME = "Nib"`, `BRAND_TAGLINE`, `CONTACT_EMAIL` from `process.env.CONTACT_EMAIL ?? ""` plus a public variant only if a client component needs it, `SITE_URL` from `NEXT_PUBLIC_APP_URL`); create `components/brand/nib-mark.tsx` (the chosen two-tines SVG in `currentColor`, decorative `aria-hidden` with a labelled wrapper link); `app/icon.svg` + `app/apple-icon.png` from the mark (replace `app/favicon.ico`); every user-visible "Mycelium" string (about 180 hits: grep `Mycelium` and `mycelium\.(app|com|social)` over app components lib actions); `lib/email.ts:39` EMAIL_FROM default → `CONTACT_EMAIL`; legal/privacy contacts (`lib/content/terms/data.ts:65`, `lib/content/privacy/data.ts:49`) → `CONTACT_EMAIL`; `app/api/contact/route.ts` recipient → `CONTACT_EMAIL`; `components/site-chrome.tsx:86,225` logo (no glow); header nav cut to Read, Write, Pricing, Docs (About, Leaderboard, Earn move to footer); accent token (value per user decision — ledger it); blog seed constants in `scripts/seed_official_blog.ts` (brand Nib, handle `nib`).
+- Ruling baked in: code identifiers (`MyceliumComposer`, file names) and stored-data keys/prefixes (`MYCELIUM_UNSUB__`, `mycelium_exercise_`) stay unless user-visible.
+- [ ] Failing unit test `tests/unit/brand.test.ts`: scanning user-facing sources (app, components, lib/content) for `Mycelium` returns only allowlisted identifier hits; no `mycelium.app|mycelium.com|mycelium.social` anywhere in app/components/lib/actions; terms/privacy contact equals `CONTACT_EMAIL` when set.
+- [ ] Failing e2e: `/` title contains "Nib"; header shows the mark SVG + "nib"; `/icon.svg` returns 200 `image/svg+xml`.
+- [ ] Implement; add `CONTACT_EMAIL=` (no real value) to `.env.example`; screenshots; commit (several focused commits fine).
+
+### Task 22: Marketing home and docs de-templating
+**Files:** `app/page.tsx` + `lib/content/landing/data.ts`, the stat trio on `app/(marketing)/docs/page.tsx`, `app/(marketing)/product/page.tsx`, `app/(marketing)/about/page.tsx`.
+- [ ] Failing e2e: `/` above the fold contains a real article excerpt (title + at least 2 serif paragraphs, styled identically to the reader) and a primary "Start writing" CTA; at most one uppercase tracked eyebrow label per page (`text-transform: uppercase` with letter-spacing at least 0.1em); no icon-card grid (no section with 6+ sibling cards each holding an svg icon + heading).
+- [ ] Implement with honest copy (no fabricated stats or testimonials; ruling: remove quote cards unless real); screenshots at all sizes; commit.

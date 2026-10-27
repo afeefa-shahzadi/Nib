@@ -200,3 +200,15 @@ Razorpay subscription paths listed in Non-goals before taking money.
   messaging in studio tiers UI and the plans blog post.
 - Drifted local DB vs migrations: e2e in CI runs on a fresh `supabase start`,
   which exposes migration gaps before production.
+
+## 7. Addendum (2026-10-28): design pass and Nib rebrand
+
+Approved in chat after a design critique (scores: reader 4, composer 4, mobile 4, light mode 3, AI-look 4 out of 10).
+
+- Rebrand: product name **Nib**. Mark = "two tines" (two triangles split by one slit, meeting at the point), single colour `currentColor`, no glow. Wordmark lowercase "nib" in Fraunces. Site URL from `NEXT_PUBLIC_APP_URL` (vercel.app until a domain is bought). Contact/legal/privacy/sender email from one env var `CONTACT_EMAIL` (no hardcoded third-party domains). Accent colour: user decision (ink-blue or oxblood vs current teal).
+- Reader: body text in a serif (Source Serif 4 via next/font), 68ch measure, 20px/1.6 desktop, 18px/1.6 mobile, full-contrast text; aside only at xl; no duplicate title.
+- Light mode works (system default + toggle); rich-text lists show bullets/numbers, body links underlined.
+- Subscribe modal only after 60% scroll, once per session. Reader actions collapse to Save, Share, More; mode switch is one segmented control. Mobile tap targets at least 44px; labels at least 12px.
+- Composer usable at 375px (outline/inspector as sheets below lg); top bar at most 6 visible actions, rest in More; themed checkboxes; title wraps; no emoji in UI copy.
+- No raw Tailwind hue utilities in app UI; semantic tokens instead.
+- Marketing home leads with a real rendered article; at most one eyebrow label per page; no stat-trio/icon-grid template blocks.

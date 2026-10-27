@@ -124,7 +124,8 @@ export async function importMarkdown(args: { data?: any } = {}) {
       if (h) {
         rows.push({
           type: "heading",
-          content: { text: h[2], level: h[1].length },
+          // Editor supports only H2/H3 (the title is the H1): clamp # -> 2, #### and deeper -> 3.
+          content: { text: h[2], level: Math.min(3, Math.max(2, h[1].length)) },
         })
         return
       }
