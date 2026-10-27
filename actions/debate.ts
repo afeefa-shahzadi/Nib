@@ -52,6 +52,19 @@ async function canAccessRoom(
       .maybeSingle()
     return !!data
   }
+  if (room.access_mode === "members" && room.created_by) {
+    // Rooms are only opened by the piece's author, so created_by is the author.
+    if (isLaunchFree()) return true
+    const { data } = await supabase
+      .from("memberships")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("author_id", room.created_by)
+      .eq("status", "active")
+      .limit(1)
+      .maybeSingle()
+    return !!data
+  }
   return false
 }
 
