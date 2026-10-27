@@ -4,6 +4,7 @@ import { Lock } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import DOMPurify from "isomorphic-dompurify"
+import { resolveBlockForMode } from "@/lib/reader-variants"
 import {
   HeadingBlock,
   ParagraphBlock,
@@ -280,7 +281,7 @@ export function ReaderBody({
                   ? "pointer-events-none blur-xs opacity-40 select-none transition-all duration-500" 
                   : ""
             }>
-              <BlockView block={b} />
+              <BlockView block={resolveBlockForMode(b, mode)} />
               {b.sources && b.sources.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-foreground/60 select-none">
                   {b.sources.map((s, idx) => (
