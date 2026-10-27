@@ -81,4 +81,34 @@ test.describe("waitlist", () => {
     await page.waitForTimeout(1500)
     expect(hits).toEqual([])
   })
+  async function login(page: Page, role: RegExp, email: string) {
+    await page.goto("/login")
+    await page.getByRole("button", { name: role }).click()
+    await page.getByLabel("Email").fill(email)
+    await page.getByLabel("Password").fill("TestPassword123!")
+    await page.getByRole("button", { name: "Sign in", exact: true }).click()
+    await page.waitForURL((u) => !u.pathname.startsWith("/login"))
+  }
+
+  test("admin sees waitlist counts", async ({ page }) => {
+    const email = `e2e+admin${Date.now()}@example.com`
+    await page.goto("/pricing")
+    await article(page, "Studio").getByRole("button", { name: "Join waitlist" }).click()
+    await page.getByLabel("Email").fill(email)
+    await page.getByRole("button", { name: "Submit" }).click()
+    await expect(page.getByText("You're on the list")).toBeVisible()
+    await login(page, /I.m an author/, "test_studio@example.com")
+    await page.goto("/admin/waitlist")
+    await expect(page.getByRole("heading", { name: "Waitlist", exact: true })).toBeVisible()
+    const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "studio", exact: true }) })
+    await expect(card).toBeVisible()
+    expect(Number(await card.getByTestId("waitlist-count").innerText())).toBeGreaterThanOrEqual(1)
+    await expect(card.getByText(email)).toBeVisible()
+  })
+
+  test("non-admin redirected", async ({ page }) => {
+    await login(page, /I'm a reader/, "test_reader@example.com")
+    await page.goto("/admin/waitlist")
+    await expect(page).toHaveURL(/\/$/)
+  })
 })
