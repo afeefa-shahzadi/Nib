@@ -1,5 +1,6 @@
 "use client"
 
+import { byokProviders } from "@/lib/ai-providers"
 import Image from "next/image"
 import { useQuery } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
@@ -496,13 +497,11 @@ export default function SettingsPage() {
                   <SelectValue placeholder="Select a provider" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="mistral">Mistral AI</SelectItem>
-                  <SelectItem value="openai">OpenAI</SelectItem>
-                  <SelectItem value="anthropic">Anthropic</SelectItem>
-                  <SelectItem value="google">Google Gemini</SelectItem>
-                  <SelectItem value="openrouter">OpenRouter</SelectItem>
-                  <SelectItem value="ollama">Ollama (Local)</SelectItem>
-                  <SelectItem value="nvidia">NVIDIA NIM</SelectItem>
+                  {byokProviders().map((p) => (
+                    <SelectItem key={p.value} value={p.value}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
 

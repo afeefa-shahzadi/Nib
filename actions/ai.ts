@@ -15,6 +15,7 @@ import {
   AI_MAX_INPUT_CHARS,
 } from "@/lib/ai-limits"
 import { decryptSecret } from "@/lib/crypto"
+import { ollamaAvailable, OLLAMA_LOCAL_ONLY } from "@/lib/ai-providers"
 
 const DEFAULT_MODEL = "mistral-small-latest"
 
@@ -43,6 +44,7 @@ async function callAI(
   }
 ) {
   const provider = options?.provider || "mistral"
+  if (provider === "ollama" && !ollamaAvailable()) throw new Error(OLLAMA_LOCAL_ONLY)
   const modelName = options?.model || ""
   const key = options?.apiKey || process.env.MISTRAL_API_KEY
 
