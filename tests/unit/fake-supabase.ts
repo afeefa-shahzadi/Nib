@@ -8,19 +8,21 @@
 
 export type ResolveCtx = {
   table: string
-  op: "select" | "insert" | "update" | "delete"
+  op: "select" | "insert" | "update" | "delete" | "upsert"
   filters: [string, any][] // every .eq(col,val) seen on this chain
   payload: any // rows for insert, values for update
 }
 export type Result = { data?: any; error?: any }
 export type FakeCall =
   | { table: string; op: "insert"; rows: any }
+  | { table: string; op: "upsert"; rows: any; opts: any }
   | { table: string; op: "update"; vals: any; filters: [string, any][] }
   | { table: string; op: "delete"; filters: [string, any][] }
 
 export function makeFakeClient(
   resolve: (ctx: ResolveCtx) => Result,
-  userId: string | null = "u1"
+  userId: string | null = "u1",
+  email?: string
 ) {
   const calls: FakeCall[] = []
 
@@ -51,6 +53,12 @@ export function makeFakeClient(
         state.op = "insert"
         state.payload = rows
         calls.push({ table, op: "insert", rows })
+        return stub
+      },
+      upsert: (rows: any, opts: any) => {
+        state.op = "upsert"
+        state.payload = rows
+        calls.push({ table, op: "upsert", rows, opts })
         return stub
       },
       update: (vals: any) => {
@@ -87,7 +95,7 @@ export function makeFakeClient(
   return {
     from,
     rpc: async () => ({ error: null }),
-    auth: { getUser: async () => ({ data: { user: userId ? { id: userId } : null } }) },
+    auth: { getUser: async () => ({ data: { user: userId ? { id: userId, email } : null } }) },
     calls,
   }
 }
