@@ -3,6 +3,7 @@
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { getTier, tierChanged, streakRestoreCost } from "@/lib/tier"
+import { isLaunchFree } from "@/lib/plan"
 
 // Grace window: 47 hours (same-day + next day, like Snapchat)
 const RESTORE_WINDOW_HOURS = 47
@@ -220,7 +221,7 @@ export async function consumeListeningCredit() {
 
   const currentCredits = profile?.credits ?? 0
 
-  if (profile?.disability_visual === true) {
+  if (profile?.disability_visual === true || isLaunchFree()) {
     return {
       success: true as const,
       remainingCredits: currentCredits,

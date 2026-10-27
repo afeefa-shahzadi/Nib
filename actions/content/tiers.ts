@@ -2,6 +2,7 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext, MembershipTier } from "@/lib/types/actions"
+import { hasStudioAccess } from "@/lib/plan"
 
 // ---------- CREATOR: tiers ----------
 export async function listMyTiers() {
@@ -61,7 +62,7 @@ export async function createTier(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
-    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+    if (!hasStudioAccess(profile?.plan)) {
       throw new Error("This feature requires the Studio or Organizations plan.")
     }
 
@@ -121,7 +122,7 @@ export async function updateTier(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
-    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+    if (!hasStudioAccess(profile?.plan)) {
       throw new Error("This feature requires the Studio or Organizations plan.")
     }
 
@@ -170,7 +171,7 @@ export async function deleteTier(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
-    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+    if (!hasStudioAccess(profile?.plan)) {
       throw new Error("This feature requires the Studio or Organizations plan.")
     }
 

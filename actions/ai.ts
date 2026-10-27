@@ -9,6 +9,7 @@ import { createMistral } from "@ai-sdk/mistral"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import {
   aiDailyTokenLimit,
+  aiPlanForLimit,
   AI_TOKEN_WINDOW_SECONDS,
   AI_MAX_OUTPUT_TOKENS,
   AI_MAX_INPUT_CHARS,
@@ -153,7 +154,7 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
-  const aiLimit = aiDailyTokenLimit(profile?.plan)
+  const aiLimit = aiDailyTokenLimit(aiPlanForLimit(profile?.plan))
 
   if (!apiKey && provider !== "ollama") {
     if (aiLimit <= 0)
@@ -263,7 +264,7 @@ export async function suggestPieceMeta(_args: { data?: any } = {}) {
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
-  const aiLimit = aiDailyTokenLimit(profile?.plan)
+  const aiLimit = aiDailyTokenLimit(aiPlanForLimit(profile?.plan))
 
   if (!apiKey && provider !== "ollama") {
     if (aiLimit <= 0)
@@ -354,7 +355,7 @@ export async function suggestCounterThesis(_args: { data?: any } = {}) {
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
-  const aiLimit = aiDailyTokenLimit(profile?.plan)
+  const aiLimit = aiDailyTokenLimit(aiPlanForLimit(profile?.plan))
 
   if (!apiKey && provider !== "ollama") {
     if (aiLimit <= 0)

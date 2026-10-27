@@ -2,6 +2,7 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { hasStudioAccess } from "@/lib/plan"
 import { SupabaseClient } from "@supabase/supabase-js"
 
 async function assertBundleOwner(
@@ -65,7 +66,7 @@ export async function createBundle(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
-    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+    if (!hasStudioAccess(profile?.plan)) {
       throw new Error("This feature requires the Studio or Organizations plan.")
     }
 
@@ -122,7 +123,7 @@ export async function deleteBundle(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
-    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+    if (!hasStudioAccess(profile?.plan)) {
       throw new Error("This feature requires the Studio or Organizations plan.")
     }
 
@@ -167,7 +168,7 @@ export async function updateBundle(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
-    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+    if (!hasStudioAccess(profile?.plan)) {
       throw new Error("This feature requires the Studio or Organizations plan.")
     }
 

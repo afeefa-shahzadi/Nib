@@ -2,6 +2,7 @@
 "use server"
 import { createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { hasStudioAccess } from "@/lib/plan"
 import { CO_COLS } from "../../helpers"
 
 // ---------- CREATOR: list own pieces ----------
@@ -126,7 +127,7 @@ export async function getStudioStats(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
-    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+    if (!hasStudioAccess(profile?.plan)) {
       return null
     }
 

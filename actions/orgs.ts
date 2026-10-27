@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath, unstable_noStore as noStore } from "next/cache"
 import { createClient } from "@supabase/supabase-js"
 import { ActionContext } from "@/lib/types/actions"
+import { hasOrgAccess } from "@/lib/plan"
 
 const slugify = (s: string) =>
   s
@@ -78,7 +79,7 @@ export async function createOrg(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
-    if (profile?.plan !== "org") {
+    if (!hasOrgAccess(profile?.plan)) {
       throw new Error("This feature requires the Organizations plan.")
     }
 
