@@ -3,41 +3,7 @@ import { NextResponse } from "next/server"
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { hasStudioAccess } from "@/lib/plan"
 import JSZip from "jszip"
-
-function blocksToMarkdown(
-  title: string,
-  blocks: {
-    type: string
-    position?: number
-    content?: { text?: string; url?: string }
-  }[]
-) {
-  const sorted = [...blocks].sort(
-    (a, b) => (a.position || 0) - (b.position || 0)
-  )
-  let md = `# ${title}\n\n`
-  for (const b of sorted) {
-    const text = b.content?.text || ""
-    switch (b.type) {
-      case "heading":
-        md += `## ${text}\n\n`
-        break
-      case "quote":
-        md += `> ${text}\n\n`
-        break
-      case "code":
-        md += `\`\`\`\n${text}\n\`\`\`\n\n`
-        break
-      case "image":
-        md += `![${text}](${b.content?.url || ""})\n\n`
-        break
-      default:
-        if (text) md += `${text}\n\n`
-        break
-    }
-  }
-  return md
-}
+import { blocksToMarkdown } from "@/lib/export/markdown"
 
 export async function GET() {
   const supabase = await createClient()
@@ -116,11 +82,7 @@ export async function GET() {
       for (const piece of contentObjects) {
         const pieceBlocks = blocks.filter(
           (b) => b.content_object_id === piece.id
-        ) as {
-          type: string
-          position?: number
-          content?: { text?: string; url?: string }
-        }[]
+        ) as Parameters<typeof blocksToMarkdown>[1]
         const mdContent = blocksToMarkdown(piece.title, pieceBlocks)
         const filename = `${piece.slug || piece.id}.md`
         mdFolder.file(filename, mdContent)
