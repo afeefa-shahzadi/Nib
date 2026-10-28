@@ -11,7 +11,23 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet"
-import { Menu } from "lucide-react"
+import { Menu, Moon, Sun } from "lucide-react"
+import { useTheme } from "next-themes"
+
+function ThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme()
+  return (
+    <Button
+      size="icon"
+      variant="ghost"
+      aria-label="Toggle theme"
+      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+    >
+      <Sun className="hidden size-4 dark:block" />
+      <Moon className="size-4 dark:hidden" />
+    </Button>
+  )
+}
 
 function TwitterIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -98,6 +114,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           <Button
             size="icon"
             variant="ghost"

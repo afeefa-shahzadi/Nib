@@ -61,58 +61,14 @@
   --max-width-350: 87.5rem;
 }
 
-/* DARK is the default theme (warm charcoal). */
+/*
+ * LIGHT theme (warm paper) is the :root base; .dark above overrides it.
+ * ACCENT tokens (primary, ring, sidebar-primary/ring, chart-1) are grouped at the end of each block
+ * so a [data-accent] layer can override them in one place.
+ */
 :root {
   --radius: 0.5rem;
 
-  --background: oklch(0.18 0.012 60);
-  --foreground: oklch(0.96 0.005 80);
-  --surface: oklch(0.215 0.013 60);
-  --surface-elevated: oklch(0.245 0.013 60);
-  --ink-soft: oklch(0.78 0.008 70);
-
-  --card: oklch(0.215 0.013 60);
-  --card-foreground: oklch(0.96 0.005 80);
-  --popover: oklch(0.22 0.013 60);
-  --popover-foreground: oklch(0.96 0.005 80);
-
-  --primary: oklch(0.74 0.11 190);
-  --primary-foreground: oklch(0.16 0.012 60);
-
-  --secondary: oklch(0.27 0.013 60);
-  --secondary-foreground: oklch(0.96 0.005 80);
-
-  --muted: oklch(0.245 0.013 60);
-  --muted-foreground: oklch(0.68 0.012 70);
-
-  --accent: oklch(0.27 0.02 190);
-  --accent-foreground: oklch(0.96 0.005 80);
-
-  --destructive: oklch(0.62 0.18 25);
-  --destructive-foreground: oklch(0.98 0.005 80);
-
-  --border: oklch(0.30 0.012 60);
-  --rule: oklch(0.30 0.012 60);
-  --input: oklch(0.28 0.012 60);
-  --ring: oklch(0.74 0.11 190);
-
-  --chart-1: oklch(0.74 0.11 190);
-  --chart-2: oklch(0.70 0.08 240);
-  --chart-3: oklch(0.62 0.10 300);
-  --chart-4: oklch(0.78 0.10 80);
-  --chart-5: oklch(0.66 0.14 30);
-
-  --sidebar: oklch(0.20 0.013 60);
-  --sidebar-foreground: oklch(0.92 0.006 80);
-  --sidebar-primary: oklch(0.74 0.11 190);
-  --sidebar-primary-foreground: oklch(0.16 0.012 60);
-  --sidebar-accent: oklch(0.255 0.013 60);
-  --sidebar-accent-foreground: oklch(0.96 0.005 80);
-  --sidebar-border: oklch(0.28 0.012 60);
-  --sidebar-ring: oklch(0.74 0.11 190);
-}
-
-.light {
   --background: oklch(0.97 0.012 80);
   --foreground: oklch(0.22 0.012 60);
   --surface: oklch(0.945 0.014 80);
@@ -124,7 +80,6 @@
   --popover: oklch(0.97 0.012 80);
   --popover-foreground: oklch(0.22 0.012 60);
 
-  --primary: oklch(0.52 0.10 190);
   --primary-foreground: oklch(0.98 0.005 80);
 
   --secondary: oklch(0.92 0.014 80);
@@ -142,7 +97,76 @@
   --border: oklch(0.86 0.012 80);
   --rule: oklch(0.86 0.012 80);
   --input: oklch(0.88 0.012 80);
+
+  --chart-2: oklch(0.50 0.09 240);
+  --chart-3: oklch(0.48 0.11 300);
+  --chart-4: oklch(0.58 0.11 80);
+  --chart-5: oklch(0.55 0.15 30);
+
+  --sidebar: oklch(0.95 0.013 80);
+  --sidebar-foreground: oklch(0.22 0.012 60);
+  --sidebar-primary-foreground: oklch(0.98 0.005 80);
+  --sidebar-accent: oklch(0.92 0.014 80);
+  --sidebar-accent-foreground: oklch(0.22 0.012 60);
+  --sidebar-border: oklch(0.86 0.012 80);
+
+  /* ACCENT */
+  --primary: oklch(0.52 0.10 190);
   --ring: oklch(0.52 0.10 190);
+  --chart-1: oklch(0.52 0.10 190);
+  --sidebar-primary: oklch(0.52 0.10 190);
+  --sidebar-ring: oklch(0.52 0.10 190);
+}
+
+/* Dark theme (warm charcoal): next-themes sets .dark on <html>. */
+.dark {
+  --background: oklch(0.18 0.012 60);
+  --foreground: oklch(0.96 0.005 80);
+  --surface: oklch(0.215 0.013 60);
+  --surface-elevated: oklch(0.245 0.013 60);
+  --ink-soft: oklch(0.78 0.008 70);
+
+  --card: oklch(0.215 0.013 60);
+  --card-foreground: oklch(0.96 0.005 80);
+  --popover: oklch(0.22 0.013 60);
+  --popover-foreground: oklch(0.96 0.005 80);
+
+  --primary-foreground: oklch(0.16 0.012 60);
+
+  --secondary: oklch(0.27 0.013 60);
+  --secondary-foreground: oklch(0.96 0.005 80);
+
+  --muted: oklch(0.245 0.013 60);
+  --muted-foreground: oklch(0.68 0.012 70);
+
+  --accent: oklch(0.27 0.02 190);
+  --accent-foreground: oklch(0.96 0.005 80);
+
+  --destructive: oklch(0.62 0.18 25);
+  --destructive-foreground: oklch(0.98 0.005 80);
+
+  --border: oklch(0.30 0.012 60);
+  --rule: oklch(0.30 0.012 60);
+  --input: oklch(0.28 0.012 60);
+
+  --chart-2: oklch(0.70 0.08 240);
+  --chart-3: oklch(0.62 0.10 300);
+  --chart-4: oklch(0.78 0.10 80);
+  --chart-5: oklch(0.66 0.14 30);
+
+  --sidebar: oklch(0.20 0.013 60);
+  --sidebar-foreground: oklch(0.92 0.006 80);
+  --sidebar-primary-foreground: oklch(0.16 0.012 60);
+  --sidebar-accent: oklch(0.255 0.013 60);
+  --sidebar-accent-foreground: oklch(0.96 0.005 80);
+  --sidebar-border: oklch(0.28 0.012 60);
+
+  /* ACCENT */
+  --primary: oklch(0.74 0.11 190);
+  --ring: oklch(0.74 0.11 190);
+  --chart-1: oklch(0.74 0.11 190);
+  --sidebar-primary: oklch(0.74 0.11 190);
+  --sidebar-ring: oklch(0.74 0.11 190);
 }
 
 @layer base {
@@ -200,12 +224,22 @@
   }
 }
 
+/* Rich text: Tailwind preflight strips list markers and link styling; restore them (no typography plugin). */
+@layer components {
+  .prose ul { list-style-type: disc; padding-left: 1.5em; }
+  .prose ol { list-style-type: decimal; padding-left: 1.5em; }
+  .prose a { text-decoration-line: underline; text-underline-offset: 3px; }
+}
+
 @layer utilities {
   .surface {
     background-color: var(--color-surface);
   }
   .surface-elevated {
     background-color: var(--color-surface-elevated);
+  }
+  .hairline {
+    border: 1px solid var(--color-rule);
   }
   .hairline-b {
     border-bottom: 1px solid var(--color-rule);
