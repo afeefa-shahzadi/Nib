@@ -13,7 +13,10 @@ export function safeRedirect(
   if (!raw) return fallback
   try {
     const u = new URL(raw, origin)
-    return u.origin === origin ? u.pathname + u.search + u.hash : fallback
+    const out = u.pathname + u.search + u.hash
+    // Dot-segments normalize `/.//evil.com` to the pathname `//evil.com`,
+    // which the browser then reads as protocol-relative.
+    return u.origin === origin && !out.startsWith("//") ? out : fallback
   } catch {
     return fallback
   }

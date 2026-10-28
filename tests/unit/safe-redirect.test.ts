@@ -14,7 +14,7 @@ test("works without a real origin (SSR) for relative paths", () => {
 })
 
 test("anything that resolves off-origin falls back", () => {
-  for (const raw of ["//evil.com", "/\\evil.com", "\\\\evil.com", "https://evil.com/x", "javascript:alert(1)", ""]) {
+  for (const raw of ["//evil.com", "/\\evil.com", "/.//evil.com", "/..//evil.com", "/%2e//evil.com", "\\\\evil.com", "https://evil.com/x", "javascript:alert(1)", ""]) {
     assert.equal(safeRedirect(raw, ORIGIN, "/studio"), "/studio", raw)
   }
 })
