@@ -98,7 +98,7 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
             </button>
           )}
 
-          {!isPreview && isRunnable && runEnabled && (
+          {!isPreview && isRunnable && !web && runEnabled && (
             <button
               onClick={handleRun}
               disabled={isRunning || !activeFile?.content.trim()}

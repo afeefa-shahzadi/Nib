@@ -352,7 +352,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
           </Button>
 
-          {isRunnable && runEnabled && (
+          {isRunnable && !web && runEnabled && (
             <Button
               size="sm"
               variant="secondary"
@@ -379,6 +379,11 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
       </div>
 
       {web && showPreview && <CodePreview files={files} />}
+      {web && files.some((f) => /(^|\.)(javascript|js|jsx)$/.test((f.lang || f.name).toLowerCase())) && (
+        <p className="px-3 py-1.5 text-[11px] text-muted-foreground">
+          JS in this block runs inside the preview page. To run Node JS, put it in its own block.
+        </p>
+      )}
 
       <div className="relative bg-[#1e1e1e] min-h-37.5 text-[#d4d4d4] font-mono text-[13px]">
         <Editor
