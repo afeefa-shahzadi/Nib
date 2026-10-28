@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Studio Flows', () => {
   test('unauthenticated users are redirected from /studio to /login', async ({ page }) => {
     await page.goto('/studio');
-    await expect(page).toHaveURL(/.*\/auth\/login/);
+    await expect(page).toHaveURL(/\/login\?redirect=%2Fstudio/);
   });
 
   // These tests assume the user is authenticated, which would require

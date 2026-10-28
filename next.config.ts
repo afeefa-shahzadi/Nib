@@ -1,6 +1,9 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
+  // No htmlLimitedBots override: Next's default bot list (Googlebot, Bingbot, LinkedInBot, WhatsApp,
+  // Chrome-Lighthouse...) already gets blocking metadata; everyone else streams it (no TTFB cost).
+  // Lighthouse 12 no longer sends "Chrome-Lighthouse", so scripts/lighthouse-audit.mjs adds it to its UA.
   // Blocking (non-streamed) metadata for every UA: streamed <meta> lands in <body>, which
   // Lighthouse and non-listed unfurlers (LinkedIn, WhatsApp, Discord) do not read.
   htmlLimitedBots: /.*/,

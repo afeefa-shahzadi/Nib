@@ -5,6 +5,8 @@ import { admin, fillLogin, createTestUser } from "./helpers"
 
 // Task 18: reader action bar + subscribe modal.
 const PIECE = "/u/creator_demo/the-shape-of-attention"
+// Mode switcher only renders when a piece has per-mode content (Task 27); creator_demo has none.
+const MODE_PIECE = "/u/nib/welcome"
 const SHOTS = ".superpowers/sdd/2026-10-28-free-launch/shots/task-18"
 const MORE_ITEMS = [/^Listen$/, /Listen settings/, /Responses/, /ELI5/, /Repost/, /Report/]
 
@@ -34,7 +36,7 @@ for (const [w, h] of [
     await page.setViewportSize({ width: w, height: h })
     await page.emulateMedia({ colorScheme: "dark" })
     await suppressSubscribeModal(page)
-    await page.goto(PIECE)
+    await page.goto(MODE_PIECE)
     await dismissCookies(page)
     await expect(bar(page)).toBeVisible()
 
@@ -147,7 +149,7 @@ test("at 375px the mode menu picks a mode", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.emulateMedia({ colorScheme: "dark" })
   await suppressSubscribeModal(page)
-  await page.goto(PIECE)
+  await page.goto(MODE_PIECE)
   await dismissCookies(page)
   const trigger = bar(page).getByRole("button", { name: "Reading mode: standard" })
   const box = await trigger.boundingBox()
@@ -167,7 +169,7 @@ test("at 375px the mode menu picks a mode", async ({ page }) => {
 test("at 640px phones still get the mode menu (chips start at md)", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 900 })
   await suppressSubscribeModal(page)
-  await page.goto(PIECE)
+  await page.goto(MODE_PIECE)
   await dismissCookies(page)
   await expect(bar(page).getByRole("button", { name: "Reading mode: standard" })).toBeVisible()
   await expect(bar(page).getByRole("radiogroup", { name: "Reading mode" })).toBeHidden()
@@ -214,7 +216,7 @@ test("Listen from More shows a Stop button in the bar that stops playback", asyn
 test("at 768px the segmented control switches mode", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 })
   await suppressSubscribeModal(page)
-  await page.goto(PIECE)
+  await page.goto(MODE_PIECE)
   await dismissCookies(page)
   const group = bar(page).getByRole("radiogroup", { name: "Reading mode" })
   await expect(group.getByRole("radio", { name: "standard" })).toHaveAttribute("aria-checked", "true")
