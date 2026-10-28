@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { generateText, embed, type ModelMessage } from "ai"
 import { createOpenAI } from "@ai-sdk/openai"
 import { createAnthropic } from "@ai-sdk/anthropic"
@@ -150,7 +150,7 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const {
     data: { user },
-  } = await supabaseAdmin.auth.getUser()
+  } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   const profile = await getByokProfile(user.id)
@@ -257,10 +257,9 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
 }
 
 export async function suggestPieceMeta(_args: { data?: any } = {}) {
-  const supabaseAdmin = await createAdminClient()
   const {
     data: { user },
-  } = await supabaseAdmin.auth.getUser()
+  } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   const profile = await getByokProfile(user.id)
@@ -348,10 +347,9 @@ export async function suggestPieceMeta(_args: { data?: any } = {}) {
 }
 
 export async function suggestCounterThesis(_args: { data?: any } = {}) {
-  const supabaseAdmin = await createAdminClient()
   const {
     data: { user },
-  } = await supabaseAdmin.auth.getUser()
+  } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   const profile = await getByokProfile(user.id)
@@ -424,7 +422,7 @@ export async function suggestCounterThesis(_args: { data?: any } = {}) {
 
 export async function calculateGraphCentrality(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: { user } } = await supabaseAdmin.auth.getUser()
+  const { data: { user } } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   const __handler = async ({ data }: { data: { pieceId: string, blocksText: string } }) => {
@@ -459,7 +457,7 @@ export async function calculateGraphCentrality(_args: { data?: any } = {}) {
 
 export async function suggestAutoLinks(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: { user } } = await supabaseAdmin.auth.getUser()
+  const { data: { user } } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   const __handler = async ({ data }: { data: { pieceId: string, blocksText: string } }) => {
@@ -519,7 +517,7 @@ export async function suggestAutoLinks(_args: { data?: any } = {}) {
 
 export async function suggestBundleCuration(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: { user } } = await supabaseAdmin.auth.getUser()
+  const { data: { user } } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   const __handler = async ({ data }: { data: { topic: string } }) => {

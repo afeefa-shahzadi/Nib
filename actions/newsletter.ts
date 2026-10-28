@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { render } from "react-email"
 import nodemailer from "nodemailer"
 import { MyceliumDispatchEmail } from "@/emails/mycelium-dispatch"
@@ -16,7 +16,7 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
   const supabase = await createAdminClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   // Fetch piece details
@@ -42,9 +42,8 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
   const pieceUrl = `${appUrl}/u/${authorHandle}/${piece.slug}`
 
   // Fetch audience: followers + CONFIRMED guest subscribers, minus unsubscribes.
-  // Needs a true service-role client (listUsers + RLS-locked suppression table);
-  // createAdminClient forwards the caller's JWT and would read neither.
-  const svc = await createServiceRoleClient()
+  // Needs the service role (listUsers + RLS-locked suppression table).
+  const svc = supabase
   const { getAuthorRecipientEmails } = await import(
     "@/lib/newsletter-recipients"
   )

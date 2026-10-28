@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { SupabaseClient } from "@supabase/supabase-js"
 
@@ -41,7 +41,7 @@ const BRANCH_TYPE_TO_ENUM: Record<string, string> = {
 // ---------- CREATOR: branches ----------
 export async function createBranch(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -103,7 +103,7 @@ export async function createBranch(args: { data?: any } = {}) {
 
 export async function deleteBranch(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -136,7 +136,7 @@ export async function deleteBranch(args: { data?: any } = {}) {
 
 export async function updateBranch(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -187,7 +187,7 @@ export async function updateBranch(args: { data?: any } = {}) {
 // ---------- CREATOR: branches list ----------
 export async function listMyBranches() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // PUBLIC: record one telemetry event. Anonymous OK. Cheap, non-blocking on the client side.
 export async function recordTelemetry(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
   const authUserId = authData?.user?.id ?? null
 
   const __handler = async ({
@@ -75,7 +75,7 @@ export async function recordTelemetry(args: { data?: any } = {}) {
 // AUTHOR: aggregated telemetry across own pieces (last N days)
 export async function getAuthorTelemetry(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

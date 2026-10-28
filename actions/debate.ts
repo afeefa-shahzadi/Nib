@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { SupabaseClient } from "@supabase/supabase-js"
 import { isLaunchFree } from "@/lib/plan"
@@ -74,7 +74,7 @@ const ROOM_ACCESS_COLS =
 // PUBLIC: list rooms accessible to the caller for a piece
 export async function listRoomsForPiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const userId = _auth?.user?.id ?? null
 
   const __handler = async ({
@@ -104,7 +104,7 @@ export async function listRoomsForPiece(args: { data?: any } = {}) {
 
 export async function listMessages(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const userId = _auth?.user?.id ?? null
 
   const __handler = async ({ data }: { data: { room_id: string } }) => {
@@ -162,7 +162,7 @@ export async function listMessages(args: { data?: any } = {}) {
 // AUTHOR: create room (only piece author per RLS)
 export async function createRoom(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -256,7 +256,7 @@ export async function createRoom(args: { data?: any } = {}) {
 
 export async function deleteRoom(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -290,7 +290,7 @@ export async function deleteRoom(args: { data?: any } = {}) {
 // AUTHENTICATED: post message (RLS gates this further)
 export async function postMessage(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -339,7 +339,7 @@ export async function postMessage(args: { data?: any } = {}) {
 // AUTHOR: search own followers/following to invite (handle/display_name match)
 export async function searchInvitableUsers(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -476,8 +476,7 @@ export async function getAuthorGraph(args: { data?: any } = {}) {
 }
 
 export async function getMyAuthorGraph() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   if (!_auth?.user?.id) {
     throw new Error("Unauthorized")
   }

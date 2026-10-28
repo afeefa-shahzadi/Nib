@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 
 export async function addRecommendation(_args: { data?: any } = {}) {
   const data = _args.data as { recommendedId: string; blurb?: string }
@@ -11,7 +11,7 @@ export async function addRecommendation(_args: { data?: any } = {}) {
   const supabase = await createAdminClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   if (user.id === recommendedId) {
@@ -40,7 +40,7 @@ export async function removeRecommendation(_args: { data?: any } = {}) {
   const supabase = await createAdminClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   const { error } = await supabase
@@ -56,7 +56,7 @@ export async function getMyRecommendations() {
   const supabase = await createAdminClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   const { data } = await supabase

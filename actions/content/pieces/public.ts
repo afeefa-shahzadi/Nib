@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess } from "../helpers"
 
 // ---------- PUBLIC: list latest published pieces ----------
 export async function listPublishedPieces() {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async () => {
     const { data, error } = await excludeNsfw(
@@ -43,7 +42,6 @@ export async function listPublishedPieces() {
 // ---------- PUBLIC: read a piece by slug ----------
 export async function getPieceBySlug(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { slug: string } }) => {
     const { data: piece, error: error } = await supabaseAdmin
@@ -64,7 +62,7 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
       // with an actioned DMCA notice qualify; other archived pieces fall through
       // to the normal owner/404 handling below. Read via service role: the
       // surface is public, but RLS would hide another user's archived piece.
-      const svc = await createServiceRoleClient()
+      const svc = supabaseAdmin
       const { data: archived } = await svc
         .from("content_objects")
         .select("id, author_id, status")
@@ -229,7 +227,6 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
 // ---------- PUBLIC: author profile + pieces by handle ----------
 export async function getAuthorByHandle(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { handle: string } }) => {
     const { data: author, error } = await supabaseAdmin
@@ -264,7 +261,6 @@ export async function getAuthorByHandle(args: { data?: any } = {}) {
 // ---------- PUBLIC: related pieces ----------
 export async function getRelatedPieces(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { piece_id: string } }) => {
     const [{ data: out }, { data: inb }] = await Promise.all([

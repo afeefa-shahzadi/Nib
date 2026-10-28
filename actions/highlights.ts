@@ -1,10 +1,10 @@
 "use server"
 
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 
 export async function createHighlight(pieceId: string, text: string) {
   const supabase = await createAdminClient()
-  const { data: authData } = await supabase.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
 
   if (!authData?.user?.id) {
     return { success: false, error: "Unauthorized" }
@@ -30,7 +30,7 @@ export async function createHighlight(pieceId: string, text: string) {
 
 export async function createAnnotation(highlightId: string, note: string) {
   const supabase = await createAdminClient()
-  const { data: authData } = await supabase.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
 
   if (!authData?.user?.id) {
     return { success: false, error: "Unauthorized" }
@@ -63,7 +63,7 @@ export async function createAnnotation(highlightId: string, note: string) {
 
 export async function getMyHighlights(pieceId: string) {
   const supabase = await createAdminClient()
-  const { data: authData } = await supabase.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
 
   if (!authData?.user?.id) return []
 
@@ -78,7 +78,7 @@ export async function getMyHighlights(pieceId: string) {
 
 export async function getAllMyHighlights() {
   const supabase = await createAdminClient()
-  const { data: authData } = await supabase.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
 
   if (!authData?.user?.id) return []
 
@@ -98,7 +98,7 @@ export async function getAllMyHighlights() {
 
 export async function deleteHighlight(highlightId: string) {
   const supabase = await createAdminClient()
-  const { data: authData } = await supabase.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
 
   if (!authData?.user?.id) {
     return { success: false, error: "Unauthorized" }

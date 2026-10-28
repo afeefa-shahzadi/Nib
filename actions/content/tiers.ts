@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext, MembershipTier } from "@/lib/types/actions"
 import { hasStudioAccess } from "@/lib/plan"
 
 // ---------- CREATOR: tiers ----------
 export async function listMyTiers() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -42,7 +42,7 @@ export async function listMyTiers() {
 
 export async function createTier(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -61,6 +61,7 @@ export async function createTier(args: { data?: any } = {}) {
     }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
     if (!hasStudioAccess(profile?.plan)) {
       throw new Error("This feature requires the Studio or Organizations plan.")
@@ -101,7 +102,7 @@ export async function createTier(args: { data?: any } = {}) {
 
 export async function updateTier(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -156,7 +157,7 @@ export async function updateTier(args: { data?: any } = {}) {
 
 export async function deleteTier(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

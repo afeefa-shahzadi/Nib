@@ -10,7 +10,6 @@ import { createMistral } from "@ai-sdk/mistral"
 // the query is too short to FTS effectively.
 export async function searchPieces(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { q: string } }) => {
     const q = data.q.trim()
@@ -101,7 +100,6 @@ export async function searchPieces(args: { data?: any } = {}) {
 // Semantic search across all blocks using Mistral embeddings and pgvector
 export async function semanticSearchBlocks(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { q: string } }) => {
     const q = data.q.trim()
@@ -162,7 +160,6 @@ export async function semanticSearchBlocks(args: { data?: any } = {}) {
 // Search for creator profiles (used for Network endorsements)
 export async function searchProfiles(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { q: string } }) => {
     const q = data.q.trim()

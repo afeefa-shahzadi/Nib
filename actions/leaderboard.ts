@@ -43,7 +43,6 @@ function rangeStart(timeframe: "month" | "all"): string | null {
 // ============ READER LEADERBOARD ============
 export async function readerLeaderboard(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({
     data,
@@ -152,7 +151,6 @@ function getReaderTier(points: number) {
 // ============ AUTHOR LEADERBOARD ============
 export async function authorLeaderboard(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({
     data,
@@ -256,8 +254,6 @@ export async function authorLeaderboard(args: { data?: any } = {}) {
 
 // Rank lookup for the signed-in user
 export async function myLeaderboardRank(args: { data?: any } = {}) {
-  const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { userId: string } }) => {
     const [r, a] = await Promise.all([

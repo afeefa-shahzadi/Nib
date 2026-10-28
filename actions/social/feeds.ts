@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { ActionContext } from "@/lib/types/actions"
 
 // ---------- FEED ----------
 export async function getFollowingFeed() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -26,7 +26,7 @@ export async function getFollowingFeed() {
     // cookie client runs as `authenticated` and is grant-denied, silently forcing
     // the NSFW age-gate closed for every viewer. Read with the true service role,
     // scoped to the verified viewer id.
-    const svc = await createServiceRoleClient()
+    const svc = supabaseAdmin
     const { data: profile } = await svc
       .from("profiles")
       .select("nsfw_enabled, date_of_birth")
@@ -93,7 +93,6 @@ export async function getFollowingFeed() {
 
 export async function getDiscoverFeed(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data?: { tag?: string; q?: string } }) => {
     // §3.5: discover/trending is a public discovery surface — NSFW is excluded

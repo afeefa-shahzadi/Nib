@@ -1,12 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // ---------- FOLLOW: counts + status ----------
 export async function getFollowStatus(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { author_id: string } }) => {
     const { count } = await supabaseAdmin
@@ -20,7 +19,7 @@ export async function getFollowStatus(args: { data?: any } = {}) {
 
 export async function isFollowing(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -50,7 +49,7 @@ export async function isFollowing(args: { data?: any } = {}) {
 
 export async function followAuthor(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -64,13 +63,14 @@ export async function followAuthor(args: { data?: any } = {}) {
     data: { author_id: string }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
     if (data.author_id === context.userId)
       throw new Error("You can't follow yourself.")
     // The follows insert fires a follower-count trigger that writes profiles;
     // under the cookie client (authenticated role) that write is grant-denied and
     // rolls back the whole insert, so the follow never persists. follower_id is
     // pinned to the verified caller, so running this as the service role is safe.
-    const svc = await createServiceRoleClient()
+    const svc = supabaseAdmin
     const { error } = await svc
       .from("follows")
       .insert({ author_id: data.author_id, follower_id: context.userId! })
@@ -145,7 +145,7 @@ export async function followAuthor(args: { data?: any } = {}) {
 
 export async function unfollowAuthor(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -162,7 +162,7 @@ export async function unfollowAuthor(args: { data?: any } = {}) {
     // Same follower-count trigger as follow: route the delete through the service
     // role so the trigger's profiles write isn't grant-denied. Scoped to the
     // verified caller's own follow row.
-    const svc = await createServiceRoleClient()
+    const svc = supabaseAdmin
     const { error } = await svc
       .from("follows")
       .delete()
@@ -183,7 +183,6 @@ export async function unfollowAuthor(args: { data?: any } = {}) {
 // ---------- FOLLOW: list followers / following ----------
 export async function listFollowers(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { author_id: string } }) => {
     const { data: rows } = await supabaseAdmin
@@ -216,7 +215,6 @@ export async function listFollowers(args: { data?: any } = {}) {
 
 export async function listFollowing(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { follower_id: string } }) => {
     const { data: rows } = await supabaseAdmin

@@ -7,7 +7,7 @@ import { encryptSecret } from "@/lib/crypto"
 // ---------- AUTH: current user's app role(s) ----------
 export async function getMyRole() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -38,13 +38,9 @@ export async function getMyRole() {
 }
 
 export async function getMyProfile() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
-  // Authenticate via the cookie-aware client, but read the row via a true
-  // service-role client. createAdminClient forwards the user JWT, so it runs
-  // as the `authenticated` role and is subject to table grants/RLS — which is
-  // what produced "permission denied for table profiles". The query is scoped
-  // to the verified own userId, so service-role is safe here.
+  const { data: _auth } = await (await createClient()).auth.getUser()
+  // Authenticate via the cookie-aware client, read the row with the service
+  // role (column grants deny `authenticated`). Scoped to the verified own id.
   const db = await createServiceRoleClient()
   const context: ActionContext = {
     user: _auth?.user,
@@ -73,8 +69,7 @@ export async function getMyProfile() {
 }
 
 export async function updateMyProfile(args: { data?: any } = {}) {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   // The patch can include ungranted columns (byok_api_key, nsfw_enabled,
   // disability_*); updating them via the cookie client runs as `authenticated`
   // and is grant-denied, which fails the entire save. Auth via the cookie
@@ -163,7 +158,7 @@ export async function updateMyProfile(args: { data?: any } = {}) {
 // ---------- CREATOR: delete account (full wipe) ----------
 export async function deleteMyAccount() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -171,6 +166,7 @@ export async function deleteMyAccount() {
   }
 
   const __handler = async ({ context }: { context: ActionContext }) => {
+    if (!context.userId) throw new Error("Unauthorized")
     await context.supabase
       .from("content_objects")
       .delete()

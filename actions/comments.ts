@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import DOMPurify from "isomorphic-dompurify"
 
 export async function listComments(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
   const viewerId = authData?.user?.id ?? null
 
   const __handler = async ({ data }: { data: { piece_id: string } }) => {
@@ -61,7 +61,7 @@ export async function listComments(args: { data?: any } = {}) {
 
 export async function postComment(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
 
   const __handler = async ({
     data,
@@ -102,7 +102,7 @@ export async function postComment(args: { data?: any } = {}) {
 
 export async function deleteComment(commentId: string) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
   if (!authData?.user) throw new Error("Unauthorized")
 
   // Fetch comment to verify ownership. Resolve the piece author server-side —
@@ -136,7 +136,7 @@ export async function deleteComment(commentId: string) {
 
 export async function toggleCommentVote(commentId: string, voteType: 1 | -1 | 0) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
   if (!authData?.user) throw new Error("Unauthorized")
   const userId = authData.user.id
 
@@ -159,7 +159,7 @@ export async function toggleCommentVote(commentId: string, voteType: 1 | -1 | 0)
 
 export async function togglePinComment(commentId: string, isPinned: boolean) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
   if (!authData?.user) throw new Error("Unauthorized")
 
   // Pinning is a moderation action reserved for the piece's author.
