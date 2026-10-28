@@ -2,7 +2,7 @@
 import { textToParagraphHtml } from "@/lib/html"
 import { useCallback, useEffect, useRef, useState, useMemo, useSyncExternalStore } from "react"
 import { ChevronLeft, PanelLeft, PanelRight } from "lucide-react"
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import * as Y from "yjs"
 import { useQuery } from "@tanstack/react-query"
@@ -981,7 +981,8 @@ export function MyceliumComposer({ pieceId }: Props) {
   const active = blocks.find((b) => b.uid === activeUid) ?? null
 
   // Below lg the panes are sheets (closed by default) so they never cover the
-  // editor; at lg+ they are the collapsible side columns.
+  // editor; at lg+ they are the collapsible side columns. Crossing 1024px
+  // remounts the panes (local tab/scroll state resets) — acceptable.
   const outlinePane = (setCollapsed: (c: boolean) => void) => (
               <OutlinePane
               pieceId={pieceId}
@@ -1089,12 +1090,28 @@ export function MyceliumComposer({ pieceId }: Props) {
         <div id="tour-canvas" className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           {!wide && (
             <div className="hairline-b flex shrink-0 items-center justify-between px-2 py-1">
-              <Button size="sm" variant="ghost" onClick={() => setOutlineSheet(true)}>
-                <PanelLeft className="mr-1 size-4" /> Outline
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setInspectorSheet(true)}>
-                Inspector <PanelRight className="ml-1 size-4" />
-              </Button>
+              <Sheet open={outlineSheet} onOpenChange={setOutlineSheet}>
+                <SheetTrigger asChild>
+                  <Button id="tour-outline-button" size="sm" variant="ghost">
+                    <PanelLeft className="mr-1 size-4" /> Outline
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-[85vw] max-w-sm p-0 [&>button:first-child]:hidden">
+                  <SheetTitle className="sr-only">Outline & history</SheetTitle>
+                  {outlinePane((c) => setOutlineSheet(!c))}
+                </SheetContent>
+              </Sheet>
+              <Sheet open={inspectorSheet} onOpenChange={setInspectorSheet}>
+                <SheetTrigger asChild>
+                  <Button id="tour-inspector-button" size="sm" variant="ghost">
+                    Inspector <PanelRight className="ml-1 size-4" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-[85vw] max-w-sm overflow-y-auto p-0 [&>button:first-child]:hidden">
+                  <SheetTitle className="sr-only">Inspector & archive</SheetTitle>
+                  {inspectorPane((c) => setInspectorSheet(!c))}
+                </SheetContent>
+              </Sheet>
             </div>
           )}
           <CanvasArea
@@ -1166,22 +1183,6 @@ export function MyceliumComposer({ pieceId }: Props) {
         </aside>}
       </div>
 
-      {!wide && (
-        <>
-          <Sheet open={outlineSheet} onOpenChange={setOutlineSheet}>
-            <SheetContent side="left" className="w-[85vw] max-w-sm p-0 [&>button:first-child]:hidden">
-              <SheetTitle className="sr-only">Outline & history</SheetTitle>
-              {outlinePane((c) => setOutlineSheet(!c))}
-            </SheetContent>
-          </Sheet>
-          <Sheet open={inspectorSheet} onOpenChange={setInspectorSheet}>
-            <SheetContent side="right" className="w-[85vw] max-w-sm overflow-y-auto p-0 [&>button:first-child]:hidden">
-              <SheetTitle className="sr-only">Inspector & archive</SheetTitle>
-              {inspectorPane((c) => setInspectorSheet(!c))}
-            </SheetContent>
-          </Sheet>
-        </>
-      )}
 
       {/* Slash menu */}
       {slash && (

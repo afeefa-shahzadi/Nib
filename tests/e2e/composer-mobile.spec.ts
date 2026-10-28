@@ -21,6 +21,9 @@ async function open(page: Page, width: number, height: number) {
     localStorage.setItem("composer:outline-collapsed", "0")
     localStorage.setItem("composer:inspector-collapsed", "0")
   })
+  await page.addInitScript(() =>
+    localStorage.setItem("cookie_preferences", JSON.stringify({ essential: true, analytics: false, marketing: false }))
+  )
   await page.goto("/login")
   await fillLogin(page, EMAIL, PASSWORD)
   await page.waitForURL("**/studio**", { timeout: 20_000 })
@@ -65,17 +68,65 @@ test("375px: panes are closed sheets, editor unobstructed, title wraps", async (
   expect(fit.h).toBeGreaterThan(fit.lh * 1.5) // actually wrapped
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 
-  await page.getByRole("button", { name: "Outline" }).click()
+  const outlineBtn = page.getByRole("button", { name: "Outline" })
+  await outlineBtn.click()
   const outline = page.getByRole("dialog", { name: "Outline & history" })
   await expect(outline).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(outline).toBeHidden()
+  await expect(outlineBtn).toBeFocused()
 
   await page.getByRole("button", { name: "Inspector" }).click()
   const inspector = page.getByRole("dialog", { name: "Inspector & archive" })
   await expect(inspector).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(inspector).toBeHidden()
+})
+
+test("375px: undo is reachable and works, save status is visible", async ({ page }) => {
+  test.setTimeout(90_000)
+  await open(page, 375, 812)
+  const status = page.locator("header [role=status]")
+  await expect(status).toBeVisible()
+  await expect(status).toHaveAttribute("aria-label", /^Sav/)
+
+  const undo = page.getByRole("button", { name: "Undo", exact: true })
+  await expect(undo).toBeVisible()
+  const box = (await undo.boundingBox())!
+  expect(box.width).toBeGreaterThanOrEqual(44)
+  expect(box.height).toBeGreaterThanOrEqual(44)
+
+  // Structural edit: add a block (status must react), then undo it.
+  const blocks = page.locator("[data-block-uid]")
+  const before = await blocks.count()
+  const label0 = await status.getAttribute("aria-label")
+  await page.getByText("+ Add block").click()
+  await expect(blocks).toHaveCount(before + 1)
+  await expect(status).not.toHaveAttribute("aria-label", label0!, { timeout: 15_000 })
+  await undo.click()
+  await expect(blocks).toHaveCount(before)
+
+  // Redo lives in More below sm.
+  await page.getByRole("button", { name: "More actions" }).click()
+  await expect(page.getByRole("menuitem", { name: "Redo" })).toBeVisible()
+  await page.keyboard.press("Escape")
+})
+
+test("375px: every tour step targets an element", async ({ page }) => {
+  test.setTimeout(90_000)
+  await open(page, 375, 812)
+  await page.getByRole("button", { name: "More actions" }).click()
+  await page.getByRole("menuitem", { name: "Restart Tour" }).click()
+  const pop = page.locator(".driver-popover")
+  await expect(pop).toBeVisible()
+  const next = pop.locator(".driver-popover-next-btn")
+  // Step 1 is the untargeted welcome; every later step must highlight something.
+  for (let i = 0; i < 5; i++) {
+    await next.click()
+    await page.waitForTimeout(800) // let driver drop the previous step's highlight
+    await expect(page.locator("[aria-controls=driver-popover-content]:not(#driver-dummy-element)")).toHaveCount(1)
+  }
+  await page.keyboard.press("Escape")
 })
 
 test("1280px: at most 6 top-bar actions plus More with the rest", async ({ page }) => {

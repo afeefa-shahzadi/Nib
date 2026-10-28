@@ -116,25 +116,27 @@ export function ComposerHeader({
           size="sm"
           onClick={() => router.push("/studio/drafts")}
         >
-          <ChevronLeft className="mr-1 size-4" /> Drafts
+          <ChevronLeft className="size-4 sm:mr-1" /><span className="sr-only sm:not-sr-only">Drafts</span>
         </Button>
 
-        <div className="hidden items-center gap-1 border-l border-border pl-2 sm:flex">
+        <div className="flex items-center gap-1 border-l border-border pl-2">
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground"
+            className="size-11 text-muted-foreground sm:size-8"
             onClick={onUndo}
             title="Undo structural change"
+            aria-label="Undo"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground"
+            className="hidden size-8 text-muted-foreground sm:inline-flex"
             onClick={onRedo}
             title="Redo structural change"
+            aria-label="Redo"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
           </Button>
@@ -145,8 +147,19 @@ export function ComposerHeader({
         </span>
       </div>
       <div className="flex items-center gap-2">
-        <span className="hidden sm:inline-block text-xs text-muted-foreground truncate max-w-25 md:max-w-none">
-          {saving ? "Saving…" : `Saved · ${savedAgo}`}
+        <span
+          role="status"
+          aria-live="polite"
+          aria-label={saving ? "Saving…" : `Saved · ${savedAgo}`}
+          className="flex items-center text-xs text-muted-foreground"
+        >
+          <span
+            aria-hidden
+            className={`size-2 rounded-full sm:hidden ${saving ? "animate-pulse bg-muted-foreground" : "bg-primary"}`}
+          />
+          <span aria-hidden className="hidden max-w-25 truncate sm:inline md:max-w-none">
+            {saving ? "Saving…" : `Saved · ${savedAgo}`}
+          </span>
         </span>
         <div className="hairline-l mx-1 h-6" />
         <Button
@@ -201,6 +214,9 @@ export function ComposerHeader({
               )}
             
             {/* Secondary actions: kept out of the top bar so it stays at six */}
+            <DropdownMenuItem className="sm:hidden" onSelect={onRedo}>
+              Redo
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
 
             <DropdownMenuSub>

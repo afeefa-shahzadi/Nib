@@ -3,6 +3,10 @@ import { useEffect, useRef } from "react"
 import { driver } from "driver.js"
 import "driver.js/dist/driver.css"
 
+// Below lg the side panes are sheets, so those steps point at the buttons that
+// open them; only one of each pair is ever in the DOM.
+const target = (selector: string) => () => document.querySelector(selector) as Element
+
 export function useComposerTour(autoStart = true) {
   const driverRef = useRef<ReturnType<typeof driver> | null>(null)
 
@@ -54,7 +58,7 @@ export function useComposerTour(autoStart = true) {
           }
         },
         {
-          element: "#tour-outline",
+          element: target("#tour-outline, #tour-outline-button"),
           popover: {
             title: "Outline & History",
             description: `Use the <b>Outline</b> tab to see your piece's structure at a glance and jump to any block.<br/><br/>Switch to the <b>History</b> tab to view past commits and restore previous versions of your piece.`,
@@ -63,7 +67,7 @@ export function useComposerTour(autoStart = true) {
           }
         },
         {
-          element: "#tour-inspector",
+          element: target("#tour-inspector, #tour-inspector-button"),
           popover: {
             title: "Inspector & Archive",
             description: `Select any block to use the <b>Inspector</b>: set which reading modes show it, give it a role, and use AI to generate mode variants.<br/><br/>Switch to the <b>Archive</b> tab to search and reuse content from your past writing.`,
