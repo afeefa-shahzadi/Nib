@@ -18,6 +18,39 @@ export async function tryGetViewerId(): Promise<string | null> {
   }
 }
 
+// A piece is viewable when it is published and public, or the viewer wrote it.
+// Admin-client reads bypass RLS, so every reader-facing path checks this.
+export function isPieceViewable(
+  piece: { status: string | null; visibility: string | null; author_id: string } | null,
+  viewerId: string | null | undefined
+): boolean {
+  if (!piece) return false
+  if (viewerId && piece.author_id === viewerId) return true
+  return piece.status === "published" && piece.visibility === "public"
+}
+
+// Loads a piece's access fields and returns it only if the viewer may see it.
+export async function getViewablePiece(
+  admin: SupabaseClient,
+  pieceId: string,
+  viewerId: string | null | undefined
+): Promise<{ id: string; status: string; visibility: string; author_id: string } | null> {
+  const { data } = await admin
+    .from("content_objects")
+    .select("id, status, visibility, author_id")
+    .eq("id", pieceId)
+    .maybeSingle()
+  return isPieceViewable(data, viewerId) ? data : null
+}
+
+// Blanks monetization-gated block content when the viewer lacks access.
+export function gateBlocks<T extends { monetization_eligible?: boolean; content: unknown }>(
+  blocks: T[],
+  hasAccess: boolean
+): T[] {
+  return blocks.map((b) => (b.monetization_eligible && !hasAccess ? { ...b, content: {} } : b))
+}
+
 // Does viewer have access to monetization-gated blocks for this author?
 export async function viewerHasAuthorAccess(
   viewerId: string | null,

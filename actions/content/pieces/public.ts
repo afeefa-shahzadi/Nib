@@ -2,7 +2,7 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
-import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess } from "../helpers"
+import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess, isPieceViewable, gateBlocks } from "../helpers"
 
 // ---------- PUBLIC: list latest published pieces ----------
 export async function listPublishedPieces() {
@@ -164,14 +164,7 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
     // Gating blocks
     const viewerId = await tryGetViewerId()
     const hasAccess = await viewerHasAuthorAccess(viewerId, piece.author_id)
-    const safeBlocks = (blocks ?? []).map(
-      (b: { monetization_eligible: boolean; content: any }) => {
-        if (b.monetization_eligible && !hasAccess) {
-          return { ...b, content: {} as typeof b.content }
-        }
-        return b
-      }
-    )
+    const safeBlocks = gateBlocks(blocks ?? [], hasAccess)
 
     const list = siblings ?? []
     const idx = list.findIndex((s) => s.slug === piece.slug)
@@ -188,7 +181,9 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
         .eq("id", piece.reposted_from)
         .maybeSingle()
 
-      if (op) {
+      // The original may since have gone private, archived or draft: only
+      // show it when this viewer could open it directly.
+      if (op && isPieceViewable(op, viewerId)) {
         originalPiece = op
         const [{ data: oa }, { data: ob }] = await Promise.all([
           supabaseAdmin
@@ -203,7 +198,10 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
             .order("order", { ascending: true }),
         ])
         originalAuthor = oa
-        originalBlocks = ob ?? []
+        originalBlocks = gateBlocks(
+          ob ?? [],
+          await viewerHasAuthorAccess(viewerId, op.author_id)
+        )
       }
     }
 
