@@ -313,14 +313,7 @@ export function extractHeadings(
   return blocks
     .filter((b) => {
       if (b.type !== "heading") return false
-      if (!b.mode_visibility) return true
-      if (Array.isArray(b.mode_visibility)) {
-        return (b.mode_visibility as string[]).includes(mode)
-      }
-      if (typeof b.mode_visibility === "object") {
-        return (b.mode_visibility as Record<string, boolean>)[mode] !== false
-      }
-      return true
+      return isVisibleInMode(b, mode)
     })
     .map((b) => {
       const t = getText(b.content) || "Section"
@@ -332,16 +325,7 @@ export function estimateReadingMinutes(
   blocks: Block[],
   mode: ReadingMode
 ): number {
-  const visible = blocks.filter((b) => {
-    if (!b.mode_visibility) return true
-    if (Array.isArray(b.mode_visibility)) {
-      return (b.mode_visibility as string[]).includes(mode)
-    }
-    if (typeof b.mode_visibility === "object") {
-      return (b.mode_visibility as Record<string, boolean>)[mode] !== false
-    }
-    return true
-  })
+  const visible = blocks.filter((b) => isVisibleInMode(b, mode))
   const words = visible.reduce((acc, b) => {
     const t = (getText(b.content) || getHtml(b.content) || "").replace(
       /<[^>]+>/g,

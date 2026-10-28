@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   images: {
     // Local images: no query strings, except /blog/** where the seed appends ?v=<content hash>
     // so overwritten screenshots get a fresh optimizer cache key.
-    // ponytail: any ?v on /blog/** is accepted; pin exact values if cache-filling there matters.
+    // ponytail: any ?v on /blog/** is accepted; localPatterns.search is exact-match only, so a per-file hash can't be pinned here.
     localPatterns: [{ pathname: "/blog/**" }, { pathname: "/**", search: "" }],
     remotePatterns: [
       {

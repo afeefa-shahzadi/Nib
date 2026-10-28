@@ -270,14 +270,15 @@ export function ReaderClient({
         return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const idx = Number(e.key) - 1
-      if (idx >= 0 && idx < MODES.length) {
+      // Keys index the modes on offer; no switcher, no shortcuts.
+      if (modes.length > 1 && idx >= 0 && idx < modes.length) {
         e.preventDefault()
-        setMode(MODES[idx])
+        setMode(modes[idx])
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [author?.handle, piece.slug, setMode])
+  }, [modes, setMode])
 
   // The header already shows the title: drop a leading heading that repeats it (body and TOC).
   const dedupedBlocks = useMemo(
@@ -511,7 +512,7 @@ export function ReaderClient({
                   <ToggleGroupItem
                     key={m}
                     value={m}
-                    title={`${MODE_HINT[m]} (press ${MODES.indexOf(m) + 1})`}
+                    title={`${MODE_HINT[m]} (press ${modes.indexOf(m) + 1})`}
                     className="h-11 shrink-0 px-3 text-xs tracking-wider text-muted-foreground uppercase data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9"
                   >
                     {m}

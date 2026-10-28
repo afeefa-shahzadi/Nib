@@ -14,6 +14,10 @@ test("a skim-hidden block makes skim available", () => {
   assert.deepEqual(availableModes([p("a"), { ...p("b"), mode_visibility: { skim: false } }], MODES), ["skim", "standard"])
 })
 
+test("array-form mode_visibility is honoured", () => {
+  assert.deepEqual(availableModes([p("a"), { ...p("b"), mode_visibility: ["standard", "expert", "teach", "debate"] }], MODES), ["skim", "standard"])
+})
+
 test("an expert variant makes expert available", () => {
   assert.deepEqual(availableModes([p("a", { aiVariants: { expert: { text: "A, precisely" } } })], MODES), ["standard", "expert"])
 })

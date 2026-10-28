@@ -190,7 +190,7 @@ That idea, one piece and several ways in, shapes most of what you'll find here.
 
 ## What's different
 
-- **Reading modes.** Every piece can be read in Skim, Standard, Expert, Teach or Debate mode. Writers decide which blocks appear in which mode, and can write a separate version of a block for a mode.
+- **Reading modes.** A piece can be read in Skim, Standard, Expert, Teach or Debate mode. Writers decide which blocks appear in which mode, and can write a separate version of a block for a mode; readers only see the modes a piece actually uses.
 - **Arguments as structure.** Thesis, Evidence, Counter and Footnote are block types, not formatting. Readers can see the shape of an argument at a glance.
 - **Conversation attached to the work.** Inline comments, highlights, annotations and debate rooms all live on the piece itself.
 - **Runnable and interactive content.** Code blocks can run in a sandbox, charts are real charts, exercises check answers, and flowcharts are interactive.
@@ -550,11 +550,11 @@ A paragraph only supporters can read. Other readers see a "Premium content" pane
 
 ## Reading modes
 
-Every piece can be read in five modes:
+There are five reading modes. Readers see a mode only if your piece gives it something different from Standard:
 
 - **Skim**: the headline claims only.
 - **Standard**: the full piece. This is the default.
-- **Expert**: evidence and citations inline.
+- **Expert**: precise detail and evidence.
 - **Teach**: scaffolded for learners.
 - **Debate**: contested claims brought forward.
 
@@ -755,22 +755,19 @@ On Discover you can search, and filter by date (past day, week, month or year), 
 
 ## Reading a piece
 
-Every piece has a **Mode** switcher above the text. Pick **Skim** for the headline claims, **Standard** for the whole thing, **Expert** for evidence and citations inline, **Teach** for a version scaffolded for learners, or **Debate** for the contested claims. You can also press the number keys **1** to **5**. The address bar updates, so a link you share opens in the same mode.
+When the author has written mode-specific content for a piece, a **Mode** switcher appears above the text, offering only the modes that change something. **Skim** keeps the key claims, **Standard** is the whole piece, **Expert** adds precise detail, **Teach** adds plainer explanations and questions, and **Debate** brings forward counter-arguments and trade-offs. A piece without mode content has no switcher. Number keys **1**, **2** and so on pick the modes in the order shown. The address bar updates, so a link you share opens in the same mode.
 
 ![Reading modes](reader-modes.png) The mode switcher on a piece.
 
-The sidebar has the table of contents ("On this page"), the author, branches and related pieces. Below the title is the action bar:
+The sidebar has the table of contents ("On this page"), the author, branches and related pieces. Next to the mode switcher is the action bar: **Applause** (hold the clap button to clap up to 50 times), **Save** (add it to your saved list or a collection) and **Share** (copy the link). The **More** menu holds the rest:
 
-- **Listen**: have the piece read aloud (see [Accessibility](/u/${HANDLE}/accessibility)).
-- **Save**: add it to your saved list or a collection.
+- **Listen** and **Listen settings**: have the piece read aloud (see [Accessibility](/u/${HANDLE}/accessibility)).
 - **Responses**: comments on the piece.
-- **ELI5**: a short, simple AI summary.
+- **ELI5 summary**: a short, simple AI summary.
 - **Repost**: share it to your own profile, with a note.
-- **Share**: copy the link.
 - **Report**: flag a problem to the moderators.
-- **Applause**: hold the clap button to clap up to 50 times.
 
-![The reader action bar](reader-actions.png) The action bar.
+![The reader action bar](reader-actions.png) The action bar with the More menu open.
 
 ### Highlights, annotations and inline discussion
 
@@ -963,7 +960,7 @@ Listen uses the voices built into your device and browser, so the voices you get
 
 ## Reading modes
 
-Reading modes help with more than time. **Skim** shows only the headline claims, which helps if long text is tiring. **Teach** keeps the explanations and scaffolding in. Press **1** to **5** to switch modes from the keyboard.
+Reading modes help with more than time. **Skim** shows only the headline claims, which helps if long text is tiring. **Teach** keeps the explanations and scaffolding in. When a piece offers modes, the number keys switch between them in the order shown.
 
 ## Voice dictation for writers
 
@@ -1097,7 +1094,7 @@ A quick reference. On a Mac, use **Cmd** wherever it says **Ctrl**.
 
 ## Reading
 
-- **1** to **5**: switch reading mode (Skim, Standard, Expert, Teach, Debate)
+- **1**, **2**, …: switch to the piece's reading modes, in the order the switcher shows them
 - **Esc**: close the full-size image viewer
 - **Tab** / **Shift+Tab**: move between links and buttons
 

@@ -53,6 +53,15 @@ test("an unavailable mode in the URL reads as Standard", async ({ page }) => {
   await expect(tabs(page).getByRole("radio", { name: "standard" })).toHaveAttribute("data-state", "on")
 })
 
+test("number keys pick the modes on offer", async ({ page }) => {
+  await page.goto(`${WELCOME}`)
+  await expect(tabs(page)).toBeVisible()
+  const offered = await tabs(page).getByRole("radio").allInnerTexts()
+  await page.waitForLoadState("networkidle")
+  await page.keyboard.press(String(offered.length))
+  await expect(page).toHaveURL(new RegExp(`mode=${offered.at(-1)!.toLowerCase()}`), { timeout: 15000 })
+})
+
 test("a piece with no mode data shows no switcher", async ({ page }) => {
   const db = admin()
   const { data: pieces } = await db
@@ -77,5 +86,9 @@ test("a piece with no mode data shows no switcher", async ({ page }) => {
   await expect(body(page)).toBeVisible()
   await expect(tabs(page)).toHaveCount(0)
   await expect(page.getByRole("button", { name: /^Reading mode:/ })).toHaveCount(0)
+  const url = page.url()
+  await page.keyboard.press("1")
+  await page.waitForTimeout(500)
+  expect(page.url()).toBe(url)
   await page.screenshot({ path: `${SHOTS}/no-modes.png` })
 })
