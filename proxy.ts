@@ -41,7 +41,9 @@ export async function proxy(request: NextRequest) {
   if (isProtected && !user) {
     const loginUrl = request.nextUrl.clone()
     loginUrl.pathname = "/login"
-    loginUrl.searchParams.set("redirect", pathname)
+    loginUrl.search = ""
+    // Keep the query: an org invite link is /studio/org?invite=<token>.
+    loginUrl.searchParams.set("redirect", pathname + request.nextUrl.search)
     return NextResponse.redirect(loginUrl)
   }
 

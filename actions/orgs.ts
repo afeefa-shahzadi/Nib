@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { revalidatePath, unstable_noStore as noStore } from "next/cache"
 import { createClient } from "@supabase/supabase-js"
 import { ActionContext } from "@/lib/types/actions"
@@ -327,17 +327,30 @@ export async function acceptOrgInvite(args: { data?: any } = {}) {
     data: { token: string }
     context: ActionContext
   }) => {
-    const { data: inv } = await supabaseAdmin
+    if (!context.userId) throw new Error("Sign in to accept this invite.")
+    // The invitee is not an org admin, so RLS hides org_invites from them and
+    // org_members has no user write policy: the cookie client read nothing
+    // (or silently failed the insert) and every invite link was a no-op.
+    // Identity is checked above/below; the writes go through the service role.
+    const svc = await createServiceRoleClient()
+    const { data: inv } = await svc
       .from("org_invites")
-      .select("id, org_id, role, accepted_at")
+      .select("id, org_id, role, email, accepted_at")
       .eq("token", data.token)
       .maybeSingle()
     if (!inv || inv.accepted_at)
       throw new Error("Invite is invalid or already used.")
-    await context.supabase
+    // An invite is for the address it was sent to, not whoever holds the link.
+    if (inv.email.toLowerCase() !== (context.user?.email ?? "").toLowerCase())
+      throw new Error(`This invite was sent to ${inv.email}. Sign in with that address to accept it.`)
+    const { error: mErr } = await svc
       .from("org_members")
-      .insert({ org_id: inv.org_id, user_id: context.userId!, role: inv.role })
-    await supabaseAdmin
+      .insert({ org_id: inv.org_id, user_id: context.userId, role: inv.role })
+    if (mErr && mErr.code !== "23505") {
+      console.error("[server]", mErr)
+      throw new Error("Couldn't join the organization. Please try again.")
+    }
+    await svc
       .from("org_invites")
       .update({ accepted_at: new Date().toISOString() })
       .eq("id", inv.id)

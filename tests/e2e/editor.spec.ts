@@ -1,35 +1,13 @@
 import { test, expect, type Page } from "@playwright/test"
-import { createClient } from "@supabase/supabase-js"
-import * as fs from "fs"
+import { admin, fillLogin } from "./helpers"
 
 // Local dev seed user (scripts/seed_test_users.ts) — test credentials only.
 const EMAIL = "test_studio@example.com"
 const PASSWORD = "TestPassword123!"
 
-// Service-role client against the Supabase the dev server uses (Next gives
-// .env.development.local precedence over .env.local) — seeds DB state the UI
-// can't produce.
-function admin() {
-  const vars: Record<string, string> = {}
-  for (const file of [".env.local", ".env.development.local"]) {
-    if (!fs.existsSync(file)) continue
-    for (const line of fs.readFileSync(file, "utf-8").split("\n")) {
-      const m = line.match(/^([A-Z_]+)=(.+)$/)
-      if (m) vars[m[1]] = m[2].trim().replace(/['"]/g, "")
-    }
-  }
-  return createClient(vars.NEXT_PUBLIC_SUPABASE_URL, vars.SUPABASE_SECRET_KEY, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  })
-}
-
 async function signIn(page: Page) {
   await page.goto("/login")
-  const authorTab = page.locator('text="I\'m an author"')
-  if (await authorTab.isVisible({ timeout: 3000 }).catch(() => false)) await authorTab.click()
-  await page.fill("#email", EMAIL)
-  await page.fill("#password", PASSWORD)
-  await page.click('button[type="submit"]')
+  await fillLogin(page, EMAIL, PASSWORD)
   await page.waitForURL("**/studio**", { timeout: 20_000 })
 }
 
