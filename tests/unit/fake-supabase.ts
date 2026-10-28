@@ -42,7 +42,13 @@ export function makeFakeClient(
         state.filters.push([col, val])
         return stub
       },
-      in: () => stub,
+      // .in("id", [a,b]) — recorded as ["in.id", [a,b]]
+      in: (col: string, vals: any) => {
+        state.filters.push([`in.${col}`, vals])
+        return stub
+      },
+      is: () => stub,
+      lte: () => stub,
       // .not("id", "in", "(a,b)") — recorded as ["not.id", "(a,b)"]
       not: (col: string, _op: string, val: any) => {
         state.filters.push([`not.${col}`, val])

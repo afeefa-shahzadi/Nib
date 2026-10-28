@@ -99,7 +99,7 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
 
   // One personalized email per recipient so each carries its own working
   // unsubscribe link + one-click headers.
-  const { sent, lastInfo } = await sendBulkDispatch({
+  const { sent, queued, lastInfo } = await sendBulkDispatch({
     transporter,
     from,
     subject,
@@ -115,7 +115,7 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
     piece_id: pieceId,
     subject,
     recipient_count: sent,
-    status: "sent",
+    status: queued > 0 ? "queued" : "sent",
   })
 
   return {
@@ -123,5 +123,6 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
     messageId: lastInfo?.messageId,
     previewUrl: lastInfo ? nodemailer.getTestMessageUrl(lastInfo) : undefined,
     recipientsCount: sent,
+    queuedCount: queued,
   }
 }

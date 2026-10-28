@@ -92,7 +92,12 @@ export function ComposerHeader({
       const res = await dispatchNewsletter({ data: { pieceId } })
       if (res?.success) {
         const n = res.recipientsCount ?? 0
-        toast.success(`Newsletter sent to ${n} ${n === 1 ? "reader" : "readers"}.`)
+        const q = res.queuedCount ?? 0
+        toast.success(
+          q > 0
+            ? `Sent to ${n}. ${q} more will go out automatically when the email limit resets.`
+            : `Newsletter sent to ${n} ${n === 1 ? "reader" : "readers"}.`
+        )
       } else {
         // Server returns { success: false } for "no recipients" / "not
         // published" — these used to surface as a false "sent to undefined".

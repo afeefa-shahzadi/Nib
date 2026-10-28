@@ -1,5 +1,11 @@
 import type nodemailer from "nodemailer"
 import { signEmailToken } from "@/lib/email-tokens"
+import {
+  enqueueEmails,
+  isRateLimitError,
+  HOUR_MS,
+  type OutboxMail,
+} from "@/lib/email-outbox"
 
 // Build a recipient's personalized, signed unsubscribe URL.
 export function unsubscribeUrl(
@@ -15,7 +21,8 @@ export function unsubscribeUrl(
 // unsubscribe link + RFC 8058 one-click headers (CAN-SPAM / Gmail+Yahoo
 // bulk-sender rules require a per-recipient opt-out — BCC can't personalize the
 // link). Bounded concurrency so a large audience doesn't open hundreds of SMTP
-// connections at once; a single failure is logged and skipped, not fatal.
+// connections at once. A single failure is queued in email_outbox for retry; a
+// rate-limit (daily cap) stops the batch and queues everyone left for +1h.
 // ponytail: still bounded by the serverless function timeout for very large
 // lists — move to a queue/worker when an author's audience gets big.
 export async function sendBulkDispatch(opts: {
@@ -28,31 +35,56 @@ export async function sendBulkDispatch(opts: {
   /** Render the email HTML for one recipient, given their unsubscribe URL. */
   html: (unsubUrl: string) => string
   concurrency?: number
-}): Promise<{ sent: number; lastInfo: nodemailer.SentMessageInfo | null }> {
+  /** Outbox DB (service role); defaults to a fresh service-role client. */
+  db?: Parameters<typeof enqueueEmails>[2]
+}): Promise<{
+  sent: number
+  queued: number
+  lastInfo: nodemailer.SentMessageInfo | null
+}> {
   const { transporter, from, subject, recipients, authorId, appUrl, html } = opts
   const concurrency = opts.concurrency ?? 8
   let i = 0
   let sent = 0
+  let limited = false
   let lastInfo: nodemailer.SentMessageInfo | null = null
+  const retryNow: OutboxMail[] = []
+  const retryLater: OutboxMail[] = []
+
+  const render = (email: string): OutboxMail => {
+    const url = unsubscribeUrl(appUrl, email, authorId)
+    return {
+      to_email: email,
+      from_email: from,
+      subject,
+      html: html(url),
+      headers: {
+        "List-Unsubscribe": `<${url}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
+    }
+  }
 
   async function worker() {
-    while (i < recipients.length) {
-      const email = recipients[i++]
+    while (!limited && i < recipients.length) {
+      const mail = render(recipients[i++])
       try {
-        const url = unsubscribeUrl(appUrl, email, authorId)
         lastInfo = await transporter.sendMail({
           from,
-          to: email,
+          to: mail.to_email,
           subject,
-          html: html(url),
-          headers: {
-            "List-Unsubscribe": `<${url}>`,
-            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-          },
+          html: mail.html,
+          headers: mail.headers,
         })
         sent++
       } catch (e) {
-        console.error("[bulk-email] send failed:", e)
+        if (isRateLimitError(e)) {
+          limited = true
+          retryLater.push(mail)
+        } else {
+          console.error("[bulk-email] send failed, queued for retry:", e)
+          retryNow.push(mail)
+        }
       }
     }
   }
@@ -60,5 +92,8 @@ export async function sendBulkDispatch(opts: {
   await Promise.all(
     Array.from({ length: Math.min(concurrency, recipients.length) }, worker)
   )
-  return { sent, lastInfo }
+  retryLater.push(...recipients.slice(i).map(render))
+  await enqueueEmails(retryNow, 0, opts.db)
+  await enqueueEmails(retryLater, HOUR_MS, opts.db)
+  return { sent, queued: retryNow.length + retryLater.length, lastInfo }
 }

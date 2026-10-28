@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer"
 import { sendBulkDispatch } from "@/lib/newsletter-send"
+import { queueIfRateLimited } from "@/lib/email-outbox"
 
 // Lazily initialized transporter: real SMTP when SMTP_HOST is set,
 // Ethereal test account in dev, null in production (callers skip + warn).
@@ -66,6 +67,8 @@ export async function sendEmail(
     console.log("Message sent: %s", info.messageId)
     return { ok: true, messageId: info.messageId }
   } catch (error) {
+    const mail = { to_email: to, from_email: from ?? `"Mycelium" <${EMAIL_FROM}>`, subject, html }
+    if (await queueIfRateLimited(error, mail)) return { ok: true, queued: true }
     console.error("Error sending email:", error)
     return { ok: false, error }
   }
@@ -127,7 +130,7 @@ export async function sendPublishEmail({
       console.warn("[email] SMTP_HOST not set; skipping publish emails")
       return
     }
-    const { sent } = await sendBulkDispatch({
+    const { sent, queued } = await sendBulkDispatch({
       transporter: t,
       from: `"${authorName} on Mycelium" <${EMAIL_FROM}>`,
       subject: `New piece: ${pieceTitle}`,
@@ -136,7 +139,7 @@ export async function sendPublishEmail({
       appUrl: APP_URL,
       html: (unsubUrl) => body.split(UNSUB).join(unsubUrl),
     })
-    console.log("[Email API] publish emails sent: %d", sent)
+    console.log("[Email API] publish emails sent: %d, queued: %d", sent, queued)
   } catch (error) {
     console.error("[Email API] Failed to send publish email", error)
   }
@@ -156,16 +159,8 @@ export async function sendSubscriptionEmail({
 }) {
   if (!recipientEmail) return
 
-  try {
-    const t = await getTransporter()
-    if (!t) {
-      console.warn("[email] SMTP_HOST not set; skipping subscription email")
-      return
-    }
-
-    const authorUrl = `${APP_URL}/u/${authorHandle}`
-
-    const info = await t.sendMail({
+  const authorUrl = `${APP_URL}/u/${authorHandle}`
+  const mail = {
       from: `"${authorName} on Mycelium" <${EMAIL_FROM}>`,
       to: recipientEmail,
       subject: `You are now subscribed to ${authorName}`,
@@ -188,11 +183,25 @@ export async function sendSubscriptionEmail({
           </p>
         </div>
       `,
-    })
+  }
 
+  try {
+    const t = await getTransporter()
+    if (!t) {
+      console.warn("[email] SMTP_HOST not set; skipping subscription email")
+      return
+    }
+    const info = await t.sendMail(mail)
     console.log("Subscription email sent: %s", info.messageId)
     console.log("Preview URL: %s", nodemailer.getTestMessageUrl(info))
   } catch (error) {
+    const queued = await queueIfRateLimited(error, {
+      to_email: mail.to,
+      from_email: mail.from,
+      subject: mail.subject,
+      html: mail.html,
+    })
+    if (queued) return
     console.error("[Email API] Failed to send subscription email", error)
   }
 }
