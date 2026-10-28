@@ -14,6 +14,9 @@ export const ALLOWLIST: Record<string, string> = {
   "components/ui/alert-dialog.tsx": "modal scrim black/80 is theme independent",
   "components/ui/dialog.tsx": "modal scrim black/80 is theme independent",
   "components/ui/drawer.tsx": "modal scrim black/80 is theme independent",
+  "lib/flair.ts": "user-purchasable named colours (Sage, Ember, Rose...) are the product, not theme",
+  "lib/email.ts": "email HTML has no CSS variables",
+  "actions/social/subscriptions.ts": "email HTML has no CSS variables",
   "components/ui/chart.tsx": "shadcn recharts attribute selectors match library default #ccc/#fff",
   "components/ui/sheet.tsx": "modal scrim black/80 is theme independent",
 }

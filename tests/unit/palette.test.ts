@@ -29,7 +29,7 @@ function walk(d: string, out: string[] = []) {
 
 test("no raw colours in app/ or components/ (use tokens)", () => {
   const bad: string[] = []
-  for (const f of [...walk("app"), ...walk("components")]) {
+  for (const f of [...walk("app"), ...walk("components"), ...walk("lib"), ...walk("actions")]) {
     if (ALLOWLIST[f]) continue
     const m = readFileSync(f, "utf-8").match(RAW)
     if (m) bad.push(`${f}: ${[...new Set(m)].join(", ")}`)

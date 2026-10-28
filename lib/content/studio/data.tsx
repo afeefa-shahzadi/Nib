@@ -27,10 +27,10 @@ export type VisibilityLevel = (typeof VISIBILITY_LEVELS)[number]
 // ─── Analytics mode colors ────────────────────────────────────────
 export const MODE_COLOR: Record<string, string> = {
   standard: "var(--primary)",
-  skim: "#f59e0b",
-  expert: "#10b981",
-  teach: "#3b82f6",
-  debate: "#ef4444",
+  skim: "var(--note)",
+  expert: "var(--success)",
+  teach: "var(--info)",
+  debate: "var(--destructive)",
 }
 
 // ─── Quest display labels ─────────────────────────────────────────
