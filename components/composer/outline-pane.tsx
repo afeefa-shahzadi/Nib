@@ -23,6 +23,9 @@ interface Props {
   activeUid: string | null
   onJump: (uid: string) => void
   onRestore: (blocksSnapshot: Record<string, unknown>[]) => void
+  /** Fence autosave around the restore (wait for in-flight save, pause). */
+  beforeRestore?: () => Promise<void>
+  afterRestore?: (ok: boolean) => void
   onCollapse: () => void
   onUpdateBlock?: (uid: string, patch: Partial<BlockDraft>) => void
 }
@@ -45,7 +48,7 @@ const MODE_DOT_COLOR: Record<ReadingMode, string> = {
   debate: "#ef4444",
 }
 
-export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, onCollapse, onUpdateBlock }: Props) {
+export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, beforeRestore, afterRestore, onCollapse, onUpdateBlock }: Props) {
   const [editingLabelUid, setEditingLabelUid] = useState<string | null>(null)
   const [labelInputValue, setLabelInputValue] = useState("")
   const [comparing, setComparing] = useState<{
@@ -78,13 +81,18 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, onC
   }
 
   const handleRestore = async (versionId: string) => {
+    await beforeRestore?.()
+    let ok = false
     try {
       const { blocks: restoredBlocks } = await restorePieceVersion({ data: { version_id: versionId } })
-      toast.success("Restored version")
       onRestore(restoredBlocks)
+      ok = true
+      toast.success("Restored version")
       refetch()
     } catch (e) {
       toast.error((e as Error).message)
+    } finally {
+      afterRestore?.(ok)
     }
   }
 

@@ -17,6 +17,7 @@ import { MetaDialog } from "./meta-dialog"
 import { ScheduleDialog } from "./schedule-dialog"
 import { MinimapDialog } from "./minimap-dialog"
 import { VoiceDictation } from "./voice-dictation"
+import { createSaveQueue } from "./save-queue"
 import {
   makeBlock,
   decodeBlock,
@@ -501,14 +502,15 @@ export function MyceliumComposer({ pieceId }: Props) {
   )
 
   // ---------- autosave ----------
-  const saveChain = useRef<Promise<void>>(Promise.resolve())
+  const [saveQueue] = useState(createSaveQueue)
 
   // Fix #4: always-current ref so flushBlocks never reads stale closure blocks
   const blocksRef = useRef(blocks)
   useEffect(() => { blocksRef.current = blocks }, [blocks])
 
   const flushBlocks = useCallback(async () => {
-    if (!blocksDirty.current) return
+    // Paused while a version restore runs; blocksDirty stays set.
+    if (!blocksDirty.current || saveQueue.paused) return
     // Fix #4: read from ref so unmount flush always has the latest blocks
     const payload = blocksRef.current.map((b) => ({
       ...encodeBlock(b),
@@ -530,7 +532,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     dirtyBlocksRef.current.clear()
 
     if (mountedRef.current) setSaving(true)
-    const run = saveChain.current.then(async () => {
+    const run = saveQueue.enqueue(async () => {
       try {
         await saveBlocks({
           data: { content_object_id: pieceId, blocks: payload },
@@ -545,9 +547,23 @@ export function MyceliumComposer({ pieceId }: Props) {
       }
     })
     // Fix #6: guard setSaving(false) with mountedRef
-    saveChain.current = run.finally(() => { if (mountedRef.current) setSaving(false) })
-    await saveChain.current
-  }, [pieceId])
+    await run.finally(() => { if (mountedRef.current) setSaving(false) })
+  }, [pieceId, saveQueue])
+
+  // Version restore fencing (see save-queue.ts): wait for the save in flight,
+  // drop queued pre-restore saves, pause autosave until the restore returns.
+  const beforeRestore = useCallback(() => saveQueue.beginRestore(), [saveQueue])
+  const afterRestore = useCallback(
+    (ok: boolean) => {
+      if (!ok) {
+        // Restore failed: a dropped queued save may have held edits — resend all.
+        blocksRef.current.forEach((b) => dirtyBlocksRef.current.add(b.uid))
+        blocksDirty.current = true
+      }
+      saveQueue.endRestore()
+    },
+    [saveQueue]
+  )
 
   // debounced server sync
   useEffect(() => {
@@ -1021,6 +1037,8 @@ export function MyceliumComposer({ pieceId }: Props) {
               activeUid={activeUid}
               onJump={scrollTo}
               onRestore={(snapshot) => handleBlocksUpdated(snapshot)}
+              beforeRestore={beforeRestore}
+              afterRestore={afterRestore}
               onCollapse={() => setOutlineCollapsed(true)}
               onUpdateBlock={updateBlock}
             />
