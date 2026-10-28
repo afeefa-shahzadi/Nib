@@ -14,3 +14,22 @@ export function resolveBlockForMode<B extends VariantBlock>(block: B, mode: stri
   if ("text" in variant && !("html" in variant)) content.html = ""
   return { ...block, content }
 }
+
+type ModeBlock = VariantBlock & { mode_visibility?: unknown }
+
+export function isVisibleInMode(block: { mode_visibility?: unknown }, mode: string): boolean {
+  const mv = block.mode_visibility
+  if (!mv) return true
+  if (Array.isArray(mv)) return (mv as string[]).includes(mode)
+  if (typeof mv === "object") return (mv as Record<string, boolean>)[mode] !== false
+  return true
+}
+
+const render = (blocks: ModeBlock[], mode: string) =>
+  JSON.stringify(blocks.filter((b) => isVisibleInMode(b, mode)).map((b) => resolveBlockForMode(b, mode).content))
+
+/** Modes (in the given order) whose rendered piece differs from Standard; Standard is always included. */
+export function availableModes<M extends string>(blocks: ModeBlock[], modes: readonly M[]): M[] {
+  const base = render(blocks, "standard")
+  return modes.filter((m) => m === "standard" || render(blocks, m) !== base)
+}

@@ -4,7 +4,7 @@ import { Lock } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import DOMPurify from "isomorphic-dompurify"
-import { resolveBlockForMode } from "@/lib/reader-variants"
+import { isVisibleInMode, resolveBlockForMode } from "@/lib/reader-variants"
 import {
   HeadingBlock,
   ParagraphBlock,
@@ -216,16 +216,7 @@ export function ReaderBody({
   inlineComments?: any[]
   onUnlock?: () => void
 }) {
-  const visible = blocks.filter((b) => {
-    if (!b.mode_visibility) return true
-    if (Array.isArray(b.mode_visibility)) {
-      return (b.mode_visibility as string[]).includes(mode)
-    }
-    if (typeof b.mode_visibility === "object") {
-      return (b.mode_visibility as Record<string, boolean>)[mode] !== false
-    }
-    return true
-  })
+  const visible = blocks.filter((b) => isVisibleInMode(b, mode))
   return (
     <HighlightsContext.Provider value={highlights || []}>
       <InlineCommentsContext.Provider value={inlineComments || []}>

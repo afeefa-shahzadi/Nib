@@ -70,6 +70,7 @@ import {
   DebateRoomItem,
 } from "@/lib/types/content"
 import { MODES, MODE_HINT } from "@/lib/content/reader/data"
+import { availableModes } from "@/lib/reader-variants"
 import { ReaderHeader } from "./components/reader-header"
 import { ReaderAside } from "./components/reader-aside"
 import { FootnotesSection } from "./components/footnotes-section"
@@ -120,7 +121,10 @@ export function ReaderClient({
   const router = useRouter()
   const searchParams = useSearchParams()
   const [showFollowDialog, setShowFollowDialog] = useState(false)
-  const mode = (searchParams?.get("mode") as ReadingMode) || "standard"
+  // Only offer modes that actually change this piece; an unavailable requested mode reads as Standard.
+  const modes = useMemo(() => availableModes(blocks as Block[], MODES), [blocks])
+  const requestedMode = searchParams?.get("mode") as ReadingMode | null
+  const mode: ReadingMode = requestedMode && modes.includes(requestedMode) ? requestedMode : "standard"
   const [authed, setAuthed] = useState(false)
   const [viewerId, setViewerId] = useState<string | null>(null)
   const [sourcesOpen, setSourcesOpen] = useState(false)
@@ -466,6 +470,7 @@ export function ReaderClient({
           <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
             <div className="hairline-b sticky top-16 z-20 -mx-3 mt-10 flex items-center gap-2 bg-background/85 px-3 py-1 backdrop-blur">
               {/* Below md: one compact control instead of chips that would be cut off. */}
+              {modes.length < 2 ? <div className="flex-1" /> : (<>
               <div className="min-w-0 flex-1 md:hidden">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -483,7 +488,7 @@ export function ReaderClient({
                       value={mode}
                       onValueChange={(v) => setMode(v as ReadingMode)}
                     >
-                      {MODES.map((m) => (
+                      {modes.map((m) => (
                         <DropdownMenuRadioItem key={m} value={m} className="min-h-11 flex-col items-start justify-center gap-0 [&>span:first-child]:top-1/2 [&>span:first-child]:-translate-y-1/2">
                           <span className="capitalize">{m}</span>
                           <span className="text-xs text-muted-foreground">{MODE_HINT[m]}</span>
@@ -502,17 +507,18 @@ export function ReaderClient({
                 aria-label="Reading mode"
                 className="hidden min-w-0 flex-1 justify-start overflow-x-auto [scrollbar-width:none] md:flex max-lg:[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] [&::-webkit-scrollbar]:hidden"
               >
-                {MODES.map((m, i) => (
+                {modes.map((m) => (
                   <ToggleGroupItem
                     key={m}
                     value={m}
-                    title={`${MODE_HINT[m]} (press ${i + 1})`}
+                    title={`${MODE_HINT[m]} (press ${MODES.indexOf(m) + 1})`}
                     className="h-11 shrink-0 px-3 text-xs tracking-wider text-muted-foreground uppercase data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9"
                   >
                     {m}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
+              </>)}
               <ReaderActions
                 pieceId={piece.id}
                 authed={authed}
