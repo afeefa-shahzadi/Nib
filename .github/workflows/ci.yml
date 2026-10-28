@@ -63,9 +63,9 @@ jobs:
         with:
           version: latest
 
-      # Applies every migration (doubles as the drift check).
+      # Applies every migration (doubles as the drift check). Mailpit stays: signup e2e reads the confirm link.
       - name: Start local Supabase
-        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector
 
       # $GITHUB_ENV overrides the placeholder workflow env; real process env
       # also beats any .env* file in Next, so the build/start use local Supabase.
@@ -84,6 +84,7 @@ jobs:
         run: |
           pnpm seed
           npx tsx scripts/seed_test_users.ts
+          node scripts/seed-users.mjs
           pnpm seed:blog
 
       - run: npx playwright install --with-deps chromium
