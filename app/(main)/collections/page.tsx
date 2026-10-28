@@ -24,7 +24,7 @@ export default function CollectionsPage() {
   }, [fn])
 
   return (
-    <main className="container-wide py-16">
+    <main className="container-wide pt-16 pb-16 md:pt-24">
       <header className="mb-10">
         <p className="inline-flex items-center gap-2 text-xs tracking-[0.25em] text-muted-foreground uppercase">
           <Library className="size-3.5" /> Curated reading

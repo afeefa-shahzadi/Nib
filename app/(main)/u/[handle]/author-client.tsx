@@ -109,7 +109,7 @@ export default function AuthorClient({
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <main className="container-wide max-w-4xl flex-1 py-16">
+      <main className="container-wide max-w-4xl flex-1 pt-16 pb-16 md:pt-24">
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <Avatar className="size-20 border border-border">

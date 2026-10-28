@@ -48,7 +48,7 @@ export default function CollectionDetail() {
     return <div className="p-8 text-sm text-muted-foreground">Loading…</div>
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16">
+    <main className="mx-auto max-w-3xl px-6 pt-16 pb-16 md:pt-24">
       {d.collection.cover_url && (
         <div className="relative mb-6 h-56 w-full overflow-hidden rounded-lg">
           <Image

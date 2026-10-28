@@ -108,7 +108,7 @@ export default function GamificationPage() {
   )
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-8">
+    <div className="mx-auto w-full max-w-4xl space-y-6 p-6 md:p-8">
       {/* Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>

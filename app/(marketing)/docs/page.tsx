@@ -66,7 +66,7 @@ export default function DocsPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <main className="flex-1">
-        <section className="container-wide max-w-4xl pt-20 pb-10">
+        <section className="container-wide max-w-4xl pt-16 md:pt-24 pb-10">
           <p className="text-xs tracking-[0.22em] text-primary uppercase">
             Documentation
           </p>

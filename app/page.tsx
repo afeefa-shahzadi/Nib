@@ -21,7 +21,7 @@ export default function Landing() {
         {/* HERO */}
         <section className="relative overflow-hidden">
           <div className="absolute inset-0 -z-10 opacity-40 [background:radial-gradient(60%_50%_at_50%_0%,var(--color-primary)_0%,transparent_60%)]" />
-          <div className="container-wide pt-24 pb-20 md:pb-24">
+          <div className="container-wide pt-16 md:pt-24 pb-20 md:pb-24">
             <p className="mb-6 flex items-center gap-2 text-xs tracking-[0.22em] text-primary uppercase">
               <Sparkles className="size-3" /> Post-native publishing
             </p>

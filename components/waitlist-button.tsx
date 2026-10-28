@@ -93,7 +93,7 @@ export function WaitlistButton({
         ref={statusRef}
         tabIndex={-1}
         aria-live="polite"
-        className={cn("mt-2 min-h-4 text-xs outline-none", failed ? "text-destructive" : "text-muted-foreground")}
+        className={cn(status ? "mt-2 text-xs outline-none" : "sr-only", failed ? "text-destructive" : "text-muted-foreground")}
       >
         {status}
       </p>

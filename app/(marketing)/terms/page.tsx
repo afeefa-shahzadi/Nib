@@ -18,7 +18,7 @@ export default function Terms() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <main className="flex-1">
-        <section className="container-wide max-w-3xl pt-24 pb-12">
+        <section className="container-wide max-w-3xl pt-16 md:pt-24 pb-12">
           <p className="text-xs tracking-[0.2em] text-primary uppercase">
             Legal
           </p>

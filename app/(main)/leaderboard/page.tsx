@@ -259,7 +259,7 @@ export default function LeaderboardPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <main className="flex-1">
-        <section className="container-wide pt-12 pb-6 md:pt-16">
+        <section className="container-wide pt-16 pb-6 md:pt-24">
           <div className="mb-3 flex items-center gap-3">
             <Trophy className="size-5 text-note" />
             <p className="text-xs tracking-[0.22em] text-primary uppercase">

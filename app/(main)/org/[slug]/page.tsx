@@ -29,7 +29,7 @@ export default async function OrgIntranetPage({ params }: { params: Promise<{ sl
     
   if (!membership) {
     return (
-      <div className="container mx-auto py-12 px-4 max-w-5xl text-center">
+      <div className="container-wide max-w-5xl pt-16 pb-12 md:pt-24 text-center">
         <h1 className="text-3xl font-display font-bold mb-4">Access Denied</h1>
         <p className="text-muted-foreground">You are not a member of this organization.</p>
       </div>
@@ -68,7 +68,7 @@ export default async function OrgIntranetPage({ params }: { params: Promise<{ sl
   }
   
   return (
-    <div className="container mx-auto py-12 px-4 max-w-5xl">
+    <div className="container-wide max-w-5xl pt-16 pb-12 md:pt-24">
       <div className="flex items-center gap-4 mb-8 border-b pb-8">
         <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary/10">
           <Building2 className="size-8 text-primary" />

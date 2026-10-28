@@ -158,7 +158,7 @@ export default function Pricing() {
                     </ul>
                     {t.name === "Studio" || t.name === "Reader Pass" ? (
                       <WaitlistButton
-                        className="mt-8"
+                        className="mt-8 w-full"
                         variant={t.accent ? "default" : "outline"}
                         size="lg"
                         item={t.name === "Studio" ? "studio" : "reader_pass"}

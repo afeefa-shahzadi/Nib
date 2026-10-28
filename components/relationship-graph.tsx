@@ -16,6 +16,7 @@ import {
   Position
 } from "@xyflow/react"
 import dagre from "dagre"
+import { useTheme } from "next-themes"
 import "@xyflow/react/dist/style.css"
 import {
   PieceGraphItem,
@@ -86,7 +87,8 @@ export function RelationshipGraph({
   branches,
   relationships,
 }: Props) {
-  const [showIsolated, setShowIsolated] = useState(false)
+  const { resolvedTheme } = useTheme()
+  const [showIsolated, setShowIsolated] = useState(true)
   const [dateRange, setDateRange] = useState<DateRange | undefined>()
   const [typeFilter, setTypeFilter] = useState<"all" | "original" | "repost" | "branch">("all")
   const [pieceFilter, setPieceFilter] = useState<string>("all")
@@ -316,7 +318,7 @@ export function RelationshipGraph({
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           fitView
-          colorMode="dark"
+          colorMode={resolvedTheme === "dark" ? "dark" : "light"}
           proOptions={{ hideAttribution: true }}
           className="bg-background"
           nodesDraggable={false}

@@ -35,7 +35,7 @@ export default function Product() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <main className="flex-1">
-        <section className="container-wide pt-24 pb-16">
+        <section className="container-wide pt-16 md:pt-24 pb-16">
           <p className="text-xs tracking-[0.22em] text-primary uppercase">
             Product
           </p>

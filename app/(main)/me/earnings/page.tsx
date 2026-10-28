@@ -99,7 +99,7 @@ export default function MyEarnings() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <main className="container-wide max-w-5xl flex-1 py-10 md:py-16">
+      <main className="container-wide max-w-5xl flex-1 pt-16 pb-10 md:pt-24 md:pb-16">
         <header className="mb-8">
           <p className="text-xs tracking-[0.22em] text-primary uppercase">
             My monetization

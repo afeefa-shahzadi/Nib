@@ -17,7 +17,7 @@ export default async function DmcaPage({
   const contact = noticeType === "grievance" ? GRIEVANCE_OFFICER : DMCA_AGENT
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-8 p-6 md:p-8">
+    <div className="mx-auto w-full max-w-3xl space-y-8 px-6 pt-16 pb-6 md:px-8 md:pt-24 md:pb-8">
       <header className="space-y-2">
         <h1 className="font-display text-3xl tracking-tight">
           {noticeType === "grievance" ? "Grievance" : "Copyright notice"}
