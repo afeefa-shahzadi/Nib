@@ -203,6 +203,23 @@ export async function createRoom(args: { data?: any } = {}) {
     if (!piece || piece.author_id !== context.userId) {
       throw new Error("Not authorized")
     }
+    if (data.access_mode === "org") {
+      const { data: m } = await context.supabase
+        .from("org_members")
+        .select("user_id")
+        .eq("org_id", data.org_id!)
+        .eq("user_id", context.userId)
+        .maybeSingle()
+      if (!m) throw new Error("Not a member of that organization")
+    }
+    if (data.access_mode === "tier") {
+      const { data: t } = await context.supabase
+        .from("membership_tiers")
+        .select("author_id")
+        .eq("id", data.required_tier_id!)
+        .maybeSingle()
+      if (!t || t.author_id !== context.userId) throw new Error("Tier not found")
+    }
     const { data: room, error } = await context.supabase
       .from("debate_rooms")
       .insert({

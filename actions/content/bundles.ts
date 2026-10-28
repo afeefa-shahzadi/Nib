@@ -4,6 +4,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { hasStudioAccess } from "@/lib/plan"
 import { SupabaseClient } from "@supabase/supabase-js"
+import { getViewablePiece } from "./helpers"
 
 async function assertBundleOwner(
   supabase: SupabaseClient,
@@ -270,6 +271,23 @@ export async function addBundleItem(args: { data?: any } = {}) {
     }
     if (!bundle || bundle.author_id !== context.userId)
       throw new Error("Not authorized")
+    // Only the caller's own work or published public work can go in a bundle.
+    if (data.content_object_id &&
+        !(await getViewablePiece(context.supabase, data.content_object_id, context.userId)))
+      throw new Error("Piece not found")
+    if (data.branch_id) {
+      const { data: br } = await context.supabase
+        .from("branches")
+        .select("parent_object_id, state, visibility")
+        .eq("id", data.branch_id)
+        .maybeSingle()
+      const parent = br
+        ? await getViewablePiece(context.supabase, br.parent_object_id, context.userId)
+        : null
+      const own = parent?.author_id === context.userId
+      if (!br || !parent || (!own && (br.state !== "published" || br.visibility !== "public")))
+        throw new Error("Branch not found")
+    }
     const { count } = await context.supabase
       .from("bundle_items")
       .select("*", { count: "exact", head: true })

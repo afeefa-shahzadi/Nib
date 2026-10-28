@@ -27,6 +27,7 @@ export async function recordTelemetry(args: { data?: any } = {}) {
       .from("content_objects")
       .select("id")
       .eq("id", data.piece_id)
+      .eq("status", "published")
       .maybeSingle()
     if (!piece) return { ok: false }
     const { error } = await supabaseAdmin.from("telemetry_events").insert({
