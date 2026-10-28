@@ -21,8 +21,7 @@ import { flowchartNodeTypes } from "./flowchart-nodes"
 import { Button } from "@/components/ui/button"
 import { useTheme } from "next-themes"
 
-let id = 0
-const getId = () => `dndnode_${id++}`
+import { nextNodeId } from "./flowchart-ids"
 
 interface FlowchartBuilderProps {
   initialNodes: Node[]
@@ -144,14 +143,13 @@ function FlowchartEditor({
         y: event.clientY,
       })
 
-      const newNode: Node = {
-        id: getId(),
+      const newNode: Omit<Node, "id"> = {
         type: parsed.type,
         position,
         data: { title: "", subtitle: "", nodeStyle: parsed.nodeStyle },
       }
 
-      setNodes((nds) => nds.concat(newNode))
+      setNodes((nds) => nds.concat({ ...newNode, id: nextNodeId(nds) }))
     },
     [screenToFlowPosition, setNodes]
   )
@@ -162,13 +160,12 @@ function FlowchartEditor({
       x: window.innerWidth / 2,
       y: window.innerHeight / 2,
     })
-    const newNode: Node = {
-      id: getId(),
+    const newNode: Omit<Node, "id"> = {
       type,
       position,
       data: { title: "", subtitle: "", nodeStyle: "secondary" },
     }
-    setNodes((nds) => nds.concat(newNode))
+    setNodes((nds) => nds.concat({ ...newNode, id: nextNodeId(nds) }))
   }
 
   return (
