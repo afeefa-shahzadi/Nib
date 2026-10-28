@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useRef, useState } from "react"
 import { Hand } from "lucide-react"
 import { getMyClaps, getPieceClapStats, setMyClaps } from "@/actions/claps"
 import { cn, formatCompactNumber } from "@/lib/utils"
@@ -16,38 +16,33 @@ interface Props {
 
 type ButtonProps = Omit<React.ComponentPropsWithRef<"button">, keyof Props>
 
-export function ClapButton({
-  pieceId,
-  authed,
-  onSignInRequired,
-  inline,
-  disabled,
-  ...buttonProps
-}: Props & ButtonProps) {
+type ProviderProps = Pick<Props, "pieceId" | "authed" | "onSignInRequired">
+
+// One piece's clap state + persistence. Every ClapButton under a ClapProvider shares it,
+// so the bar and the aside Applause card always show the same numbers.
+function useClapState({ pieceId, authed, onSignInRequired }: ProviderProps) {
   const [total, setTotal] = useState(0)
   const [supporters, setSupporters] = useState(0)
   const [mine, setMine] = useState(0)
   const [pulse, setPulse] = useState(0)
-  const [holding, setHolding] = useState(false)
-  const getStats = getPieceClapStats
-  const getMine = getMyClaps
-  const save = setMyClaps
   const saveRef = useRef<NodeJS.Timeout | null>(null)
-  const holdRef = useRef<NodeJS.Timeout | null>(null)
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
   const lastSaved = useRef(0)
-  // Ref mirrors `mine` for synchronous reads inside interval callbacks
+  // Refs for synchronous reads in timers/cleanup (never stale)
   const mineRef = useRef(0)
+  const pieceIdRef = useRef(pieceId)
+  useEffect(() => {
+    pieceIdRef.current = pieceId
+  }, [pieceId])
 
   useEffect(() => {
-    getStats({ data: { piece_id: pieceId } })
+    getPieceClapStats({ data: { piece_id: pieceId } })
       .then((s) => {
         setTotal(s.total)
         setSupporters(s.supporters)
       })
       .catch(() => {})
     if (authed) {
-      getMine({ data: { piece_id: pieceId } })
+      getMyClaps({ data: { piece_id: pieceId } })
         .then((r) => {
           setMine(r.count)
           mineRef.current = r.count
@@ -55,28 +50,38 @@ export function ClapButton({
         })
         .catch(() => {})
     } else {
-      // setMine(0)
       mineRef.current = 0
       lastSaved.current = 0
     }
-  }, [pieceId, authed, getStats, getMine])
+  }, [pieceId, authed])
+
+  const saveNow = async (n: number) => {
+    if (n === lastSaved.current) return
+    try {
+      await setMyClaps({ data: { piece_id: pieceIdRef.current, count: n } })
+      lastSaved.current = n
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
 
   const persist = (n: number) => {
     if (saveRef.current) clearTimeout(saveRef.current)
-    saveRef.current = setTimeout(async () => {
+    saveRef.current = setTimeout(() => {
       saveRef.current = null
-      if (n === lastSaved.current) return
-      try {
-        await save({ data: { piece_id: pieceId, count: n } })
-        lastSaved.current = n
-      } catch (e) {
-        toast.error((e as Error).message)
-      }
+      void saveNow(n)
     }, 450)
   }
 
+  // Save a debounced clap now (unmount, blur) instead of dropping it; failures toast like the normal path.
+  const flushPending = () => {
+    if (!saveRef.current) return
+    clearTimeout(saveRef.current)
+    saveRef.current = null
+    void saveNow(mineRef.current)
+  }
+
   const bump = () => {
-    if (disabled) return
     if (!authed) {
       onSignInRequired?.()
       return
@@ -94,18 +99,44 @@ export function ClapButton({
     persist(next)
   }
 
-  // Save a debounced clap now (unmount, blur) instead of dropping it.
-  const flushPending = () => {
-    if (!saveRef.current) return
-    clearTimeout(saveRef.current)
-    saveRef.current = null
-    const n = mineRef.current
-    if (n === lastSaved.current) return
-    save({ data: { piece_id: pieceId, count: n } })
-      .then(() => {
-        lastSaved.current = n
-      })
-      .catch(() => {})
+  const flushRef = useRef(flushPending)
+  useEffect(() => {
+    flushRef.current = flushPending
+  })
+  useEffect(() => () => flushRef.current(), [])
+
+  return { total, supporters, mine, pulse, authed, bump, flushPending }
+}
+
+type ClapState = ReturnType<typeof useClapState>
+const ClapContext = createContext<ClapState | null>(null)
+
+export function ClapProvider({ children, ...props }: ProviderProps & { children: React.ReactNode }) {
+  return <ClapContext.Provider value={useClapState(props)}>{children}</ClapContext.Provider>
+}
+
+export function ClapButton({ pieceId, authed, onSignInRequired, ...rest }: Props & ButtonProps) {
+  const shared = useContext(ClapContext)
+  if (shared) return <ClapView state={shared} {...rest} />
+  return (
+    <ClapProvider pieceId={pieceId} authed={authed} onSignInRequired={onSignInRequired}>
+      <ClapButton pieceId={pieceId} authed={authed} onSignInRequired={onSignInRequired} {...rest} />
+    </ClapProvider>
+  )
+}
+
+function ClapView({
+  state,
+  inline,
+  disabled,
+  ...buttonProps
+}: { state: ClapState } & Pick<Props, "inline" | "disabled"> & ButtonProps) {
+  const { total, supporters, mine, pulse, authed, flushPending } = state
+  const [holding, setHolding] = useState(false)
+  const holdRef = useRef<NodeJS.Timeout | null>(null)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const bump = () => {
+    if (!disabled) state.bump()
   }
 
   const startHold = () => {
@@ -131,9 +162,7 @@ export function ClapButton({
     () => () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current)
       if (holdRef.current) clearInterval(holdRef.current)
-      flushPending()
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
 

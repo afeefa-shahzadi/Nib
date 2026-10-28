@@ -23,6 +23,7 @@ import { PlatformBoostAd } from "@/components/reader/platform-boost-ad"
 import { ReaderActions } from "@/components/reader-actions"
 import { EmbeddedRepost } from "@/components/reader/embedded-repost"
 import { SubscribeModal } from "@/components/reader/subscribe-modal"
+import { ClapProvider } from "@/components/clap-button"
 import { SubscribeCard } from "@/components/reader/subscribe-card"
 import { PremiumTeaserOverlay } from "@/components/premium-teaser-overlay"
 import { SourcesSheet, type SegregatedSources } from "@/components/reader/sources-sheet"
@@ -422,6 +423,8 @@ export function ReaderClient({
         }}
       />
 
+      {/* One clap state for the bar and the aside Applause card. */}
+      <ClapProvider pieceId={piece.id} authed={authed} onSignInRequired={() => router.push("/login")}>
       <main className="container-wide grid flex-1 gap-16 py-12 lg:grid-cols-[1fr_300px]">
         <article ref={articleRef} className="w-full min-w-0">
           <SponsoredBanner contentObjectId={piece.id} />
@@ -750,6 +753,7 @@ export function ReaderClient({
           />
         </div>
       </main>
+      </ClapProvider>
 
       <SourcesSheet 
         open={sourcesOpen} 
