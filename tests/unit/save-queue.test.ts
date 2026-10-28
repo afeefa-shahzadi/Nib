@@ -4,14 +4,6 @@ import { createSaveQueue } from "@/components/composer/save-queue"
 
 const tick = () => new Promise((r) => setTimeout(r, 5))
 
-test("ending a restore resumes autosave (edits made during it are flushed)", () => {
-  let resumed = 0
-  const q = createSaveQueue(() => resumed++)
-  void q.beginRestore()
-  q.endRestore()
-  assert.equal(resumed, 1)
-})
-
 test("idle() waits for the save in flight (schedule/publish must not outrun it)", async () => {
   const q = createSaveQueue()
   let release!: () => void

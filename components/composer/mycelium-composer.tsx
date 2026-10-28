@@ -502,10 +502,7 @@ export function MyceliumComposer({ pieceId }: Props) {
   )
 
   // ---------- autosave ----------
-  // Ending a restore flushes edits made while it ran (flushBlocks is defined
-  // below, hence the ref).
-  const flushBlocksRef = useRef<() => Promise<void>>(async () => {})
-  const [saveQueue] = useState(() => createSaveQueue(() => void flushBlocksRef.current()))
+  const [saveQueue] = useState(createSaveQueue)
 
   // Fix #4: always-current ref so flushBlocks never reads stale closure blocks
   const blocksRef = useRef(blocks)
@@ -554,7 +551,6 @@ export function MyceliumComposer({ pieceId }: Props) {
     // Fix #6: guard setSaving(false) with mountedRef
     await run.finally(() => { if (mountedRef.current) setSaving(false) })
   }, [pieceId, saveQueue])
-  useEffect(() => { flushBlocksRef.current = flushBlocks }, [flushBlocks])
 
   // Version restore fencing (see save-queue.ts): wait for the save in flight,
   // drop queued pre-restore saves, pause autosave until the restore returns.
@@ -567,8 +563,10 @@ export function MyceliumComposer({ pieceId }: Props) {
         blocksDirty.current = true
       }
       saveQueue.endRestore()
+      // Edits typed while the restore ran shouldn't wait for the next keystroke.
+      void flushBlocks()
     },
-    [saveQueue]
+    [saveQueue, flushBlocks]
   )
 
   // debounced server sync
