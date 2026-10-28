@@ -112,20 +112,21 @@ async function callAI(
     if (typeof text !== "string") throw new Error("AI returned no content")
     return { text: text.trim(), tokens: usage.totalTokens }
   } catch (error) {
-    if (error && typeof error === "object") {
-      const status =
-        (error as Record<string, unknown>).statusCode ||
-        (error as Record<string, unknown>).status
-      if (status === 429) {
-        throw new Error("AI rate limit hit. Try again in a minute.")
-      }
-      if (status === 402) {
-        throw new Error(
-          "AI credits exhausted. Add credits in Settings → Workspace → Usage."
-        )
-      }
+    // After its retries give up the AI SDK throws a RetryError; the provider's
+    // HTTP status is on lastError. Raw SDK messages ("Failed after 3
+    // attempts…", provider URLs) reached reader toasts verbatim.
+    const e = ((error as { lastError?: unknown })?.lastError ?? error) as Record<string, unknown>
+    const status = e?.statusCode || e?.status
+    if (status === 429) {
+      throw new Error("AI rate limit hit. Try again in a minute.")
     }
-    throw error
+    if (status === 402) {
+      throw new Error(
+        "AI credits exhausted. Add credits in Settings → Workspace → Usage."
+      )
+    }
+    console.error("[server] AI request failed", error)
+    throw new Error("The AI service didn't respond. Please try again in a moment.")
   }
 }
 
