@@ -21,7 +21,7 @@ export function useComposerTour(autoStart = true) {
       steps: [
         {
           popover: {
-            title: "Welcome to Mycelium Composer! 🍄",
+            title: "Welcome to Mycelium Composer",
             description: "Let's take a quick tour of the composer. This is where your ideas grow.",
           }
         },
@@ -72,10 +72,10 @@ export function useComposerTour(autoStart = true) {
           }
         },
         {
-          element: "#tour-meta",
+          element: "#tour-more",
           popover: {
             title: "Metadata & Publishing",
-            description: "When you're ready, click here to add a summary and tags and set up tips and sponsors before hitting Publish.",
+            description: "When you're ready, open this menu and choose Meta to add a summary and tags and set up tips and sponsors before hitting Publish.",
             side: "bottom",
             align: "end"
           }

@@ -5,13 +5,6 @@ import { useRouter } from "next/navigation"
 import { ChevronLeft, Eye, Save, MoreHorizontal, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -38,7 +31,7 @@ interface ComposerHeaderProps {
   setHeatmapEnabled: (value: boolean) => void
   setShowMeta: (value: boolean) => void
   setShowSchedule: (value: boolean) => void
-  setInspectorCollapsed: (value: boolean) => void
+  openInspector: () => void
   setInspectorTab: (tab: "inspector" | "archive") => void
   onShowMinimap: () => void
   onSave: () => void
@@ -69,7 +62,7 @@ export function ComposerHeader({
   setHeatmapEnabled,
   setShowMeta,
   setShowSchedule,
-  setInspectorCollapsed,
+  openInspector,
   setInspectorTab,
   onShowMinimap,
   onSave,
@@ -126,7 +119,7 @@ export function ComposerHeader({
           <ChevronLeft className="mr-1 size-4" /> Drafts
         </Button>
 
-        <div className="flex items-center gap-1 border-l border-border pl-2">
+        <div className="hidden items-center gap-1 border-l border-border pl-2 sm:flex">
           <Button
             variant="ghost"
             size="icon"
@@ -147,7 +140,7 @@ export function ComposerHeader({
           </Button>
         </div>
 
-        <span className="ml-1 text-[10px] uppercase tracking-widest text-muted-foreground/50 truncate">
+        <span className="ml-1 hidden truncate text-[10px] uppercase tracking-widest text-muted-foreground/50 sm:inline">
           {status} · /{slug}
         </span>
       </div>
@@ -156,28 +149,6 @@ export function ComposerHeader({
           {saving ? "Saving…" : `Saved · ${savedAgo}`}
         </span>
         <div className="hairline-l mx-1 h-6" />
-        {/* preview mode */}
-        <div className="hidden items-center gap-1 text-xs lg:flex">
-          <Eye className="size-3.5 text-muted-foreground" />
-          <Select
-            value={previewMode ?? "all"}
-            onValueChange={(v) =>
-              setPreviewMode(v === "all" ? null : (v as ReadingMode))
-            }
-          >
-            <SelectTrigger className="h-8 w-32.5 text-xs">
-              <SelectValue placeholder="All modes" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All modes</SelectItem>
-              {MODES.map((m) => (
-                <SelectItem key={m} value={m}>
-                  {MODE_LABEL[m]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
         <Button
           size="sm"
           variant={readerPreview ? "default" : "ghost"}
@@ -187,48 +158,6 @@ export function ComposerHeader({
         >
           {readerPreview ? "Edit" : "Preview"}
         </Button>
-        <Button id="tour-meta" size="sm" variant="ghost" onClick={() => setShowMeta(true)} className="hidden lg:inline-flex">
-          Meta
-        </Button>
-        <Button
-          size="sm"
-          variant={heatmapEnabled ? "default" : "ghost"}
-          onClick={() => setHeatmapEnabled(!heatmapEnabled)}
-          title="Toggle mode visibility heatmap"
-          className="hidden lg:inline-flex"
-        >
-          Heatmap
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={onShowMinimap}
-          title="View document minimap"
-          className="hidden lg:inline-flex"
-        >
-          Minimap
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => setShowSchedule(true)}
-          title="Schedule publication"
-          className="hidden lg:inline-flex"
-        >
-          Schedule
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setInspectorCollapsed(false)
-            setInspectorTab("archive")
-          }}
-          title="Search your archive for prior writing"
-          className="hidden lg:inline-flex"
-        >
-          Archive
-        </Button>
         <Button size="sm" variant="outline" onClick={onSave}>
           <Save className="mr-1 size-4" /> Save
         </Button>
@@ -237,7 +166,7 @@ export function ComposerHeader({
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost">
+            <Button id="tour-more" size="icon" variant="ghost" aria-label="More actions">
               <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -271,11 +200,11 @@ export function ComposerHeader({
                 </DropdownMenuItem>
               )}
             
-            {/* Compact-toolbar actions (shown < lg, where the inline buttons are hidden) */}
-            <DropdownMenuSeparator className="lg:hidden" />
+            {/* Secondary actions: kept out of the top bar so it stays at six */}
+            <DropdownMenuSeparator />
 
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="lg:hidden">
+              <DropdownMenuSubTrigger>
                 <Eye className="mr-2 size-4" /> Reading Mode
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
@@ -293,39 +222,39 @@ export function ComposerHeader({
             </DropdownMenuSub>
 
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={(e) => { e.preventDefault(); setReaderPreview(!readerPreview); }}
             >
               {readerPreview ? "Disable Preview" : "Preview Mode"}
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={() => setShowMeta(true)}
             >
               Meta
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={onShowMinimap}
             >
               Minimap
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={(e) => { e.preventDefault(); setHeatmapEnabled(!heatmapEnabled); }}
             >
               {heatmapEnabled ? "Disable Heatmap" : "Heatmap"}
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={() => setShowSchedule(true)}
             >
               Schedule
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={() => {
-                setInspectorCollapsed(false)
+                openInspector()
                 setInspectorTab("archive")
               }}
             >

@@ -27,7 +27,9 @@ export function admin() {
 /** Fill the login form (assumes the page is on /login). */
 export async function fillLogin(page: Page, email: string, password: string) {
   const authorTab = page.locator('text="I\'m an author"')
-  if (await authorTab.isVisible({ timeout: 3000 }).catch(() => false)) await authorTab.click()
+  // isVisible() doesn't wait, so on a cold page it raced the role picker.
+  await Promise.race([authorTab.waitFor(), page.locator("#email").waitFor()]).catch(() => {})
+  if (await authorTab.isVisible()) await authorTab.click()
   await page.fill("#email", email)
   await page.fill("#password", password)
   await page.click('button[type="submit"]')

@@ -1,5 +1,6 @@
 import { Sparkles, Lock, Tag, Eye } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Select,
   SelectContent,
@@ -77,14 +78,13 @@ export function InspectorPane({
               className="flex items-center justify-between gap-2 rounded px-2 py-1.5 hover:bg-accent/50"
             >
               <span className="text-xs">{MODE_LABEL[m]}</span>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={block.modeVisibility[m]}
-                onChange={(e) =>
+                onCheckedChange={(checked) =>
                   onUpdate({
                     modeVisibility: {
                       ...block.modeVisibility,
-                      [m]: e.target.checked,
+                      [m]: checked === true,
                     },
                   })
                 }
@@ -122,11 +122,10 @@ export function InspectorPane({
           <span className="flex items-center gap-1.5 text-xs">
             <Lock className="size-3" /> Supporters only
           </span>
-          <input
-            type="checkbox"
-            checked={block.monetizationEligible}
-            onChange={(e) =>
-              onUpdate({ monetizationEligible: e.target.checked })
+          <Checkbox
+                checked={block.monetizationEligible}
+                onCheckedChange={(checked) =>
+                  onUpdate({ monetizationEligible: checked === true })
             }
           />
         </label>
@@ -136,11 +135,10 @@ export function InspectorPane({
           <span className="flex items-center gap-1.5 text-xs text-destructive">
             <Eye className="size-3" /> Flag as NSFW
           </span>
-          <input
-            type="checkbox"
-            checked={block.isNsfw || false}
-            onChange={(e) =>
-              onUpdate({ isNsfw: e.target.checked })
+          <Checkbox
+                checked={block.isNsfw || false}
+                onCheckedChange={(checked) =>
+                  onUpdate({ isNsfw: checked === true })
             }
           />
         </label>

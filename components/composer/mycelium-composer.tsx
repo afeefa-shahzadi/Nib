@@ -1,7 +1,8 @@
 "use client"
 import { textToParagraphHtml } from "@/lib/html"
-import { useCallback, useEffect, useRef, useState, useMemo } from "react"
-import { ChevronLeft } from "lucide-react"
+import { useCallback, useEffect, useRef, useState, useMemo, useSyncExternalStore } from "react"
+import { ChevronLeft, PanelLeft, PanelRight } from "lucide-react"
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import * as Y from "yjs"
 import { useQuery } from "@tanstack/react-query"
@@ -73,6 +74,13 @@ const DEFAULT_META: PieceMeta = {
   isNsfw: false,
   allowInlineComments: true,
   coverImageUrl: null,
+}
+
+const WIDE = "(min-width: 1024px)"
+const subscribeWide = (cb: () => void) => {
+  const mql = window.matchMedia(WIDE)
+  mql.addEventListener("change", cb)
+  return () => mql.removeEventListener("change", cb)
 }
 
 export function MyceliumComposer({ pieceId }: Props) {
@@ -154,6 +162,9 @@ export function MyceliumComposer({ pieceId }: Props) {
     if (typeof window === "undefined") return false
     return window.localStorage.getItem("composer:inspector-collapsed") === "1"
   })
+  const [outlineSheet, setOutlineSheet] = useState(false)
+  const [inspectorSheet, setInspectorSheet] = useState(false)
+  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => true)
   const [inspectorTab, setInspectorTab] = useState<"inspector" | "archive" | "synthesis">(
     "inspector"
   )
@@ -969,6 +980,50 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const active = blocks.find((b) => b.uid === activeUid) ?? null
 
+  // Below lg the panes are sheets (closed by default) so they never cover the
+  // editor; at lg+ they are the collapsible side columns.
+  const outlinePane = (setCollapsed: (c: boolean) => void) => (
+              <OutlinePane
+              pieceId={pieceId}
+              blocks={blocks}
+              activeUid={activeUid}
+              onJump={scrollTo}
+              onRestore={(snapshot) => handleBlocksUpdated(snapshot)}
+              beforeRestore={beforeRestore}
+              afterRestore={afterRestore}
+              onCollapse={() => setCollapsed(true)}
+              onUpdateBlock={updateBlock}
+            />
+  )
+  const inspectorPane = (setCollapsed: (c: boolean) => void) => (
+              <InspectorAside
+                pieceId={pieceId}
+                inspectorTab={inspectorTab}
+                setInspectorTab={setInspectorTab}
+                setInspectorCollapsed={setCollapsed}
+                active={active}
+                blocks={blocks}
+                scrollToBlock={(uid) => {
+                  // Cards tag themselves with data-block-uid, not id="block-…",
+                  // so getElementById always missed and the jump was a no-op.
+                  const el = document.querySelector(`[data-block-uid="${uid}"]`)
+                  if (el) {
+                    el.scrollIntoView({ behavior: "smooth", block: "center" })
+                    setActiveUid(uid)
+                  }
+                }}
+                updateBlock={updateBlock}
+                generateVariant={generateVariant}
+                aiBlockBusy={aiBlockBusy}
+                reviewVariant={reviewVariant}
+                insertReadyBlock={insertReadyBlock}
+              />
+  )
+  const openInspector = () => {
+    if (wide) setInspectorCollapsed(false)
+    else setInspectorSheet(true)
+  }
+
   return (
     <div className="flex h-screen flex-col bg-background">
       <ComposerHeader
@@ -984,7 +1039,7 @@ export function MyceliumComposer({ pieceId }: Props) {
         setHeatmapEnabled={setHeatmapEnabled}
         setShowMeta={setShowMeta}
         setShowSchedule={setShowSchedule}
-        setInspectorCollapsed={setInspectorCollapsed}
+        openInspector={openInspector}
         setInspectorTab={setInspectorTab}
         onShowMinimap={() => setShowMinimap(true)}
         onSave={() => {
@@ -1003,24 +1058,13 @@ export function MyceliumComposer({ pieceId }: Props) {
 
       {/* Body: three panes */}
       <div className="flex min-h-0 flex-1 relative overflow-hidden">
-        {/* Mobile Backdrop for Sidebars */}
-        {(!outlineCollapsed || !inspectorCollapsed) && (
-          <div 
-            className="absolute inset-0 z-10 bg-background/50 backdrop-blur-sm lg:hidden"
-            onClick={() => {
-              if (!outlineCollapsed) setOutlineCollapsed(true);
-              if (!inspectorCollapsed) setInspectorCollapsed(true);
-            }}
-          />
-        )}
-
         {/* Outline */}
-        <aside 
+        {wide && <aside 
           id="tour-outline"
           className={`z-20 transition-all duration-300 ease-in-out bg-background hairline-r shrink-0 overflow-hidden ${
             outlineCollapsed 
               ? "w-8 relative"  
-              : "absolute inset-y-0 left-0 w-70 shadow-2xl lg:shadow-none lg:static lg:w-65"
+              : "w-65"
           }`}
         >
           {outlineCollapsed ? (
@@ -1035,23 +1079,24 @@ export function MyceliumComposer({ pieceId }: Props) {
             </button>
           ) : (
             <div className="h-full w-full overflow-y-auto">
-              <OutlinePane
-              pieceId={pieceId}
-              blocks={blocks}
-              activeUid={activeUid}
-              onJump={scrollTo}
-              onRestore={(snapshot) => handleBlocksUpdated(snapshot)}
-              beforeRestore={beforeRestore}
-              afterRestore={afterRestore}
-              onCollapse={() => setOutlineCollapsed(true)}
-              onUpdateBlock={updateBlock}
-            />
+              {outlinePane((c) => setOutlineCollapsed(c))}
             </div>
           )}
-        </aside>
+        </aside>}
+
 
         {/* Canvas & Overlay Wrapper */}
         <div id="tour-canvas" className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          {!wide && (
+            <div className="hairline-b flex shrink-0 items-center justify-between px-2 py-1">
+              <Button size="sm" variant="ghost" onClick={() => setOutlineSheet(true)}>
+                <PanelLeft className="mr-1 size-4" /> Outline
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setInspectorSheet(true)}>
+                Inspector <PanelRight className="ml-1 size-4" />
+              </Button>
+            </div>
+          )}
           <CanvasArea
             title={title}
             setTitle={setTitle}
@@ -1095,12 +1140,12 @@ export function MyceliumComposer({ pieceId }: Props) {
         </div>
 
         {/* Inspector */}
-        <aside 
+        {wide && <aside 
           id="tour-inspector"
           className={`z-20 transition-all duration-300 ease-in-out bg-background hairline-l shrink-0 overflow-hidden ${
             inspectorCollapsed 
               ? "w-8 relative"  
-              : "absolute inset-y-0 right-0 w-[320px] shadow-2xl lg:shadow-none lg:static"
+              : "w-[320px]"
           }`}
         >
           {inspectorCollapsed ? (
@@ -1115,32 +1160,28 @@ export function MyceliumComposer({ pieceId }: Props) {
             </button>
           ) : (
             <div className="h-full w-full overflow-y-auto">
-              <InspectorAside
-                pieceId={pieceId}
-                inspectorTab={inspectorTab}
-                setInspectorTab={setInspectorTab}
-                setInspectorCollapsed={setInspectorCollapsed}
-                active={active}
-                blocks={blocks}
-                scrollToBlock={(uid) => {
-                  // Cards tag themselves with data-block-uid, not id="block-…",
-                  // so getElementById always missed and the jump was a no-op.
-                  const el = document.querySelector(`[data-block-uid="${uid}"]`)
-                  if (el) {
-                    el.scrollIntoView({ behavior: "smooth", block: "center" })
-                    setActiveUid(uid)
-                  }
-                }}
-                updateBlock={updateBlock}
-                generateVariant={generateVariant}
-                aiBlockBusy={aiBlockBusy}
-                reviewVariant={reviewVariant}
-                insertReadyBlock={insertReadyBlock}
-              />
+              {inspectorPane(setInspectorCollapsed)}
             </div>
           )}
-        </aside>
+        </aside>}
       </div>
+
+      {!wide && (
+        <>
+          <Sheet open={outlineSheet} onOpenChange={setOutlineSheet}>
+            <SheetContent side="left" className="w-[85vw] max-w-sm p-0 [&>button:first-child]:hidden">
+              <SheetTitle className="sr-only">Outline & history</SheetTitle>
+              {outlinePane((c) => setOutlineSheet(!c))}
+            </SheetContent>
+          </Sheet>
+          <Sheet open={inspectorSheet} onOpenChange={setInspectorSheet}>
+            <SheetContent side="right" className="w-[85vw] max-w-sm overflow-y-auto p-0 [&>button:first-child]:hidden">
+              <SheetTitle className="sr-only">Inspector & archive</SheetTitle>
+              {inspectorPane((c) => setInspectorSheet(!c))}
+            </SheetContent>
+          </Sheet>
+        </>
+      )}
 
       {/* Slash menu */}
       {slash && (
