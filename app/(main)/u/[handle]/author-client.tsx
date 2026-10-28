@@ -193,24 +193,6 @@ export default function AuthorClient({
 
         <SubscribeCard authorId={author.id} authorName={author.display_name} />
 
-        <div className="mt-8 rounded-xl border border-border bg-accent/30 p-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6">
-          <div>
-            <h2 className="font-display text-xl text-foreground">Subscribe to {author.display_name}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Get notified of new pieces and join the community.
-            </p>
-          </div>
-          <div className="shrink-0 w-full md:w-auto">
-            <FollowButton
-              authorId={author.id}
-              authorHandle={author.handle}
-              onFollowChange={(_isFollowing, count) => setFollowers(count)}
-              size="default"
-              className="w-full"
-            />
-          </div>
-        </div>
-
         <Tabs defaultValue="pieces" className="mt-12">
           <TabsList>
             <TabsTrigger value="pieces">
