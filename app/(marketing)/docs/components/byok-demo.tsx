@@ -11,12 +11,12 @@ export function ByokDemo() {
   const [apiKey, setApiKey] = useState("")
 
   const providers = [
-    { id: "mycelium", name: "Mycelium Default", limits: "Daily allowance" },
-    { id: "mistral", name: "Mistral AI", limits: "No Mycelium limit (your key)" },
-    { id: "openai", name: "OpenAI", limits: "No Mycelium limit (your key)" },
-    { id: "anthropic", name: "Anthropic", limits: "No Mycelium limit (your key)" },
-    { id: "google", name: "Google Gemini", limits: "No Mycelium limit (your key)" },
-    { id: "openrouter", name: "OpenRouter", limits: "No Mycelium limit (your key)" },
+    { id: "mycelium", name: "Nib Default", limits: "Daily allowance" },
+    { id: "mistral", name: "Mistral AI", limits: "No Nib limit (your key)" },
+    { id: "openai", name: "OpenAI", limits: "No Nib limit (your key)" },
+    { id: "anthropic", name: "Anthropic", limits: "No Nib limit (your key)" },
+    { id: "google", name: "Google Gemini", limits: "No Nib limit (your key)" },
+    { id: "openrouter", name: "OpenRouter", limits: "No Nib limit (your key)" },
   ]
 
   return (
@@ -88,7 +88,7 @@ export function ByokDemo() {
                     className="h-8 bg-background text-xs"
                   />
                   <p className="text-[10px] text-muted-foreground">
-                    Stored encrypted on Mycelium&apos;s server and never shown
+                    Stored encrypted on Nib&apos;s server and never shown
                     again. This demo doesn&apos;t send it anywhere.
                   </p>
                 </div>

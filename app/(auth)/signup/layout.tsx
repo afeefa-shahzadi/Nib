@@ -1,10 +1,10 @@
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Create your studio — Mycelium",
+  title: "Create your studio — Nib",
   description: "Start publishing knowledge, not pages.",
   openGraph: {
-    title: "Create your studio — Mycelium",
+    title: "Create your studio — Nib",
     description: "Start publishing knowledge, not pages.",
     url: "/signup",
   },

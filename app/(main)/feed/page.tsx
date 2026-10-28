@@ -27,7 +27,7 @@ export default async function FeedPage() {
               <Rss className="size-3.5" /> Feed
             </p>
             <h1 className="font-display text-4xl tracking-tight md:text-5xl">
-              What&apos;s new on Mycelium
+              What&apos;s new on Nib
             </h1>
             <p className="mt-2 max-w-xl text-muted-foreground">
               The freshest pieces from authors you follow and the network at

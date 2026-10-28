@@ -131,7 +131,7 @@ export async function applyStrike(
     if (email) {
       const [subject, html] = until
         ? [
-            "Your Mycelium account has been restricted",
+            "Your Nib account has been restricted",
             `<p>A piece was removed for a policy violation. Publishing and payouts are paused${
               until === "infinity" ? "" : ` until ${new Date(until).toDateString()}`
             }.</p><p>You can appeal from your Studio.</p>`,

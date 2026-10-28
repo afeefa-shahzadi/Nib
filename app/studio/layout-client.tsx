@@ -1,5 +1,6 @@
 "use client"
 
+import { NibLogo } from "@/components/brand/nib-mark"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
@@ -215,10 +216,10 @@ export default function StudioLayoutClient({
     <div className="flex h-full scrollbar-thumb-sidebar-accent scrollbar-track-sidebar flex-col bg-sidebar text-sidebar-foreground">
       {/* Branding */}
       <div className="flex shrink-0 flex-col gap-3 border-b border-sidebar-border px-6 py-4">
-        <Link href="/" className="group flex items-center gap-2">
-          <span className="size-2 animate-pulse rounded-full bg-primary shadow-[0_0_18px] shadow-primary/60" />
-          <span className="font-display text-lg font-semibold tracking-tight">
-            Mycelium Studio
+        <Link href="/" aria-label="Nib home" className="group flex items-center gap-1.5">
+          <NibLogo />
+          <span className="font-display text-lg leading-none tracking-tight text-muted-foreground">
+            studio
           </span>
         </Link>
         {isAuthor && orgs.length > 0 && (
@@ -372,11 +373,8 @@ export default function StudioLayoutClient({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Header (Sticky top, only visible on small viewports) */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-background px-4 lg:hidden">
-          <Link href="/" className="group flex items-center gap-2">
-            <span className="size-2 rounded-full bg-primary shadow-[0_0_18px] shadow-primary/60" />
-            <span className="font-display text-sm font-semibold tracking-tight">
-              Mycelium
-            </span>
+          <Link href="/" aria-label="Nib home" className="group flex items-center gap-1.5">
+            <NibLogo />
           </Link>
 
           <div className="flex items-center gap-2">
@@ -404,7 +402,7 @@ export default function StudioLayoutClient({
               <SheetContent side="left" className="w-64 border-r-0 p-0">
                 <SheetTitle className="sr-only">Studio Navigation</SheetTitle>
                 <SheetDescription className="sr-only">
-                  Navigate the Mycelium Studio features
+                  Navigate the Nib Studio features
                 </SheetDescription>
                 {renderSidebarContent()}
               </SheetContent>

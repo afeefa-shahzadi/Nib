@@ -162,7 +162,7 @@ export function getFAQ(code: CurrencyCode = "INR") {
   return [
     {
     q: "Are there ads, anywhere?",
-    a: "No. Mycelium will never run display ads. We earn only through Studio subscriptions, Org seats, and a small platform fee on tips/sponsorships for Free accounts.",
+    a: "No. Nib will never run display ads. We earn only through Studio subscriptions, Org seats, and a small platform fee on tips/sponsorships for Free accounts.",
   },
   {
     q: "How does the platform make money on Free accounts?",

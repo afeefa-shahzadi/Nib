@@ -66,7 +66,7 @@ export const DEMO_PIECE: DemoBlock[] = [
   {
     id: "7",
     kind: "para",
-    text: "Mycelium operationalizes this with typed blocks, per-mode visibility, and a composer that treats structure as first-class.",
+    text: "Nib operationalizes this with typed blocks, per-mode visibility, and a composer that treats structure as first-class.",
     modes: ["skim", "standard", "expert", "teach", "debate"],
   },
 ]
@@ -367,7 +367,7 @@ export const FAQ_ITEMS = [
     a: "Substack and Medium: yes — upload their export .zip, or paste a single post URL. WordPress and other blogs: paste a post URL, or paste the text as Markdown. See Import, export & feeds above.",
   },
   {
-    q: "Does Mycelium send the emails?",
+    q: "Does Nib send the emails?",
     a: "Yes — once a piece is published, use ⋯ → Send via Email in the composer to send it to your followers and subscribers. Your follower list is exportable anytime.",
   },
   {
@@ -379,7 +379,7 @@ export const FAQ_ITEMS = [
     a: "Partly. Autosave runs about 3 seconds after you stop typing, and a version snapshot is committed every 10 minutes. If you go offline, keep the tab open — your edits stay in it and save when you reconnect.",
   },
   {
-    q: "Can I run Mycelium on my own server?",
+    q: "Can I run Nib on my own server?",
     a: "Not today. The platform is hosted. Export ensures you can leave; self-hosting is a 2027 question.",
   },
   {

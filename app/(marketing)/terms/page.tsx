@@ -2,11 +2,11 @@ import type { Metadata } from "next"
 import { SECTIONS } from "@/lib/content/terms/data"
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions — Mycelium",
-  description: "The rules of using Mycelium as a reader or author.",
+  title: "Terms & Conditions — Nib",
+  description: "The rules of using Nib as a reader or author.",
   openGraph: {
-    title: "Terms & Conditions — Mycelium",
-    description: "Rules of using Mycelium.",
+    title: "Terms & Conditions — Nib",
+    description: "Rules of using Nib.",
     url: "/terms",
   },
   alternates: {
@@ -29,7 +29,7 @@ export default function Terms() {
             Last updated: May 31, 2026
           </p>
           <p className="mt-8 text-lg leading-relaxed text-foreground/85">
-            The rules of using Mycelium — what you can do, what we&apos;ll do,
+            The rules of using Nib — what you can do, what we&apos;ll do,
             and how we share responsibility.
           </p>
         </section>

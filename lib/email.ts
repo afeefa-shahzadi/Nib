@@ -1,3 +1,4 @@
+import { CONTACT_EMAIL } from "@/lib/brand"
 import nodemailer from "nodemailer"
 import { sendBulkDispatch } from "@/lib/newsletter-send"
 import { queueIfRateLimited } from "@/lib/email-outbox"
@@ -39,7 +40,7 @@ export async function getTransporter() {
 }
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
-const EMAIL_FROM = process.env.EMAIL_FROM ?? "noreply@mycelium.com"
+const EMAIL_FROM = process.env.EMAIL_FROM ?? CONTACT_EMAIL
 
 /**
  * Generic one-off transactional send (payout notices, restriction notices,
@@ -59,7 +60,7 @@ export async function sendEmail(
       return { ok: false, error: "smtp_not_configured" }
     }
     const info = await t.sendMail({
-      from: from ?? `"Mycelium" <${EMAIL_FROM}>`,
+      from: from ?? `"Nib" <${EMAIL_FROM}>`,
       to,
       subject,
       html,
@@ -67,7 +68,7 @@ export async function sendEmail(
     console.log("Message sent: %s", info.messageId)
     return { ok: true, messageId: info.messageId }
   } catch (error) {
-    const mail = { to_email: to, from_email: from ?? `"Mycelium" <${EMAIL_FROM}>`, subject, html }
+    const mail = { to_email: to, from_email: from ?? `"Nib" <${EMAIL_FROM}>`, subject, html }
     if (await queueIfRateLimited(error, mail)) return { ok: true, queued: true }
     console.error("Error sending email:", error)
     return { ok: false, error }
@@ -117,7 +118,7 @@ export async function sendPublishEmail({
           </div>
           <hr style="border: none; border-top: 1px solid #eaeaea; margin-top: 40px; margin-bottom: 20px;" />
           <p style="font-size: 12px; color: #999;">
-            You received this because you follow @${authorHandle} on Mycelium.
+            You received this because you follow @${authorHandle} on Nib.
             <br />
             <a href="${UNSUB}" style="color: #999;">Unsubscribe</a>
           </p>
@@ -132,7 +133,7 @@ export async function sendPublishEmail({
     }
     const { sent, queued, lost } = await sendBulkDispatch({
       transporter: t,
-      from: `"${authorName} on Mycelium" <${EMAIL_FROM}>`,
+      from: `"${authorName} on Nib" <${EMAIL_FROM}>`,
       subject: `New piece: ${pieceTitle}`,
       recipients: recipientEmails,
       authorId,
@@ -162,7 +163,7 @@ export async function sendSubscriptionEmail({
 
   const authorUrl = `${APP_URL}/u/${authorHandle}`
   const mail = {
-      from: `"${authorName} on Mycelium" <${EMAIL_FROM}>`,
+      from: `"${authorName} on Nib" <${EMAIL_FROM}>`,
       to: recipientEmail,
       subject: `You are now subscribed to ${authorName}`,
       text: `Hi there,\n\nYou have successfully subscribed to ${authorName} (@${authorHandle}). You will now receive their latest pieces directly in your inbox.\n\nVisit their studio: ${authorUrl}`,
@@ -180,7 +181,7 @@ export async function sendSubscriptionEmail({
           </div>
           <hr style="border: none; border-top: 1px solid #eaeaea; margin-top: 40px; margin-bottom: 20px;" />
           <p style="font-size: 12px; color: #999;">
-            This email was sent because you followed @${authorHandle} on Mycelium.
+            This email was sent because you followed @${authorHandle} on Nib.
           </p>
         </div>
       `,

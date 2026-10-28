@@ -3,8 +3,8 @@ import { Suspense } from "react"
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Contact — Mycelium",
-  description: "Get in touch with the Mycelium team.",
+  title: "Contact — Nib",
+  description: "Get in touch with the Nib team.",
 }
 
 export default function Contact() {

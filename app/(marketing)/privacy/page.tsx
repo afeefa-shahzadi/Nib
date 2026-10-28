@@ -2,11 +2,11 @@ import type { Metadata } from "next"
 import { SECTIONS } from "@/lib/content/privacy/data"
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — Mycelium",
-  description: "How Mycelium collects, uses, and protects your data.",
+  title: "Privacy Policy — Nib",
+  description: "How Nib collects, uses, and protects your data.",
   openGraph: {
-    title: "Privacy Policy — Mycelium",
-    description: "How Mycelium handles your data.",
+    title: "Privacy Policy — Nib",
+    description: "How Nib handles your data.",
     url: "/privacy",
   },
   alternates: {

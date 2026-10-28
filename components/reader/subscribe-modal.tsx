@@ -40,7 +40,7 @@ export function SubscribeModal({ articleRef, authorId, authorHandle, authorName,
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    // Guest-capture modal ("Join Mycelium for free / Create account"). Logged-in readers
+    // Guest-capture modal ("Join Nib for free / Create account"). Logged-in readers
     // already have an account and get the inline SubscribeCard instead.
     let active = true
     let onScroll: (() => void) | null = null
@@ -102,7 +102,7 @@ export function SubscribeModal({ articleRef, authorId, authorHandle, authorName,
               Be the first to hear about new stories from {authorHandle}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Join Mycelium for free to get updates from {authorHandle} sent right to your inbox.
+              Join Nib for free to get updates from {authorHandle} sent right to your inbox.
             </p>
           </div>
 

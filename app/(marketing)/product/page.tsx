@@ -4,12 +4,12 @@ import type { Metadata } from "next"
 import { PILLARS } from "@/lib/content/product/data"
 
 export const metadata: Metadata = {
-  title: "Product — Mycelium",
+  title: "Product — Nib",
   description:
-    "Modes, branches, bundles, debates: how Mycelium turns one draft into many readers.",
+    "Modes, branches, bundles, debates: how Nib turns one draft into many readers.",
   openGraph: {
-    title: "Product — Mycelium",
-    description: "How Mycelium turns one draft into many readers.",
+    title: "Product — Nib",
+    description: "How Nib turns one draft into many readers.",
     url: "/product",
   },
   alternates: {
@@ -21,10 +21,10 @@ export default function Product() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: "Mycelium",
+    name: "Nib",
     description:
-      "Modes, branches, bundles, debates: how Mycelium turns one draft into many readers.",
-    brand: { "@type": "Brand", name: "Mycelium" },
+      "Modes, branches, bundles, debates: how Nib turns one draft into many readers.",
+    brand: { "@type": "Brand", name: "Nib" },
     category: "Publishing platform",
   }
 
@@ -45,7 +45,7 @@ export default function Product() {
             an idea — not a page.
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-            Mycelium replaces the article with an adaptive knowledge object.
+            Nib replaces the article with an adaptive knowledge object.
             Same source. Many surfaces. Eight pillars, one consistent model.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">

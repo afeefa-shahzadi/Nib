@@ -12,12 +12,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const data = await getPieceBySlug({ data: { slug } })
     // null (not found) or the owner-restricted variant → no public metadata.
     if (!data || "restricted" in data)
-      return { title: "Mycelium", robots: { index: false } }
+      return { title: "Nib", robots: { index: false } }
     // Don't leak NSFW title/summary into OG tags scraped by embeds/crawlers.
     if (data.piece.is_nsfw)
-      return { title: "Mycelium", robots: { index: false } }
+      return { title: "Nib", robots: { index: false } }
     return {
-      title: `${data.piece.title} — Mycelium`,
+      title: `${data.piece.title} — Nib`,
       description: data.piece.summary ?? undefined,
       openGraph: {
         title: data.piece.title,
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       },
     }
   } catch {
-    return { title: "Mycelium" }
+    return { title: "Nib" }
   }
 }
 
@@ -74,14 +74,14 @@ export default async function Layout({
               : undefined,
             publisher: {
               "@type": "Organization",
-              name: "Mycelium",
+              name: "Nib",
               url: base,
             },
           },
           {
             "@type": "BreadcrumbList",
             itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Mycelium", item: base },
+              { "@type": "ListItem", position: 1, name: "Nib", item: base },
               {
                 "@type": "ListItem",
                 position: 2,

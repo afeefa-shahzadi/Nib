@@ -296,7 +296,7 @@ export async function myQuestStatus() {
     // Ensure both exist
     const toInsert = []
     if (!dailyQuests?.find(q => q.title === dailyTitle1)) {
-      toInsert.push({ title: dailyTitle1, description: "Log in to Mycelium today.", quest_type: "daily", stat_key: "daily_login", target_value: 1, reward_xp: 25, reward_credits: 5, is_active: true })
+      toInsert.push({ title: dailyTitle1, description: "Log in to Nib today.", quest_type: "daily", stat_key: "daily_login", target_value: 1, reward_xp: 25, reward_credits: 5, is_active: true })
     }
     if (!dailyQuests?.find(q => q.title === dailyTitle2)) {
       toInsert.push({ title: dailyTitle2, description: "Read at least 1 piece today.", quest_type: "daily", stat_key: "daily_read", target_value: 1, reward_xp: 50, reward_credits: 10, is_active: true })

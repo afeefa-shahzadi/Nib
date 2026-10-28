@@ -5,10 +5,10 @@ import { StudioRole } from "@/hooks/use-my-role"
 import { RestrictionBanner } from "@/components/restriction-banner"
 
 export const metadata: Metadata = {
-  title: "Studio — Mycelium",
+  title: "Studio — Nib",
 
   openGraph: {
-    title: "Studio — Mycelium",
+    title: "Studio — Nib",
 
     url: "/studio",
   },

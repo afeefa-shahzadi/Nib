@@ -52,7 +52,7 @@ export function SubscribeCard({ authorId, authorName }: SubscribeCardProps) {
         Get {authorName}&apos;s stories in your inbox
       </h3>
       <p className="text-sm text-muted-foreground mb-6">
-        Join Mycelium for free to get updates from this writer.
+        Join Nib for free to get updates from this writer.
       </p>
 
       <form onSubmit={handleSubscribe} className="max-w-md mx-auto flex flex-col sm:flex-row gap-0 rounded-md overflow-hidden border border-border shadow-sm">

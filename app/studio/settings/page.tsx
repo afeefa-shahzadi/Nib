@@ -2,6 +2,7 @@
 
 import { byokProviders } from "@/lib/ai-providers"
 import Image from "next/image"
+import { AccentPicker } from "@/components/accent-picker"
 import { useQuery } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { ShieldCheck } from "lucide-react"
@@ -741,6 +742,14 @@ export default function SettingsPage() {
           )}
         </div>
         {launchFree && <WaitlistButton item="studio" source="settings" signedIn />}
+      </div>
+
+      <h2 className="mt-12 mb-3 font-display text-xl text-foreground">
+        Appearance
+      </h2>
+      <div className="surface-elevated space-y-3 rounded-md p-6">
+        <p className="font-medium text-foreground">Accent colour</p>
+        <AccentPicker />
       </div>
 
       <h2 className="mt-12 mb-3 font-display text-xl text-foreground">

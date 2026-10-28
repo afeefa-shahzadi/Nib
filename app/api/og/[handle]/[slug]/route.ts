@@ -70,7 +70,7 @@ export async function GET(
   </defs>
   <rect width="${W}" height="${H}" fill="url(#bg)"/>
   <rect x="0" y="0" width="6" height="${H}" fill="#8b5cf6"/>
-  <text x="80" y="120" font-family="Georgia, serif" font-size="22" fill="#8b5cf6" letter-spacing="6">MYCELIUM</text>
+  <text x="80" y="120" font-family="Georgia, serif" font-size="22" fill="#8b5cf6" letter-spacing="6">NIB</text>
   ${titleLines
     .map(
       (l, i) =>

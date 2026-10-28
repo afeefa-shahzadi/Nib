@@ -82,7 +82,7 @@ export async function createStudioSubscription(args: { data?: any } = {}) {
   }) => {
     if (!context.userId) throw new Error("Unauthorized")
     const planId = await ensurePlan(
-      "Mycelium Studio",
+      "Nib Studio",
       STUDIO_PRICE_PAISE,
       data.currency || "INR"
     )
@@ -194,7 +194,7 @@ export async function createReaderPassSubscription(args: { data?: any } = {}) {
   }) => {
     if (!context.userId) throw new Error("Unauthorized")
     const planId = await ensurePlan(
-      "Mycelium Reader Pass",
+      "Nib Reader Pass",
       READER_PRICE_PAISE,
       data.currency || "INR"
     )
@@ -261,7 +261,7 @@ export async function createOrgSubscription(args: { data?: any } = {}) {
     }
 
     const planId = await ensurePlan(
-      "Mycelium Org Seat",
+      "Nib Org Seat",
       ORG_SEAT_PRICE_PAISE,
       data.currency || "INR"
     )

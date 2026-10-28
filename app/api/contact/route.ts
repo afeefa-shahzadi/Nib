@@ -1,3 +1,4 @@
+import { CONTACT_EMAIL } from "@/lib/brand"
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import nodemailer from "nodemailer"
@@ -65,8 +66,8 @@ export async function POST(req: Request) {
       // If SMTP is configured, send the email
       if (process.env.SMTP_USER && process.env.SMTP_PASS) {
         await transporter.sendMail({
-          from: `"Mycelium Leads" <${process.env.SMTP_USER}>`,
-          to: "hello@mycelium.app",
+          from: `"Nib Leads" <${process.env.SMTP_USER}>`,
+          to: CONTACT_EMAIL,
           subject: `New Lead: ${organizationName} (${intent})`,
           html: htmlContent,
         })
@@ -75,8 +76,8 @@ export async function POST(req: Request) {
       }
     } catch (emailError) {
       const queued = await queueIfRateLimited(emailError, {
-        to_email: "hello@mycelium.app",
-        from_email: `"Mycelium Leads" <${process.env.SMTP_USER}>`,
+        to_email: CONTACT_EMAIL,
+        from_email: `"Nib Leads" <${process.env.SMTP_USER}>`,
         subject: `New Lead: ${organizationName} (${intent})`,
         html: htmlContent,
       })

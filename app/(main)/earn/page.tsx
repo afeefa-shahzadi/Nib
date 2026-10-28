@@ -141,7 +141,7 @@ export default function EarnPage() {
       <main className="flex-1">
         <section className="container-wide pt-16 pb-10 text-center md:pt-24">
           <p className="text-xs tracking-[0.22em] text-primary uppercase">
-            Earn on Mycelium
+            Earn on Nib
           </p>
           <h1 className="mt-4 font-display text-4xl leading-[1.05] sm:text-5xl md:text-6xl">
             Eight ways to get paid

@@ -120,7 +120,7 @@ export const QUOTES = [
 export const FAQ = [
   {
     q: "Is this a Substack alternative?",
-    a: "It overlaps — email, payments, audience — but Mycelium treats a piece as a structured object, not a newsletter issue. If you publish ideas (not just dispatches), the model fits.",
+    a: "It overlaps — email, payments, audience — but Nib treats a piece as a structured object, not a newsletter issue. If you publish ideas (not just dispatches), the model fits.",
   },
   {
     q: "Do I need to learn a new format?",

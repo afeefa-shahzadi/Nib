@@ -1,11 +1,11 @@
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Pricing — Mycelium",
+  title: "Pricing — Nib",
   description:
     "Free to read and write. Studio for pro authors. Organizations for teams. No ads, ever.",
   openGraph: {
-    title: "Pricing — Mycelium",
+    title: "Pricing — Nib",
     description: "Free to write. Paid when you scale or collaborate.",
     url: "/pricing",
   },
@@ -22,9 +22,9 @@ export default function PricingLayout({
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: "Mycelium",
+    name: "Nib",
     description: "Adaptive publishing platform for serious creators.",
-    brand: { "@type": "Brand", name: "Mycelium" },
+    brand: { "@type": "Brand", name: "Nib" },
     offers: [
       { "@type": "Offer", name: "Free", price: "0", priceCurrency: "INR" },
       { "@type": "Offer", name: "Studio", price: "499", priceCurrency: "INR" },

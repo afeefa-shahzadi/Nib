@@ -1,11 +1,11 @@
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Sign in — Mycelium",
-  description: "Sign in to your Mycelium studio.",
+  title: "Sign in — Nib",
+  description: "Sign in to your Nib studio.",
   openGraph: {
-    title: "Sign in — Mycelium",
-    description: "Sign in to your Mycelium studio.",
+    title: "Sign in — Nib",
+    description: "Sign in to your Nib studio.",
     url: "/login",
   },
   alternates: {

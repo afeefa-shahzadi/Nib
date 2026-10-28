@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 
+import { SITE_URL } from "@/lib/brand"
 import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { validateNotice, type NoticeInput } from "@/lib/dmca/validate"
@@ -68,7 +69,7 @@ export async function fileDmcaNotice(input: NoticeInput & { website?: string }) 
 // Base URL for links in emails. NEXT_PUBLIC_SITE_URL is already used elsewhere;
 // fall back to the production host.
 function siteUrl() {
-  return process.env.NEXT_PUBLIC_SITE_URL ?? "https://mycelium.social"
+  return SITE_URL
 }
 
 // Resolve a content object from an infringing URL by its slug (last path

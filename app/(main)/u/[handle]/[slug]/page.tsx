@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { SITE_URL } from "@/lib/brand"
 import { Suspense } from "react"
 import { notFound } from "next/navigation"
 import { getPieceBySlug } from "@/actions/content"
@@ -153,7 +154,7 @@ export default async function ReaderPage({
     author: {
       "@type": "Person",
       name: res.author?.display_name || "Author",
-      url: `https://mycelium.com/u/${res.author?.handle}`,
+      url: `${SITE_URL}/u/${res.author?.handle}`,
     },
     datePublished: res.piece.published_at || res.piece.created_at,
   }

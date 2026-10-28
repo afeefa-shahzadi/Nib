@@ -1,7 +1,7 @@
 import * as cheerio from "cheerio"
 
 // Convert an article's HTML (a Medium/Substack export file, or a fetched page's
-// main content) into Mycelium block rows. Output shape matches what the blocks
+// main content) into Nib block rows. Output shape matches what the blocks
 // table / reader expect: { type, content:{ text, html?, lang?, url?, ... } }.
 // Reader sanitizes block HTML on render (DOMPurify), so this keeps the inline
 // markup and relies on that as the safety net; we only strip scripts/styles.

@@ -4,11 +4,11 @@ import type { Metadata } from "next"
 import { PRINCIPLES } from "@/lib/content/about/data"
 
 export const metadata: Metadata = {
-  title: "About — Mycelium",
+  title: "About — Nib",
   description:
     "Why we're building a creator OS shaped like knowledge, not a feed.",
   openGraph: {
-    title: "About — Mycelium",
+    title: "About — Nib",
     description: "A creator OS shaped like knowledge.",
     url: "/about",
   },
@@ -21,10 +21,10 @@ export default function About() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "AboutPage",
-    name: "About Mycelium",
+    name: "About Nib",
     description:
       "Why we're building a creator OS shaped like knowledge, not a feed.",
-    publisher: { "@type": "Organization", name: "Mycelium" },
+    publisher: { "@type": "Organization", name: "Nib" },
   }
 
   return (
@@ -53,7 +53,7 @@ export default function About() {
               into a feed that flattens it.
             </p>
             <p>
-              Mycelium is built on a different bet:{" "}
+              Nib is built on a different bet:{" "}
               <span className="text-foreground">
                 a piece of knowledge is not a page
               </span>
@@ -115,7 +115,7 @@ export default function About() {
                   ideas with internal architecture
                 </span>{" "}
                 — arguments, frameworks, courses, dossiers — and you currently
-                squeeze them into formats that lose half the shape, Mycelium was
+                squeeze them into formats that lose half the shape, Nib was
                 built for you.
               </p>
               <p>

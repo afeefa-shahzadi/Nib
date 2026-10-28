@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sheet"
 import { Menu, Moon, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
+import { NibLogo } from "@/components/brand/nib-mark"
 
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme()
@@ -87,21 +88,17 @@ export function SiteHeader() {
   }
 
   const navLinks = [
-    { href: "/feed", label: "Feed" },
-    { href: "/product", label: "Product" },
-    { href: "/earn", label: "Earn" },
-    { href: "/leaderboard", label: "Leaderboard" },
+    { href: "/feed", label: "Read" },
+    { href: "/studio", label: "Write" },
     { href: "/pricing", label: "Pricing" },
     { href: "/docs", label: "Docs" },
-    { href: "/about", label: "About" },
   ]
 
   return (
     <header className="hairline-b sticky top-0 z-30 bg-background/80 backdrop-blur-md">
       <div className="container-wide flex h-16 items-center justify-between">
-        <Link href="/" className="group flex items-center gap-2">
-          <span className="size-2 rounded-full bg-primary shadow-[0_0_18px] shadow-primary/60" />
-          <span className="font-display text-lg tracking-tight">Mycelium</span>
+        <Link href="/" aria-label="Nib home" className="group flex items-center gap-1.5">
+          <NibLogo />
         </Link>
         <nav className="hidden items-center gap-6 text-sm text-muted-foreground lg:flex">
           {navLinks.map((l) => (
@@ -154,7 +151,7 @@ export function SiteHeader() {
         <SheetContent side="right" className="w-72">
           <SheetTitle className="sr-only">Navigation menu</SheetTitle>
           <SheetDescription className="sr-only">
-            Browse Mycelium pages
+            Browse Nib pages
           </SheetDescription>
           <nav className="mt-8 flex flex-col gap-6">
             {navLinks.map((l) => (
@@ -209,29 +206,14 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   const year = new Date().getFullYear()
+  // One env var per account; an icon renders only when its URL is set.
   const social = [
-    {
-      href: "https://twitter.com/mycelium",
-      label: "Twitter / X",
-      Icon: TwitterIcon,
-    },
-    { href: "https://github.com/mycelium", label: "GitHub", Icon: GithubIcon },
-    {
-      href: "https://linkedin.com/company/mycelium",
-      label: "LinkedIn",
-      Icon: LinkedinIcon,
-    },
-    {
-      href: "https://instagram.com/mycelium",
-      label: "Instagram",
-      Icon: InstagramIcon,
-    },
-    {
-      href: "https://youtube.com/@mycelium",
-      label: "YouTube",
-      Icon: YoutubeIcon,
-    },
-  ]
+    { href: process.env.NEXT_PUBLIC_SOCIAL_X, label: "X", Icon: TwitterIcon },
+    { href: process.env.NEXT_PUBLIC_SOCIAL_GITHUB, label: "GitHub", Icon: GithubIcon },
+    { href: process.env.NEXT_PUBLIC_SOCIAL_LINKEDIN, label: "LinkedIn", Icon: LinkedinIcon },
+    { href: process.env.NEXT_PUBLIC_SOCIAL_INSTAGRAM, label: "Instagram", Icon: InstagramIcon },
+    { href: process.env.NEXT_PUBLIC_SOCIAL_YOUTUBE, label: "YouTube", Icon: YoutubeIcon },
+  ].filter((s): s is typeof s & { href: string } => !!s.href)
 
   return (
     <footer className="hairline-t mt-24">
@@ -239,11 +221,8 @@ export function SiteFooter() {
         <div className="grid gap-10 md:grid-cols-12">
           {/* Brand */}
           <div className="space-y-4 md:col-span-4">
-            <Link href="/" className="group flex items-center gap-2">
-              <span className="size-2 rounded-full bg-primary shadow-[0_0_18px] shadow-primary/60" />
-              <span className="font-display text-lg tracking-tight">
-                Mycelium
-              </span>
+            <Link href="/" aria-label="Nib home" className="group flex items-center gap-1.5">
+              <NibLogo />
             </Link>
             <p className="max-w-sm text-sm text-muted-foreground">
               Adaptive publishing for serious creators. Slow reading, real
@@ -379,7 +358,7 @@ export function SiteFooter() {
         </div>
 
         <div className="hairline-t mt-12 flex flex-col gap-3 pt-6 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between">
-          <p>© {year} Mycelium. Built for thoughtful writing.</p>
+          <p>© {year} Nib. Built for thoughtful writing.</p>
           <p>Crafted with care · No ads, ever.</p>
         </div>
       </div>

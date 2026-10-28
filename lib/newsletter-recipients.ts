@@ -50,7 +50,7 @@ export async function getAuthorRecipientEmails(
 
   if (emails.size === 0) return []
 
-  // Drop anyone who unsubscribed from this author or from all Mycelium mail.
+  // Drop anyone who unsubscribed from this author or from all Nib mail.
   const { data: suppressed } = await supabaseAdmin
     .from("email_unsubscribes")
     .select("email, author_id")

@@ -36,11 +36,11 @@ export default function DocsPage() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
-    headline: "Mycelium docs — concepts, composer, modes, branches, bundles",
+    headline: "Nib docs — concepts, composer, modes, branches, bundles",
     description:
-      "Everything about Mycelium with live interactive demos and worked examples.",
-    author: { "@type": "Organization", name: "Mycelium" },
-    publisher: { "@type": "Organization", name: "Mycelium" },
+      "Everything about Nib with live interactive demos and worked examples.",
+    author: { "@type": "Organization", name: "Nib" },
+    publisher: { "@type": "Organization", name: "Nib" },
   }
 
   const [query, setQuery] = useState("")
@@ -71,7 +71,7 @@ export default function DocsPage() {
             Documentation
           </p>
           <h1 className="mt-4 font-display text-5xl leading-[1.05] md:text-6xl">
-            Learn Mycelium by doing.
+            Learn Nib by doing.
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">
             Every concept is explained with a working demo. Click, toggle, type
@@ -154,7 +154,7 @@ export default function DocsPage() {
               <section id="intro" className="scroll-mt-20">
                 <SectionHeader id="intro" title="Introduction" />
                 <p className="mt-4 text-lg leading-relaxed text-foreground/85">
-                  Mycelium is a publishing platform for ideas with structure.
+                  Nib is a publishing platform for ideas with structure.
                   Instead of a flat page, each piece you publish is a typed
                   object made of blocks. Each block declares what it is
                   (paragraph, thesis, evidence, citation, gated), which reading
@@ -163,7 +163,7 @@ export default function DocsPage() {
                 <p className="mt-4 leading-relaxed text-muted-foreground">
                   If you&apos;re used to a markdown editor and a
                   &quot;publish&quot; button, that workflow still exists — drop
-                  in paragraphs, hit publish. Mycelium layers structure on top,
+                  in paragraphs, hit publish. Nib layers structure on top,
                   opt-in per block.
                 </p>
                 <div className="mt-8 grid gap-3 sm:grid-cols-3">
@@ -570,7 +570,7 @@ export default function DocsPage() {
                     your own key in Studio → Settings → AI Provider (BYOK):
                     Mistral, OpenAI, Anthropic, Google Gemini, OpenRouter, or
                     NVIDIA NIM, with an optional model name. Requests then run
-                    on your key with no Mycelium daily limit, and you pay the
+                    on your key with no Nib daily limit, and you pay the
                     provider directly.
                   </p>
                   <ByokDemo />

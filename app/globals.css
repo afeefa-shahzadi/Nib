@@ -4,7 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Mycelium design tokens.
+ * Nib design tokens.
  * Editorial software meets intelligent infrastructure.
  * Warm charcoal (dark, default) + warm paper beige (light).
  * Teal accent only. Refined serif display + modern sans body.
@@ -128,11 +128,11 @@
   --info-foreground: oklch(0.98 0.005 80);
 
   /* ACCENT */
-  --primary: oklch(0.52 0.10 190);
-  --ring: oklch(0.52 0.10 190);
-  --chart-1: oklch(0.52 0.10 190);
-  --sidebar-primary: oklch(0.52 0.10 190);
-  --sidebar-ring: oklch(0.52 0.10 190);
+  --primary: oklch(0.45 0.12 262);
+  --ring: oklch(0.45 0.12 262);
+  --chart-1: oklch(0.45 0.12 262);
+  --sidebar-primary: oklch(0.45 0.12 262);
+  --sidebar-ring: oklch(0.45 0.12 262);
 }
 
 /* Dark theme (warm charcoal): next-themes sets .dark on <html>. */
@@ -188,6 +188,54 @@
   --info-foreground: oklch(0.16 0.012 60);
 
   /* ACCENT */
+  --primary: oklch(0.76 0.10 255);
+  --ring: oklch(0.76 0.10 255);
+  --chart-1: oklch(0.76 0.10 255);
+  --sidebar-primary: oklch(0.76 0.10 255);
+  --sidebar-ring: oklch(0.76 0.10 255);
+}
+
+/* Accent themes (user-picked in Settings > Appearance). Ink is the :root/.dark default above;
+   these override ONLY the accent group. Set on <html> before paint by app/layout.tsx. */
+[data-accent="ink"] {
+  --primary: oklch(0.45 0.12 262);
+  --ring: oklch(0.45 0.12 262);
+  --chart-1: oklch(0.45 0.12 262);
+  --sidebar-primary: oklch(0.45 0.12 262);
+  --sidebar-ring: oklch(0.45 0.12 262);
+}
+.dark [data-accent="ink"],
+.dark[data-accent="ink"] {
+  --primary: oklch(0.76 0.10 255);
+  --ring: oklch(0.76 0.10 255);
+  --chart-1: oklch(0.76 0.10 255);
+  --sidebar-primary: oklch(0.76 0.10 255);
+  --sidebar-ring: oklch(0.76 0.10 255);
+}
+[data-accent="oxblood"] {
+  --primary: oklch(0.46 0.13 22);
+  --ring: oklch(0.46 0.13 22);
+  --chart-1: oklch(0.46 0.13 22);
+  --sidebar-primary: oklch(0.46 0.13 22);
+  --sidebar-ring: oklch(0.46 0.13 22);
+}
+.dark [data-accent="oxblood"],
+.dark[data-accent="oxblood"] {
+  --primary: oklch(0.74 0.10 22);
+  --ring: oklch(0.74 0.10 22);
+  --chart-1: oklch(0.74 0.10 22);
+  --sidebar-primary: oklch(0.74 0.10 22);
+  --sidebar-ring: oklch(0.74 0.10 22);
+}
+[data-accent="teal"] {
+  --primary: oklch(0.52 0.10 190);
+  --ring: oklch(0.52 0.10 190);
+  --chart-1: oklch(0.52 0.10 190);
+  --sidebar-primary: oklch(0.52 0.10 190);
+  --sidebar-ring: oklch(0.52 0.10 190);
+}
+.dark [data-accent="teal"],
+.dark[data-accent="teal"] {
   --primary: oklch(0.74 0.11 190);
   --ring: oklch(0.74 0.11 190);
   --chart-1: oklch(0.74 0.11 190);

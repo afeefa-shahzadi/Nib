@@ -47,3 +47,27 @@ for (const sel of [":root", ".dark"]) {
     }
   })
 }
+
+// Accent themes: [data-accent] overrides only the accent group; ink repeats the :root/.dark default.
+function rawBlock(sel: string) {
+  const i = css.indexOf(`\n${sel} {`)
+  assert.ok(i >= 0, `no ${sel} block`)
+  return css.slice(i, css.indexOf("}", i))
+}
+const ACCENT_TOKENS = ["primary", "ring", "chart-1", "sidebar-primary", "sidebar-ring"]
+for (const accent of ["ink", "oxblood", "teal"]) {
+  for (const [mode, base, over] of [
+    ["light", ":root", `[data-accent="${accent}"]`],
+    ["dark", ".dark", `.dark[data-accent="${accent}"]`],
+  ] as const) {
+    test(`accent ${accent} × ${mode} passes AA`, () => {
+      const b = block(base)
+      const o = rawBlock(over)
+      for (const t of ACCENT_TOKENS) token(o, t)
+      const pick = (n: string) => (new RegExp(`--${n}:`).test(o) ? token(o, n) : token(b, n))
+      const bg = token(b, "background")
+      assert.ok(contrast(pick("primary-foreground"), pick("primary")) >= 4.5, "primary-foreground/primary")
+      assert.ok(contrast(pick("primary"), bg) >= 4.5, "primary text/background")
+    })
+  }
+}

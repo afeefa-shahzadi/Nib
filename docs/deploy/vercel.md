@@ -31,7 +31,8 @@ Never commit real values. Generate keys with `openssl rand -hex 32`.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | yes | No email is sent; in production there is no test-mailbox fallback, sends are skipped with a warning |
 | `LAUNCH_FREE` | no | Unset = free launch ON. Only the exact value `0` turns it off |
 | `PISTON_API_URL`, `PISTON_AUTH_TOKEN` | no | Code execution off; Run buttons hidden |
-| `CONTACT_EMAIL` | no | Contact, legal and sender address once the rebrand ships (`lib/brand.ts`, a later task). Default: `writeson.nib@gmail.com` |
+| `CONTACT_EMAIL` | no | Contact form recipient, legal/DMCA contact and default email sender (`lib/brand.ts`). Defaults to `writeson.nib@gmail.com` |
+| `NEXT_PUBLIC_SOCIAL_X`, `NEXT_PUBLIC_SOCIAL_GITHUB`, `NEXT_PUBLIC_SOCIAL_LINKEDIN`, `NEXT_PUBLIC_SOCIAL_INSTAGRAM`, `NEXT_PUBLIC_SOCIAL_YOUTUBE` | no | Full profile URL each; the footer shows an icon only for those set |
 | `SMTP_SECURE` | no | Set `true` for implicit TLS on port 465; default is STARTTLS on 587 |
 | `AI_PLATFORM_FUNDED_OFF` | no | Set to `1` to stop platform-funded AI (kill switch) |
 | `OFFICIAL_ACCOUNT_EMAIL` | no | Needed only for `pnpm seed:blog` |

@@ -3,6 +3,7 @@ import { Fraunces, Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/googl
 import { Toaster } from "@/components/ui/sonner"
 import { Providers } from "./providers"
 import { CookieConsent } from "@/components/cookie-consent"
+import { ACCENT_SCRIPT } from "@/lib/accent"
 import "./globals.css"
 
 const inter = Inter({
@@ -34,12 +35,12 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
   ),
-  title: "Mycelium — Adaptive publishing for serious creators",
+  title: "Nib — Adaptive publishing for serious creators",
   description:
     "Adaptive publishing for serious creators. Write once, publish as article, summary, lesson, debate, or bundle — from one structured source.",
-  authors: [{ name: "Mycelium" }],
+  authors: [{ name: "Nib" }],
   openGraph: {
-    siteName: "Mycelium",
+    siteName: "Nib",
     type: "website",
   },
   twitter: {
@@ -59,6 +60,9 @@ export default function RootLayout({
       data-scroll-behavior="smooth"
       className={`${inter.variable} ${fraunces.variable} ${jetbrainsMono.variable} ${sourceSerif.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: ACCENT_SCRIPT }} />
+      </head>
       <body>
         <Providers>{children}</Providers>
         <CookieConsent />

@@ -45,9 +45,9 @@ export async function GET() {
   const rss = `<?xml version="1.0" encoding="UTF-8" ?>
   <rss version="2.0">
     <channel>
-      <title>Mycelium Feed</title>
+      <title>Nib Feed</title>
       <link>${baseUrl}</link>
-      <description>Latest pieces from Mycelium</description>
+      <description>Latest pieces from Nib</description>
       ${items}
     </channel>
   </rss>`

@@ -1,10 +1,10 @@
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Collections — Mycelium",
+  title: "Collections — Nib",
   description: "Curated knowledge bundles from top authors.",
   openGraph: {
-    title: "Collections — Mycelium",
+    title: "Collections — Nib",
     description: "Curated knowledge bundles from top authors.",
     url: "/collections",
   },

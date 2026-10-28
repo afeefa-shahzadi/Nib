@@ -192,7 +192,7 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
         {
           role: "system",
           content:
-            "You are Mycelium's advanced editorial intelligence. Your task is to rewrite a single content block to match the specified reading mode instructions. Output ONLY the rewritten block content. Do not include introductory text, explanations, markdown code blocks, metadata, or commentary.",
+            "You are Nib's advanced editorial intelligence. Your task is to rewrite a single content block to match the specified reading mode instructions. Output ONLY the rewritten block content. Do not include introductory text, explanations, markdown code blocks, metadata, or commentary.",
         },
         {
           role: "user",

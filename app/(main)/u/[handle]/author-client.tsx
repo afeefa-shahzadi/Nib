@@ -176,7 +176,7 @@ export default function AuthorClient({
                 onClick={() => {
                   if (navigator.share) {
                     navigator.share({
-                      title: `${author.display_name} on Mycelium`,
+                      title: `${author.display_name} on Nib`,
                       url: window.location.href,
                     }).catch(() => {})
                   } else {
@@ -193,7 +193,7 @@ export default function AuthorClient({
 
         <SubscribeCard authorId={author.id} authorName={author.display_name} />
 
-        <div className="mt-8 rounded-xl border border-border bg-accent/30 p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="mt-8 rounded-xl border border-border bg-accent/30 p-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6">
           <div>
             <h2 className="font-display text-xl text-foreground">Subscribe to {author.display_name}</h2>
             <p className="mt-1 text-sm text-muted-foreground">

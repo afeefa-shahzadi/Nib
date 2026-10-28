@@ -9,7 +9,7 @@ const MODES = [
     body: [
       "AI is rewriting publishing.",
       "Adaptive content is the new primitive.",
-      "Mycelium operationalizes both.",
+      "Nib operationalizes both.",
     ],
   },
   {
@@ -18,7 +18,7 @@ const MODES = [
     desc: "Reading-first flow.",
     body: [
       "A blog post is no longer a flat page. It's an idea container that should be readable in many forms.",
-      "We built Mycelium around that thesis — each piece is a structured object with mode-aware blocks.",
+      "We built Nib around that thesis — each piece is a structured object with mode-aware blocks.",
       "Skimmers, experts, and students each get the version of the work they need.",
     ],
   },

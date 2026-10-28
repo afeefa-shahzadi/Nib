@@ -31,7 +31,7 @@ export default function CollectionsPage() {
         </p>
         <h1 className="mt-3 font-display text-4xl md:text-5xl">Collections</h1>
         <p className="mt-2 max-w-xl text-muted-foreground">
-          Hand-picked reading paths by curators across Mycelium.
+          Hand-picked reading paths by curators across Nib.
         </p>
       </header>
 

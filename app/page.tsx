@@ -33,7 +33,7 @@ export default function Landing() {
               </span>
             </h1>
             <p className="mt-8 max-w-2xl text-lg leading-relaxed text-ink-soft">
-              Mycelium is a creator operating system for knowledge publishing.
+              Nib is a creator operating system for knowledge publishing.
               Each piece you publish is a structured object — readable as
               article, summary, lesson, debate, or bundle. Your archive becomes
               intelligence. Your audience becomes a practice.

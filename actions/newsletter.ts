@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 
+import { CONTACT_EMAIL } from "@/lib/brand"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { render } from "react-email"
 import nodemailer from "nodemailer"
@@ -95,7 +96,7 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
     console.warn("[email] SMTP_HOST not set; newsletter not sent")
     return { success: false, error: "Email sending is not configured." }
   }
-  const from = `"${authorName} on Mycelium" <${process.env.EMAIL_FROM ?? "noreply@mycelium.com"}>`
+  const from = `"${authorName} on Nib" <${process.env.EMAIL_FROM ?? CONTACT_EMAIL}>`
 
   // One personalized email per recipient so each carries its own working
   // unsubscribe link + one-click headers.

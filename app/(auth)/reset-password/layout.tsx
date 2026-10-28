@@ -1,11 +1,11 @@
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Set new password — Mycelium",
-  description: "Set a new password for your Mycelium account.",
+  title: "Set new password — Nib",
+  description: "Set a new password for your Nib account.",
   openGraph: {
-    title: "Set new password — Mycelium",
-    description: "Set a new password for your Mycelium account.",
+    title: "Set new password — Nib",
+    description: "Set a new password for your Nib account.",
     url: "/reset-password",
   },
   alternates: {
