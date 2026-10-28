@@ -81,6 +81,18 @@ export async function savePiece(args: { data?: any } = {}) {
     data: { content_object_id: string; collection_id?: string | null }
     context: ActionContext
   }) => {
+    // Curator check FIRST: unsavePiece trusts saves.collection_id, so a saves
+    // row must never point at a collection the caller doesn't own.
+    if (data.collection_id) {
+      const { data: collection } = await supabaseAdmin
+        .from("collections")
+        .select("curator_id")
+        .eq("id", data.collection_id)
+        .maybeSingle()
+      if (!collection || collection.curator_id !== context.userId)
+        throw new Error("Not authorized")
+    }
+
     // de-dupe: remove existing save for the same piece in the same collection
     {
       const del = supabaseAdmin
@@ -103,13 +115,6 @@ export async function savePiece(args: { data?: any } = {}) {
       throw new Error("Request failed. Please try again.")
     }
     if (data.collection_id) {
-      const { data: collection } = await supabaseAdmin
-        .from("collections")
-        .select("curator_id")
-        .eq("id", data.collection_id)
-        .maybeSingle()
-      if (!collection || collection.curator_id !== context.userId)
-        throw new Error("Not authorized")
       // No user write policy on collection_items (curator checked above): the
       // cookie-bound client was silently denied, so every saved list was empty.
       const svc = await createServiceRoleClient()
@@ -164,14 +169,29 @@ export async function unsavePiece(args: { data?: any } = {}) {
       .delete()
       .eq("user_id", context.userId)
       .eq("content_object_id", data.content_object_id)
-    // Drop it from the lists it was saved into (all the caller's own).
+    // Drop it from the lists it was saved into — but only lists the caller
+    // curates: this runs as the service role, so saves.collection_id alone
+    // must not be trusted.
     const ids = (rows ?? []).map((r: { collection_id: string | null }) => r.collection_id).filter(Boolean)
-    if (ids.length > 0)
-      await (await createServiceRoleClient())
-        .from("collection_items")
-        .delete()
-        .in("collection_id", ids)
-        .eq("content_object_id", data.content_object_id)
+    if (ids.length > 0) {
+      const { data: owned } = await supabaseAdmin
+        .from("collections")
+        .select("id")
+        .in("id", ids)
+        .eq("curator_id", context.userId)
+      const ownedIds = (owned ?? []).map((c: { id: string }) => c.id)
+      if (ownedIds.length > 0) {
+        const { error } = await (await createServiceRoleClient())
+          .from("collection_items")
+          .delete()
+          .in("collection_id", ownedIds)
+          .eq("content_object_id", data.content_object_id)
+        if (error) {
+          console.error("[server]", error)
+          throw new Error("Couldn't remove it from your list. Please try again.")
+        }
+      }
+    }
     return { ok: true }
   }
   return await __handler({
