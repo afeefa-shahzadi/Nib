@@ -55,9 +55,12 @@ export async function proxy(request: NextRequest) {
   if (user) {
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
     const pending = aal?.currentLevel === "aal1" && aal.nextLevel === "aal2"
-    // Server actions POST to any page path — /login/mfa included — so refuse
-    // them everywhere. The challenge page uses only client-side auth calls.
-    if (pending && (request.headers.has("next-action") || API_PREFIXES.some((p) => pathname.startsWith(p))))
+    // Server actions POST to any page path — /login/mfa included — and a
+    // no-JS form POST is an action even without the Next-Action header, so
+    // refuse every non-read method everywhere. The challenge page uses only
+    // client-side auth calls.
+    const isRead = request.method === "GET" || request.method === "HEAD"
+    if (pending && (!isRead || request.headers.has("next-action") || API_PREFIXES.some((p) => pathname.startsWith(p))))
       return NextResponse.json({ error: "Two-factor authentication required" }, { status: 401 })
     if (pending && pathname !== MFA_PAGE) {
       const mfaUrl = request.nextUrl.clone()

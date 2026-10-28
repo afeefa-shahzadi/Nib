@@ -60,6 +60,18 @@ test("AAL1 server actions are refused on every path, including /login/mfa", asyn
   }
 })
 
+test("AAL1 headerless form POSTs (no-JS server actions) are refused, /login/mfa included", async () => {
+  user = { id: "u1" }
+  aal = { currentLevel: "aal1", nextLevel: "aal2" }
+  const form = (path: string, type: string) =>
+    req(path, { method: "POST", headers: { "content-type": type } })
+  assert.equal((await proxy(form("/login/mfa", "multipart/form-data; boundary=x"))).status, 401)
+  assert.equal((await proxy(form("/studio/drafts", "application/x-www-form-urlencoded"))).status, 401)
+  assert.equal((await proxy(req("/studio", { method: "PUT" }))).status, 401)
+  // Reads still render / redirect.
+  assert.notEqual((await proxy(req("/login/mfa", { method: "HEAD" }))).status, 401)
+})
+
 test("AAL1 API calls are refused", async () => {
   user = { id: "u1" }
   aal = { currentLevel: "aal1", nextLevel: "aal2" }
