@@ -1,13 +1,13 @@
-# Mycelium Platform Engineering
+# Nib Platform Engineering
 
 **CONFIDENTIAL AND PROPRIETARY**
-*This repository contains the core application source code, architectural documentation, and operational directives for the Mycelium Publishing Platform. Unauthorized access, distribution, or replication is strictly prohibited.*
+*This repository contains the core application source code, architectural documentation, and operational directives for the Nib Publishing Platform. Unauthorized access, distribution, or replication is strictly prohibited.*
 
 ---
 
 ## 1. Executive Summary
 
-Mycelium is an enterprise-grade, full-stack Content Operating System engineered to revolutionize structured knowledge publishing. By decoupling semantic meaning from flat presentation, Mycelium allows creators to compose highly-structured, atomic content blocks. These blocks are dynamically synthesized in real-time, delivering multi-modal reading experiences tailored to distinct cognitive requirements (e.g., Skim, Standard, Expert, Teach, Debate).
+Nib is an enterprise-grade, full-stack Content Operating System engineered to revolutionize structured knowledge publishing. By decoupling semantic meaning from flat presentation, Nib allows creators to compose highly-structured, atomic content blocks. These blocks are dynamically synthesized in real-time, delivering multi-modal reading experiences tailored to distinct cognitive requirements (e.g., Skim, Standard, Expert, Teach, Debate).
 
 This repository houses the entire monolithic Next.js application, incorporating advanced real-time co-authoring synchronization, Mistral AI-driven editorial intelligence, robust RBAC mechanisms via Supabase, and a scalable Razorpay-backed monetization infrastructure.
 
@@ -15,7 +15,7 @@ This repository houses the entire monolithic Next.js application, incorporating 
 
 ## 2. System Architecture
 
-The Mycelium platform employs a modern, serverless-first architectural topology optimized for high availability, sub-second latency, and deterministic deployment rollouts.
+The Nib platform employs a modern, serverless-first architectural topology optimized for high availability, sub-second latency, and deterministic deployment rollouts.
 
 ### 2.1 Core Subsystems
 - **Edge Routing & Proxy Layer:** Next.js Middleware (`proxy.ts`) manages custom domain resolution, vanity URL routing, and authentication handshakes at the edge.
@@ -97,7 +97,7 @@ All engineering personnel must adhere to the following strict guidelines when co
 
 ## 5. Deployment & CI/CD Topology
 
-Mycelium employs a Trunk-Based Development methodology. 
+Nib employs a Trunk-Based Development methodology. 
 
 ### 5.1 Continuous Integration (CI)
 Every pull request targeting `main` triggers a GitHub Actions pipeline performing:
@@ -119,4 +119,4 @@ Every pull request targeting `main` triggers a GitHub Actions pipeline performin
 
 ---
 
-*Mycelium Engineering Documentation*
+*Nib Engineering Documentation*

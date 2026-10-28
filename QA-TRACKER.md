@@ -1,4 +1,4 @@
-# Mycelium — Exhaustive QA Tracker
+# Nib — Exhaustive QA Tracker
 
 Date: 2026-10-10 · Branch: `fix/gamification-economy` · Target: dev (localhost:3000) → **remote** Supabase (ywaqihuivcsdfugeibga)
 Test users (password `TestPassword123!`): `test_free@` (free), `test_reader@` (reader), `test_studio@` (studio), `test_org@` (org)
