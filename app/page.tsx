@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button"
 import { ArrowRight } from "lucide-react"
 import Link from "next/link"
 
-import { ModeDemo } from "@/components/mode-demo"
 import { FEATURE_BLOCKS, FAQ, STEPS } from "@/lib/content/landing/data"
 import { HomeReaderPane } from "@/components/home-reader-pane"
 
@@ -42,32 +41,6 @@ export default function Landing() {
             </div>
             <div className="min-w-0 lg:col-span-6">
               <HomeReaderPane />
-            </div>
-          </div>
-        </section>
-
-        {/* LIVE MODE DEMO */}
-        <section className="hairline-t">
-          <div className="container-wide py-24">
-            <div className="grid items-start gap-10 md:grid-cols-12">
-              <div className="min-w-0 md:col-span-4">
-                <h2 className="font-display text-4xl leading-tight md:text-5xl">
-                  Switch the mode.
-                  <br />
-                  Watch the piece change.
-                </h2>
-                <p className="mt-5 leading-relaxed text-muted-foreground">
-                  This isn&apos;t a CSS toggle. Each block in the piece declares
-                  which reading modes it belongs to. Switching modes literally
-                  re-renders different content from the same source.
-                </p>
-                <Button asChild variant="link" className="mt-4 px-0">
-                  <Link href="/docs">See how blocks work →</Link>
-                </Button>
-              </div>
-              <div className="min-w-0 md:col-span-8">
-                <ModeDemo />
-              </div>
             </div>
           </div>
         </section>

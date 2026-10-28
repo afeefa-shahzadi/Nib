@@ -160,11 +160,17 @@ export function CalloutBlock({ block }: { block: Block }) {
   )
 }
 
-export function QuestionBlock({ block }: { block: Block }) {
+export function QuestionBlock({
+  block,
+  labelClassName = "tracking-[0.18em] uppercase",
+}: {
+  block: Block
+  labelClassName?: string
+}) {
   const text = getText(block.content)
   return (
     <div className="surface my-6 rounded-md border border-success/30 px-5 py-4">
-      <p className="mb-1 text-xs tracking-[0.18em] text-success uppercase">
+      <p className={`mb-1 text-xs text-success ${labelClassName}`}>
         Open question
       </p>
       <p className="font-display text-xl text-foreground">{text}</p>
