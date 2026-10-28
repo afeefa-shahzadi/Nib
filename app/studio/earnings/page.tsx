@@ -14,7 +14,6 @@ import { useMyPlan } from "@/hooks/use-my-plan"
 import { toast } from "sonner"
 import { Wallet, TrendingUp, Coins, Sparkles } from "lucide-react"
 import { formatCompactNumber } from "@/lib/utils"
-import { IP_PER_RUPEE } from "@/lib/currency-data"
 import { PayoutMethods, PayoutMethodPicker } from "./payout-methods"
 import type { MaskedPayoutMethod } from "@/actions/monetization/payout-methods"
 
@@ -104,8 +103,7 @@ export default function EarningsPage() {
           Tips, sponsorships, and insight points.
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          <strong className="text-foreground">{IP_PER_RUPEE} Insight Points = ₹1.</strong>{" "}
-          Minimum payout <strong className="text-foreground">₹400</strong>.
+          Insight Points are status points, not currency. Minimum payout <strong className="text-foreground">₹400</strong>.
         </p>
       </header>
 

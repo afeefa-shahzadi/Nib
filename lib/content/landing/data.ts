@@ -9,6 +9,7 @@ import {
   Workflow,
   Cpu,
 } from "lucide-react"
+import { TIP_PLATFORM_FEE_PCT } from "@/lib/content/pricing/data"
 
 export const FEATURE_BLOCKS = [
   {
@@ -98,7 +99,7 @@ export const STEPS = [
 export const STATS = [
   { v: "5", label: "Reading modes per piece" },
   { v: "12", label: "Typed block primitives" },
-  { v: "0%", label: "Platform cut on tips" },
+  { v: `${TIP_PLATFORM_FEE_PCT}%`, label: "Platform fee on Free-tier tips" },
 ]
 
 export const QUOTES = [

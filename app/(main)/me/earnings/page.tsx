@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import {
   useCurrency,
   formatPaiseMarket,
-  IP_PER_RUPEE,
   PAYOUT_MIN_INR,
 } from "@/lib/currency"
 import {
@@ -97,7 +96,6 @@ export default function MyEarnings() {
       </div>
     )
 
-  const pointsAsRupees = Math.floor(data.points / IP_PER_RUPEE)
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -113,10 +111,7 @@ export default function MyEarnings() {
             Cash comes from tips and sales — payouts start at{" "}
             <strong className="text-foreground">₹{PAYOUT_MIN_INR}</strong>.
             Insight Points are a separate reward for reading and contributing:
-            spend them on perks, not withdrawable to cash.{" "}
-            <strong className="text-foreground">
-              {IP_PER_RUPEE} Insight Points = ₹1 in reward value.
-            </strong>
+            they are not currency and never convert to cash.
           </p>
         </header>
 
@@ -141,7 +136,7 @@ export default function MyEarnings() {
             icon={<Sparkles className="size-4" />}
             label="Insight Points"
             value={formatCompactNumber(data.points)}
-            sub={`~${formatPaiseMarket(pointsAsRupees * 100, code)} reward · not withdrawable`}
+            sub="Status points · not currency"
           />
           <Stat
             icon={<Flame className="size-4" />}

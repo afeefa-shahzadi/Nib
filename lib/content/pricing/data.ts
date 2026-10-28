@@ -1,6 +1,9 @@
 import { PAYOUT_MIN_INR, formatINRMarket, type CurrencyCode } from "@/lib/currency"
 import type { Tier } from "@/lib/types/marketing"
 
+/** Platform fee on tips/sponsorships for Free accounts, in percent. Marketing copy quotes this. */
+export const TIP_PLATFORM_FEE_PCT = 10
+
 export function getTiers(): Tier[] {
   return [
     {
@@ -12,7 +15,7 @@ export function getTiers(): Tier[] {
       features: [
         "Unlimited writing",
         "Branches, debate rooms, claps, saves, reposts",
-        "Tips received (10% platform fee)",
+        `Tips received (${TIP_PLATFORM_FEE_PCT}% platform fee)`,
         "Curated collections",
         "Sponsored Pieces (80% to author)",
         "Earn Insight Points & Daily Quests",
