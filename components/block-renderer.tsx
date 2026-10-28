@@ -121,7 +121,7 @@ export function RichOrText({
       const escaped = hl.text_content.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       const rgx = new RegExp(`(${escaped})`, 'gi')
       const isAnnotation = hl.annotations && hl.annotations.length > 0
-      const colorClass = isAnnotation ? 'bg-primary/25 border-b-2 border-primary' : 'bg-note/25'
+      const colorClass = isAnnotation ? 'bg-success/25 border-b-2 border-success' : 'bg-note/25'
       const mark = `<mark class="${colorClass} text-foreground rounded-sm px-0.5 highlight-marker" data-highlight-id="${hl.id}">${hl.text_content}</mark>`
       
       if (html) html = html.replace(rgx, mark)

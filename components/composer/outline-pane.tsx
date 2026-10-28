@@ -41,11 +41,11 @@ function preview(b: BlockDraft): string {
 }
 
 const MODE_DOT_COLOR: Record<ReadingMode, string> = {
-  skim: "#f59e0b",
+  skim: "var(--note)",
   standard: "var(--primary)",
-  expert: "#10b981",
-  teach: "#3b82f6",
-  debate: "#ef4444",
+  expert: "var(--success)",
+  teach: "var(--info)",
+  debate: "var(--destructive)",
 }
 
 export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, beforeRestore, afterRestore, onCollapse, onUpdateBlock }: Props) {
@@ -328,7 +328,7 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, bef
               </div>
               <div className="flex-1 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed p-2 border border-border rounded-md bg-muted/50 font-mono">
                 {comparing.diffs.map((part, i) => {
-                  if (part.added) return <ins key={i} className="bg-primary/20 text-primary no-underline px-0.5 rounded-sm">{part.value}</ins>
+                  if (part.added) return <ins key={i} className="bg-success/20 text-success no-underline px-0.5 rounded-sm">{part.value}</ins>
                   if (part.removed) return <del key={i} className="bg-destructive/20 text-destructive line-through px-0.5 rounded-sm">{part.value}</del>
                   return <span key={i} className="text-muted-foreground">{part.value}</span>
                 })}

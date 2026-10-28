@@ -145,13 +145,13 @@ export function RelationshipGraph({
         type: isRepost ? "smoothstep" : "bezier",
         animated: isRepost,
         style: { 
-          stroke: isRepost ? "rgba(245,158,11,0.7)" : "rgba(45,212,191,0.7)", 
+          stroke: isRepost ? "var(--note)" : "var(--info)", 
           strokeWidth: isRepost ? 1.5 : 2,
           strokeDasharray: isRepost ? "4 4" : "none"
         },
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: isRepost ? "rgba(245,158,11,0.7)" : "rgba(45,212,191,0.7)",
+          color: isRepost ? "var(--note)" : "var(--info)",
         },
       })
     })
@@ -164,10 +164,10 @@ export function RelationshipGraph({
         target: b.id,
         type: "smoothstep",
         animated: true,
-        style: { stroke: "rgba(74,222,128,0.6)", strokeWidth: 1.5, strokeDasharray: "3 3" },
+        style: { stroke: "var(--success)", strokeWidth: 1.5, strokeDasharray: "3 3" },
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: "rgba(74,222,128,0.6)",
+          color: "var(--success)",
         },
       })
     })
@@ -332,16 +332,16 @@ export function RelationshipGraph({
             nodeColor={(n) => {
                if (n.type === 'pieceNode') {
                  const p = n.data.piece as { reposted_from?: string; author?: any }
-                 if (p.reposted_from) return '#f59e0b' // amber
-                 if (p.author) return '#71717a' // zinc
-                 return '#14b8a6' // teal
+                 if (p.reposted_from) return "var(--note)"
+                 if (p.author) return "var(--muted-foreground)"
+                 return "var(--info)"
                }
-               return '#22c55e' // green
+               return "var(--success)"
             }} 
-            maskColor="rgba(0, 0, 0, 0.6)"
-            style={{ backgroundColor: 'rgb(24, 24, 27)', border: '1px solid rgb(39, 39, 42)' }}
+            maskColor="color-mix(in oklab, var(--background) 60%, transparent)"
+            style={{ backgroundColor: "var(--card)", border: "1px solid var(--border)" }}
           />
-          <Background variant={BackgroundVariant.Dots} gap={12} size={1} color="rgba(150,150,150,0.2)" />
+          <Background variant={BackgroundVariant.Dots} gap={12} size={1} color="var(--border)" />
         </ReactFlow>
       </div>
     </div>

@@ -30,7 +30,7 @@ import {
 import { Block, getStr } from "../block-renderer"
 import { MediaLightbox } from "./media-lightbox"
 
-const COLORS = ["#6366f1", "#10b981", "#f59e0b", "#ef4444", "#06b6d4"]
+const COLORS = ["var(--primary)", "var(--success)", "var(--note)", "var(--destructive)", "var(--info)"]
 
 const tooltipStyle = {
   fontSize: "12px",

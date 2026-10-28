@@ -41,7 +41,7 @@ export function PieceNode({ data }: { data: Record<string, unknown> }) {
                 )}
               >
                 {p.reposted_from && (
-                  <Repeat className="size-5 text-white/90" />
+                  <Repeat className="size-5 text-note-foreground" />
                 )}
                 {!p.reposted_from && p.author && (
                   <User className="size-4 text-muted-foreground" />
@@ -101,7 +101,7 @@ export function BranchNode({ data }: { data: Record<string, unknown> }) {
   const badge = (
     <Badge
       variant="outline"
-      className="border-primary/30 bg-primary/10 whitespace-nowrap text-primary shadow-sm hover:bg-primary/20"
+      className="border-success/30 bg-success/10 whitespace-nowrap text-success shadow-sm hover:bg-success/20"
     >
       {b.branch_type || b.type || "Branch"}
     </Badge>
@@ -120,7 +120,7 @@ export function BranchNode({ data }: { data: Record<string, unknown> }) {
           )}
         </HoverCardTrigger>
         <HoverCardContent side="top" className="z-50 w-64 text-sm">
-          <h4 className="font-semibold text-primary capitalize">
+          <h4 className="font-semibold text-success capitalize">
             {b.branch_type || b.type || "Branch"}
           </h4>
           {b.purpose && (

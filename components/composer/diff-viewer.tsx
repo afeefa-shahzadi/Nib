@@ -38,7 +38,7 @@ export function DiffViewer({ originalText, newText, type }: DiffViewerProps) {
           <span
             key={i}
             className={cn(
-              part.added && "bg-primary/20 text-primary dark:bg-primary/30 font-medium px-0.5",
+              part.added && "bg-success/20 text-success dark:bg-success/30 font-medium px-0.5",
               part.removed && "bg-destructive/20 text-destructive dark:bg-destructive/30 line-through opacity-70 px-0.5"
             )}
           >

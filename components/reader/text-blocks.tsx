@@ -147,7 +147,7 @@ export function CitationBlock({ block }: { block: Block }) {
 export function CalloutBlock({ block }: { block: Block }) {
   return (
     <aside className="surface-elevated my-6 rounded-md border-l-2 border-primary px-5 py-4">
-      <p className="mb-1 text-xs tracking-[0.18em] text-primary uppercase">
+      <p className="mb-1 text-xs tracking-[0.18em] text-success uppercase">
         Note
       </p>
       <RichOrText
@@ -162,8 +162,8 @@ export function CalloutBlock({ block }: { block: Block }) {
 export function QuestionBlock({ block }: { block: Block }) {
   const text = getText(block.content)
   return (
-    <div className="surface my-6 rounded-md border border-primary/30 px-5 py-4">
-      <p className="mb-1 text-xs tracking-[0.18em] text-primary uppercase">
+    <div className="surface my-6 rounded-md border border-success/30 px-5 py-4">
+      <p className="mb-1 text-xs tracking-[0.18em] text-success uppercase">
         Open question
       </p>
       <p className="font-display text-xl text-foreground">{text}</p>

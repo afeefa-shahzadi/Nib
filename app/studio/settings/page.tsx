@@ -653,7 +653,7 @@ export default function SettingsPage() {
           <p className="text-sm text-muted-foreground">Checking 2FA status…</p>
         ) : mfaStatus.enabled ? (
           <div className="space-y-4">
-            <p className="text-sm font-medium text-primary">
+            <p className="text-sm font-medium text-success">
               Two-factor authentication is active and securing your account.
             </p>
             <ConfirmDialog

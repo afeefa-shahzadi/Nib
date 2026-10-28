@@ -77,10 +77,10 @@ export const KIND_BADGE: Record<
 > = {
   thesis: { label: "Thesis", tone: "bg-primary/15 text-primary" },
   para: { label: "Paragraph", tone: "bg-muted text-muted-foreground" },
-  evidence: { label: "Evidence", tone: "bg-amber-500/15 text-amber-300" },
-  counter: { label: "Counter", tone: "bg-rose-500/15 text-rose-300" },
-  citation: { label: "Citation", tone: "bg-blue-500/15 text-blue-300" },
-  callout: { label: "Callout", tone: "bg-emerald-500/15 text-emerald-300" },
+  evidence: { label: "Evidence", tone: "bg-note/15 text-note" },
+  counter: { label: "Counter", tone: "bg-destructive/15 text-destructive" },
+  citation: { label: "Citation", tone: "bg-info/15 text-info" },
+  callout: { label: "Callout", tone: "bg-success/15 text-success" },
 }
 
 export const SECTIONS = [

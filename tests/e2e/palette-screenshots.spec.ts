@@ -3,7 +3,7 @@ import { fillLogin } from "./helpers"
 
 // Task 20 visual check: screenshots of public pages + one studio page.
 const SHOTS = ".superpowers/sdd/2026-10-28-free-launch/shots/task-20"
-const PAGES = { reader: "/u/creator_demo/the-shape-of-attention", home: "/", pricing: "/pricing", studio: "/studio/quests" }
+const PAGES = { reader: "/u/creator_demo/the-shape-of-attention", home: "/", pricing: "/pricing", studio: "/studio/quests", analytics: "/studio/analytics" }
 
 for (const scheme of ["light", "dark"] as const)
   for (const w of [375, 1280])
@@ -14,7 +14,7 @@ for (const scheme of ["light", "dark"] as const)
         await page.addInitScript(() => {
           try { sessionStorage.setItem("subscribe_modal_shown", "1") } catch {}
         })
-        if (name === "studio") {
+        if (name.startsWith("stud") || name === "analytics") {
           await page.goto("/login")
           await fillLogin(page, "test_studio@example.com", "TestPassword123!")
           await page.waitForURL(/studio|\/$/, { timeout: 15000 }).catch(() => {})

@@ -97,7 +97,7 @@ const RICH_KIND_CLASS: Partial<Record<BlockKind, string>> = {
   quote: "border-l-2 border-border pl-3 italic",
   thesis: "border-l-2 border-note pl-3",
   counter: "border-l-2 border-destructive pl-3",
-  evidence: "border-l-2 border-primary pl-3",
+  evidence: "border-l-2 border-success pl-3",
   footnote: "border-l-2 border-border pl-3 text-sm text-muted-foreground",
   gated: "rounded-r border-l-2 border-primary bg-primary/5 pl-3",
   question: "border-l-2 border-info pl-3",
@@ -121,15 +121,15 @@ const getHeatmapStyle = (modeVisibility: Record<ReadingMode, boolean>) => {
     .map(([k]) => k as ReadingMode)
   
   if (activeModes.length === 0) {
-    return { backgroundColor: "rgba(156, 163, 175, 0.1)" } // subtle gray
+    return { backgroundColor: "color-mix(in oklab, var(--muted-foreground) 10%, transparent)" }
   }
   
   const modeColors: Record<ReadingMode, string> = {
-    skim: "rgba(245, 158, 11, 0.15)", // amber-500
+    skim: "color-mix(in oklab, var(--note) 15%, transparent)",
     standard: "color-mix(in oklab, var(--primary) 15%, transparent)", // primary
-    expert: "rgba(16, 185, 129, 0.15)", // emerald-500
-    teach: "rgba(59, 130, 246, 0.15)", // blue-500
-    debate: "rgba(239, 68, 68, 0.15)", // red-500
+    expert: "color-mix(in oklab, var(--success) 15%, transparent)",
+    teach: "color-mix(in oklab, var(--info) 15%, transparent)",
+    debate: "color-mix(in oklab, var(--destructive) 15%, transparent)",
   }
 
   if (activeModes.length === 1) {

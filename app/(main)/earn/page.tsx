@@ -46,7 +46,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Layers className="size-5 text-primary" />,
+      icon: <Layers className="size-5 text-success" />,
       title: "Curator Collections",
       who: "Curator",
       payout: "15% of every sale in your collection",
@@ -72,7 +72,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Sparkles className="size-5 text-primary" />,
+      icon: <Sparkles className="size-5 text-success" />,
       title: "Insight Points (daily quests)",
       who: "Reader",
       payout: `Up to 58 IP/day (≈ ${fmt(5.8)})`,

@@ -140,7 +140,7 @@ export function ReaderDashboardClient({
                 <div key={hl.id} className="p-5 transition-colors hover:bg-accent/40">
                   <div className="flex items-center gap-2 mb-2">
                     {isAnnotation ? (
-                      <span className="bg-primary/50 text-foreground px-1 rounded text-xs">Annotation</span>
+                      <span className="bg-success/50 text-foreground px-1 rounded text-xs">Annotation</span>
                     ) : (
                       <span className="bg-note/50 text-foreground px-1 rounded text-xs">Highlight</span>
                     )}

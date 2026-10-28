@@ -6,6 +6,7 @@ import { restoreStreak } from "@/actions/monetization"
 import { streakRestoreCost } from "@/lib/tier"
 import confetti from "canvas-confetti"
 import { toast } from "sonner"
+import { cssColor } from "@/lib/css-color"
 
 interface StreakBreakBannerProps {
   previousStreak: number
@@ -31,7 +32,7 @@ export function StreakBreakBanner({ previousStreak, currentCredits, onDismiss, o
           particleCount: 80,
           spread: 60,
           origin: { y: 0.1 },
-          colors: ["#f97316", "#fb923c", "#fed7aa"],
+          colors: ["--warn", "--note"].map(cssColor),
         })
         toast.success(`🔥 Streak restored to ${res.restoredStreak} days! (${res.creditsSpent} credits spent)`)
         onRestored(res.restoredStreak)
@@ -94,7 +95,7 @@ export function StreakBreakBanner({ previousStreak, currentCredits, onDismiss, o
         <button
           onClick={handleRestore}
           disabled={loading}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-warn px-3 py-1.5 text-xs font-semibold text-white shadow transition-colors hover:bg-warn disabled:opacity-60"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-warn px-3 py-1.5 text-xs font-semibold text-warn-foreground shadow transition-colors hover:bg-warn disabled:opacity-60"
         >
           {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
           Restore ({cost} credits)

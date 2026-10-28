@@ -40,8 +40,9 @@ for (const sel of [":root", ".dark"]) {
     assert.ok(contrast(token(b, "muted-foreground"), bg) >= 4.5, "muted-foreground/background")
     assert.ok(contrast(token(b, "primary-foreground"), token(b, "primary")) >= 4.5, "primary-foreground/primary")
     assert.ok(contrast(token(b, "primary"), bg) >= 3, "primary/background (non-text 3:1)")
-    for (const t of ["note", "warn", "info"]) {
-      assert.ok(contrast(token(b, t), bg) >= 4.5, `${t}/background`)
+    for (const t of ["note", "warn", "info", "success"]) {
+      for (const surf of ["background", "card", "muted"])
+        assert.ok(contrast(token(b, t), token(b, surf)) >= 4.5, `${t}/${surf}`)
       token(b, `${t}-foreground`)
     }
   })

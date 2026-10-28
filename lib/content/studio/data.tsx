@@ -3,10 +3,10 @@ import React from "react"
 
 // ─── Piece status display ─────────────────────────────────────────
 export const PIECE_STATUS_ICON: Record<string, React.ReactNode> = {
-  published: <Globe className="size-3 text-emerald-500" />,
+  published: <Globe className="size-3 text-success" />,
   draft: <Clock className="size-3 text-muted-foreground" />,
-  archived: <Archive className="size-3 text-amber-500" />,
-  scheduled: <Clock className="size-3 text-blue-500" />,
+  archived: <Archive className="size-3 text-note" />,
+  scheduled: <Clock className="size-3 text-info" />,
   private: <Lock className="size-3 text-muted-foreground" />,
 }
 
