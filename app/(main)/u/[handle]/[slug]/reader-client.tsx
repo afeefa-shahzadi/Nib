@@ -275,9 +275,22 @@ export function ReaderClient({
     return () => window.removeEventListener("keydown", onKey)
   }, [author?.handle, piece.slug, setMode])
 
+  // The header already shows the title: drop a leading heading that repeats it (body and TOC).
+  const dedupedBlocks = useMemo(
+    () =>
+      (blocks as Block[]).filter(
+        (b, i) =>
+          !(
+            i === 0 &&
+            b.type === "heading" &&
+            String((b.content as { text?: string })?.text ?? "").trim() === piece.title.trim()
+          )
+      ),
+    [blocks, piece.title]
+  )
   const headings = useMemo(
-    () => extractHeadings(blocks as Block[], mode),
-    [blocks, mode]
+    () => extractHeadings(dedupedBlocks, mode),
+    [dedupedBlocks, mode]
   )
   const minutes = useMemo(
     () => estimateReadingMinutes(blocks as Block[], mode),
@@ -288,18 +301,8 @@ export function ReaderClient({
     [blocks]
   )
   const bodyBlocks = useMemo(
-    () =>
-      (blocks as Block[]).filter(
-        (b, i) =>
-          b.semantic_role !== "footnote" &&
-          // The header already shows the title: drop a leading heading that repeats it.
-          !(
-            i === 0 &&
-            b.type === "heading" &&
-            String((b.content as { text?: string })?.text ?? "").trim() === piece.title.trim()
-          )
-      ),
-    [blocks, piece.title]
+    () => dedupedBlocks.filter((b) => b.semantic_role !== "footnote"),
+    [dedupedBlocks]
   )
 
   const aggregatedSources: SegregatedSources = useMemo(() => ({

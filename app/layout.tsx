@@ -7,26 +7,26 @@ import "./globals.css"
 
 const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-sans",
+  variable: "--nf-sans",
   display: "swap",
 })
 
 const fraunces = Fraunces({
   subsets: ["latin"],
-  variable: "--font-display",
+  variable: "--nf-display",
   display: "swap",
   axes: ["opsz"],
 })
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
+  variable: "--nf-mono",
   display: "swap",
 })
 
 const sourceSerif = Source_Serif_4({
   subsets: ["latin"],
-  variable: "--font-reading",
+  variable: "--nf-reading",
   display: "swap",
 })
 

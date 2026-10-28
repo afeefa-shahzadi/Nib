@@ -50,6 +50,7 @@ export function ParagraphBlock({ block }: { block: Block }) {
       />
     )
   }
+  // Evidence/counter/callout boxes stay sans on purpose: they are UI-like asides, not long-form prose.
   if (role === "evidence") {
     return (
       <div className="surface my-5 rounded-md border border-amber-500/30 px-5 py-4">
