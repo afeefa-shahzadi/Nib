@@ -48,7 +48,8 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            // microphone=(self): composer voice dictation; no third-party frames.
+            value: "camera=(), microphone=(self), geolocation=()",
           },
         ],
       },
