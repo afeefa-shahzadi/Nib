@@ -53,9 +53,12 @@ export function SubscribeModal({ articleRef, authorId, authorHandle, authorName,
         const r = el.getBoundingClientRect()
         if ((window.innerHeight - r.top) / r.height < 0.6) return
         window.removeEventListener("scroll", onScroll!)
-        if (seenThisSession()) return
-        markSeenThisSession()
-        setOpen(true)
+        // Re-check: the reader may have signed in (e.g. in another tab) since the page loaded.
+        supabase.auth.getSession().then(({ data: { session: now } }) => {
+          if (!active || now?.user || seenThisSession()) return
+          markSeenThisSession()
+          setOpen(true)
+        })
       }
       window.addEventListener("scroll", onScroll, { passive: true })
     })
