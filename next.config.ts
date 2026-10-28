@@ -3,6 +3,10 @@ import type { NextConfig } from "next"
 const nextConfig: NextConfig = {
   // Image optimization for common providers
   images: {
+    // Local images: no query strings, except /blog/** where the seed appends ?v=<content hash>
+    // so overwritten screenshots get a fresh optimizer cache key.
+    // ponytail: any ?v on /blog/** is accepted; pin exact values if cache-filling there matters.
+    localPatterns: [{ pathname: "/blog/**" }, { pathname: "/**", search: "" }],
     remotePatterns: [
       {
         protocol: "https",

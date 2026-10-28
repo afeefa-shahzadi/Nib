@@ -13,7 +13,8 @@
  * Retake them with: pnpm exec playwright test tests/e2e/blog-screenshots.spec.ts --project=chromium
  */
 import { createClient } from "@supabase/supabase-js"
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
+import { createHash } from "node:crypto"
 import { join } from "node:path"
 
 // ── Brand: rename here and re-run. ──────────────────────────────────────────
@@ -95,7 +96,7 @@ function toBlocks(slug: string, md: string): Block[] {
       }
       out.push({
         type: "image",
-        content: { imageUrl: `/blog/${slug}/${img[2]}`, alt: img[1], caption: img[3] || undefined, text: "" },
+        content: { imageUrl: `/blog/${slug}/${img[2]}?v=${createHash("sha1").update(readFileSync(file)).digest("hex").slice(0, 8)}`, alt: img[1], caption: img[3] || undefined, text: "" },
         semantic_role: null,
         mode_visibility: NOT_SKIM,
       })
