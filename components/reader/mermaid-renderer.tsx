@@ -2,7 +2,7 @@
 "use client"
 
 import mermaid from "mermaid"
-import DOMPurify from "isomorphic-dompurify"
+import { sanitizeMermaidSvg } from "./sanitize-mermaid-svg"
 import { useEffect, useRef, useState } from "react"
 import { useTheme } from "next-themes"
 
@@ -89,7 +89,7 @@ export function MermaidRenderer({ code }: { code: string }) {
         const { svg: renderedSvg } = await mermaid.render(id, codeToRender)
         if (active) {
           // Defense in depth: scrub the rendered SVG before we inject it raw.
-          setSvg(DOMPurify.sanitize(renderedSvg, { USE_PROFILES: { svg: true, svgFilters: true } }))
+          setSvg(sanitizeMermaidSvg(renderedSvg))
           setError(null)
         }
       } catch (e: any) {
