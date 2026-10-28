@@ -43,7 +43,13 @@ for (const [w, h] of [
     for (const hidden of [/Listen to this piece/, /^Responses$/, /Explain Like/, /^Repost$/, /^Report this piece$/, /^Clap/]) {
       await expect(bar(page).getByRole("button", { name: hidden })).toHaveCount(0)
     }
-    await expect(bar(page).getByRole("radiogroup", { name: "Reading mode" })).toBeVisible()
+    if (w < 640) {
+      // Phones: one compact mode menu, no chips.
+      await expect(bar(page).getByRole("button", { name: "Reading mode: standard" })).toBeVisible()
+      await expect(bar(page).getByRole("radiogroup", { name: "Reading mode" })).toBeHidden()
+    } else {
+      await expect(bar(page).getByRole("radiogroup", { name: "Reading mode" })).toBeVisible()
+    }
     await expect(bar(page).getByRole("combobox")).toHaveCount(0) // no dropdown select
 
     const m = await page.evaluate(() => {
@@ -51,11 +57,21 @@ for (const [w, h] of [
       const r = el.getBoundingClientRect()
       const kids = [...el.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().width > 0)
       const tops = new Set(kids.map((b) => Math.round(b.getBoundingClientRect().top)))
-      const clipped = kids.filter((b) => {
-        const br = b.getBoundingClientRect()
-        // mode chips may scroll inside their own scroller; everything else must be on-screen
-        return !b.closest("[aria-label='Reading mode']") && (br.right > window.innerWidth || br.left < 0)
-      }).length
+      // Every visible control must sit fully inside its scroll container (or the viewport): nothing cut off.
+      const clipped = [...el.querySelectorAll("a, button, [role=radio]")]
+        .filter((b) => b.getBoundingClientRect().width > 0)
+        .filter((b) => {
+          let box = { left: 0, right: window.innerWidth }
+          for (let a = b.parentElement; a && a !== el; a = a.parentElement) {
+            if (getComputedStyle(a).overflowX !== "visible") {
+              box = a.getBoundingClientRect()
+              break
+            }
+          }
+          const br = b.getBoundingClientRect()
+          return br.left < box.left - 0.5 || br.right > box.right + 0.5
+        })
+        .map((b) => (b.textContent || b.getAttribute("aria-label") || "").trim())
       return {
         pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
         rows: tops.size,
@@ -65,7 +81,7 @@ for (const [w, h] of [
     })
     expect(m.pageOverflow).toBeLessThanOrEqual(0)
     expect(m.rows).toBe(1)
-    expect(m.clipped).toBe(0)
+    expect(m.clipped).toEqual([])
 
     fs.mkdirSync(SHOTS, { recursive: true })
     await page.screenshot({ path: `${SHOTS}/reader-${w}x${h}-dark.png` })
@@ -110,8 +126,29 @@ test("at 375px every header target is >= 44px tall and no text is under 12px", a
   expect(bad).toEqual([])
 })
 
-test("mode control switches mode", async ({ page }) => {
+test("at 375px the mode menu picks a mode", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
+  await page.emulateMedia({ colorScheme: "dark" })
+  await suppressSubscribeModal(page)
+  await page.goto(PIECE)
+  await dismissCookies(page)
+  const trigger = bar(page).getByRole("button", { name: "Reading mode: standard" })
+  const box = await trigger.boundingBox()
+  expect(box!.height).toBeGreaterThanOrEqual(44)
+  expect(parseFloat(await trigger.evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(12)
+  await trigger.click()
+  const menu = page.getByRole("menu")
+  await expect(menu.getByRole("menuitemradio")).toHaveCount(5)
+  await expect(menu.getByRole("menuitemradio", { name: /standard/i })).toHaveAttribute("aria-checked", "true")
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: `${SHOTS}/reader-375x812-dark-mode-menu.png` })
+  await menu.getByRole("menuitemradio", { name: /debate/i }).click()
+  await page.waitForURL(/mode=debate/)
+  await expect(bar(page).getByRole("button", { name: "Reading mode: debate" })).toBeVisible()
+})
+
+test("at 768px the segmented control switches mode", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 })
   await suppressSubscribeModal(page)
   await page.goto(PIECE)
   await dismissCookies(page)

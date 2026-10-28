@@ -30,7 +30,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { createHighlight } from "@/actions/highlights"
-import { ChevronLeft, ChevronRight, BookOpen } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, BookOpen } from "lucide-react"
 import { useReaderTelemetry } from "@/hooks/use-telemetry"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -46,6 +46,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Sheet,
   SheetContent,
@@ -443,13 +450,41 @@ export function ReaderClient({
           <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
             <div className="hairline-b sticky top-16 z-20 -mx-3 mt-10 flex items-center gap-2 bg-background/85 px-3 py-1 backdrop-blur">
               {/* Scrolls inside itself when the modes don't fit (phones); never the page. */}
+              {/* Phones: one compact control instead of chips that would be cut off. */}
+              <div className="min-w-0 flex-1 sm:hidden">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      aria-label={`Reading mode: ${mode}`}
+                      className="h-11 px-3 text-xs tracking-wider uppercase"
+                    >
+                      {mode}
+                      <ChevronDown />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-56">
+                    <DropdownMenuRadioGroup
+                      value={mode}
+                      onValueChange={(v) => setMode(v as ReadingMode)}
+                    >
+                      {MODES.map((m) => (
+                        <DropdownMenuRadioItem key={m} value={m} className="min-h-11 flex-col items-start justify-center gap-0 [&>span:first-child]:top-1/2 [&>span:first-child]:-translate-y-1/2">
+                          <span className="capitalize">{m}</span>
+                          <span className="text-xs text-muted-foreground">{MODE_HINT[m]}</span>
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
               <ToggleGroup
                 ref={modeGroupRef}
                 type="single"
                 value={mode}
                 onValueChange={(v) => v && setMode(v as ReadingMode)}
                 aria-label="Reading mode"
-                className="min-w-0 flex-1 justify-start overflow-x-auto [scrollbar-width:none] max-lg:[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] [&::-webkit-scrollbar]:hidden"
+                className="hidden min-w-0 flex-1 justify-start overflow-x-auto [scrollbar-width:none] sm:flex max-lg:[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] [&::-webkit-scrollbar]:hidden"
               >
                 {MODES.map((m, i) => (
                   <ToggleGroupItem
