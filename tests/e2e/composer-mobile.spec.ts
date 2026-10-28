@@ -112,6 +112,82 @@ test("375px: undo is reachable and works, save status is visible", async ({ page
   await page.keyboard.press("Escape")
 })
 
+// The blocks table is what readers and publish see; the collab snapshot alone
+// restoring the editor on reload isn't persistence.
+async function dbBlockCount() {
+  const { count } = await admin()
+    .from("blocks").select("id", { count: "exact", head: true }).eq("content_object_id", pieceId)
+  return count
+}
+
+async function waitSaved(page: Page) {
+  const status = page.locator("header [role=status]")
+  await expect(status).toHaveAttribute("aria-label", "Saving…", { timeout: 10_000 }).catch(() => {})
+  await expect(status).toHaveAttribute("aria-label", /^Saved/, { timeout: 15_000 })
+}
+
+test("375px: structural undo/redo persist across reload", async ({ page }) => {
+  test.setTimeout(120_000)
+  await open(page, 375, 812)
+  const blocks = page.locator("[data-block-uid]")
+  await page.waitForTimeout(1500) // let hydration settle
+  const before = await blocks.count()
+  await page.getByText("+ Add block").click()
+  await expect(blocks).toHaveCount(before + 1)
+  await expect.poll(dbBlockCount, { timeout: 15_000 }).toBe(before + 1)
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect(blocks).toHaveCount(before)
+  await page.waitForTimeout(5000) // > AUTOSAVE_MS
+  await waitSaved(page)
+  await page.reload()
+  await expect(page.getByLabel("Piece title")).toHaveValue(LONG_TITLE, { timeout: 20_000 })
+  await page.waitForTimeout(1500)
+  await expect(blocks).toHaveCount(before)
+  await expect.poll(dbBlockCount, { timeout: 10_000 }).toBe(before)
+
+  // Redo persists too (then undo again to leave the draft as found).
+  await page.getByText("+ Add block").click()
+  await expect(blocks).toHaveCount(before + 1)
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect(blocks).toHaveCount(before)
+  await page.getByRole("button", { name: "More actions" }).click()
+  await page.getByRole("menuitem", { name: "Redo" }).click()
+  await expect(blocks).toHaveCount(before + 1)
+  await waitSaved(page)
+  await page.reload()
+  await expect(page.getByLabel("Piece title")).toHaveValue(LONG_TITLE, { timeout: 20_000 })
+  await page.waitForTimeout(1500)
+  await expect(blocks).toHaveCount(before + 1)
+  await expect.poll(dbBlockCount, { timeout: 10_000 }).toBe(before + 1)
+  await page.getByRole("button", { name: "Undo", exact: true }).click().catch(() => {})
+})
+
+test("375px: bar undo/redo act on text in the last-focused block", async ({ page }) => {
+  test.setTimeout(120_000)
+  await open(page, 375, 812)
+  const editor = page.locator("[data-block-uid] .ProseMirror").first()
+  await editor.click()
+  await page.keyboard.press("End")
+  await page.keyboard.type(" undoable")
+  await expect(editor).toContainText("undoable")
+  const undo = page.getByRole("button", { name: "Undo", exact: true })
+  await undo.click()
+  await expect(editor).not.toContainText("undoable")
+  await page.getByRole("button", { name: "More actions" }).click()
+  await page.getByRole("menuitem", { name: "Redo" }).click()
+  await expect(editor).toContainText("undoable")
+  await undo.click()
+  await expect(editor).not.toContainText("undoable")
+  await page.waitForTimeout(3500) // > AUTOSAVE_MS
+  await waitSaved(page)
+  await page.reload()
+  await expect(page.getByLabel("Piece title")).toHaveValue(LONG_TITLE, { timeout: 20_000 })
+  await expect(page.locator("[data-block-uid]").first()).toBeVisible()
+  await expect(page.locator("[data-block-uid]").first()).not.toContainText("undoable")
+  const { data: rows } = await admin().from("blocks").select("content").eq("content_object_id", pieceId)
+  expect(JSON.stringify(rows)).not.toContain("undoable")
+})
+
 test("375px: every tour step targets an element", async ({ page }) => {
   test.setTimeout(90_000)
   await open(page, 375, 812)
@@ -120,11 +196,13 @@ test("375px: every tour step targets an element", async ({ page }) => {
   const pop = page.locator(".driver-popover")
   await expect(pop).toBeVisible()
   const next = pop.locator(".driver-popover-next-btn")
-  // Step 1 is the untargeted welcome; every later step must highlight something.
-  for (let i = 0; i < 5; i++) {
+  // Step 1 is the untargeted welcome; every later step must highlight its
+  // real target (a missing one makes driver highlight its dummy element).
+  const targets = ["tour-canvas", "tour-block-create", "tour-outline-button", "tour-inspector-button", "tour-more"]
+  for (const [i, id] of targets.entries()) {
     await next.click()
-    await page.waitForTimeout(800) // let driver drop the previous step's highlight
-    await expect(page.locator("[aria-controls=driver-popover-content]:not(#driver-dummy-element)")).toHaveCount(1)
+    await expect(pop.locator(".driver-popover-progress-text")).toHaveText(new RegExp(`^${i + 2} of`))
+    await expect(page.locator(`#${id}[aria-controls=driver-popover-content]`)).toBeVisible()
   }
   await page.keyboard.press("Escape")
 })

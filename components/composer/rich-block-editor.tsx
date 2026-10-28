@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
-import { EditorContent, useEditor } from "@tiptap/react"
+import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import { BubbleMenu } from "@tiptap/react/menus"
 import StarterKit from "@tiptap/starter-kit"
 import Placeholder from "@tiptap/extension-placeholder"
@@ -54,6 +54,10 @@ interface Props {
   currentUser?: any
   blockUid?: string
 }
+
+// The text editor the user was last typing in. The composer's toolbar
+// Undo/Redo (the only undo on phones) routes here before structural undo.
+export const lastTextEditor: { current: Editor | null } = { current: null }
 
 export function RichBlockEditor({
   value,
@@ -206,7 +210,13 @@ export function RichBlockEditor({
       setMention(next)
       prevText.current = text
     },
-    onFocus: () => onFocus?.(),
+    onFocus: ({ editor }) => {
+      lastTextEditor.current = editor
+      onFocus?.()
+    },
+    onDestroy: () => {
+      if (lastTextEditor.current?.isDestroyed) lastTextEditor.current = null
+    },
     editorProps: {
       attributes: {
         class: cn(

@@ -19,6 +19,7 @@ import { ScheduleDialog } from "./schedule-dialog"
 import { MinimapDialog } from "./minimap-dialog"
 import { VoiceDictation } from "./voice-dictation"
 import { createSaveQueue } from "./save-queue"
+import { lastTextEditor } from "./rich-block-editor"
 import {
   makeBlock,
   decodeBlock,
@@ -194,12 +195,54 @@ export function MyceliumComposer({ pieceId }: Props) {
     [yBlocks]
   )
 
-  const onUndo = useCallback(() => yUndoManager.undo(), [yUndoManager])
-  const onRedo = useCallback(() => yUndoManager.redo(), [yUndoManager])
+  // Toolbar Undo/Redo: text history of the last-focused block first (phones
+  // have no Ctrl+Z), else structural. A new structural change hands the
+  // buttons back to structural undo.
+  useEffect(() => {
+    const reset = () => { lastTextEditor.current = null }
+    yUndoManager.on("stack-item-added", reset)
+    return () => yUndoManager.off("stack-item-added", reset)
+  }, [yUndoManager])
+  const onUndo = useCallback(() => {
+    const ed = lastTextEditor.current
+    if (ed && !ed.isDestroyed && ed.can().undo()) ed.commands.undo()
+    else yUndoManager.undo()
+  }, [yUndoManager])
+  const onRedo = useCallback(() => {
+    const ed = lastTextEditor.current
+    if (ed && !ed.isDestroyed && ed.can().redo()) ed.commands.redo()
+    else yUndoManager.redo()
+  }, [yUndoManager])
+
+  // dirty tracking
+  const lastSerialized = useRef<string>("")
+  const blocksDirty = useRef(false)
+  const dirtyBlocksRef = useRef<Set<string>>(new Set())
+  const metaDirty = useRef(false)
 
   useEffect(() => {
-    const syncBlocks = () => {
+    const syncBlocks = (events?: Y.YEvent<Y.AbstractType<unknown>>[], txn?: Y.Transaction) => {
       setBlocks(yBlocks.toArray().map(m => m.toJSON() as BlockDraft))
+      // Any local change must reach autosave. Undo/redo (origin: the
+      // UndoManager) rewrote yBlocks without going through the mutation
+      // helpers that set the dirty flags, so the undone state was never sent
+      // and the blocks table kept the pre-undo rows. Remote updates are not
+      // local — their author saves them.
+      if (!txn?.local || !events) return
+      blocksDirty.current = true
+      for (const ev of events) {
+        if (ev.target instanceof Y.Map) {
+          const uid = ev.target.get("uid")
+          if (typeof uid === "string") dirtyBlocksRef.current.add(uid)
+        } else {
+          ev.changes.added.forEach((item) =>
+            item.content.getContent().forEach((m) => {
+              if (m instanceof Y.Map && typeof m.get("uid") === "string")
+                dirtyBlocksRef.current.add(m.get("uid"))
+            })
+          )
+        }
+      }
     }
     yBlocks.observeDeep(syncBlocks)
     syncBlocks()
@@ -244,11 +287,6 @@ export function MyceliumComposer({ pieceId }: Props) {
     query: string
   } | null>(null)
 
-  // dirty tracking
-  const lastSerialized = useRef<string>("")
-  const blocksDirty = useRef(false)
-  const dirtyBlocksRef = useRef<Set<string>>(new Set())
-  const metaDirty = useRef(false)
 
   // Load from server — only once per pieceId, so a refetch after autosave
   // doesn't overwrite locally edited blocks (which caused phantom duplicates).
@@ -295,6 +333,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     setActiveUid(loaded[0]?.uid ?? null)
     lastSerialized.current = JSON.stringify(loaded.map(encodeBlock))
     blocksDirty.current = false
+    dirtyBlocksRef.current.clear() // the seeding transaction above isn't an edit
     metaDirty.current = false
     setSavedAt(Date.now())
   }, [q.data, pieceId, yDoc, yBlocks, hydrated])
