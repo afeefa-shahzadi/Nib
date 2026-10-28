@@ -40,6 +40,8 @@ export async function sendBulkDispatch(opts: {
 }): Promise<{
   sent: number
   queued: number
+  /** Failed sends that could not be queued either (outbox insert failed). */
+  lost: number
   lastInfo: nodemailer.SentMessageInfo | null
 }> {
   const { transporter, from, subject, recipients, authorId, appUrl, html } = opts
@@ -93,7 +95,14 @@ export async function sendBulkDispatch(opts: {
     Array.from({ length: Math.min(concurrency, recipients.length) }, worker)
   )
   retryLater.push(...recipients.slice(i).map(render))
-  await enqueueEmails(retryNow, 0, opts.db)
-  await enqueueEmails(retryLater, HOUR_MS, opts.db)
-  return { sent, queued: retryNow.length + retryLater.length, lastInfo }
+  // Only count what actually reached the outbox; anything else is lost and the
+  // caller must say so rather than promise a later send.
+  let queued = 0
+  let lost = 0
+  for (const [batch, delay] of [[retryNow, 0], [retryLater, HOUR_MS]] as const) {
+    if (!batch.length) continue
+    if (await enqueueEmails(batch, delay, opts.db)) queued += batch.length
+    else lost += batch.length
+  }
+  return { sent, queued, lost, lastInfo }
 }

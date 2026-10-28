@@ -8,7 +8,7 @@
 
 export type ResolveCtx = {
   table: string
-  op: "select" | "insert" | "update" | "delete" | "upsert"
+  op: "select" | "insert" | "update" | "delete" | "upsert" | "rpc"
   filters: [string, any][] // every .eq(col,val) seen on this chain
   payload: any // rows for insert, values for update
 }
@@ -18,6 +18,7 @@ export type FakeCall =
   | { table: string; op: "upsert"; rows: any; opts: any }
   | { table: string; op: "update"; vals: any; filters: [string, any][] }
   | { table: string; op: "delete"; filters: [string, any][] }
+  | { table: string; op: "rpc"; args: any }
 
 export function makeFakeClient(
   resolve: (ctx: ResolveCtx) => Result,
@@ -47,15 +48,25 @@ export function makeFakeClient(
         state.filters.push([`in.${col}`, vals])
         return stub
       },
-      is: () => stub,
-      lte: () => stub,
+      // .is/.lt/.lte recorded as ["is.col", v], ["lt.col", v], ["lte.col", v]
+      is: (col: string, val: any) => {
+        state.filters.push([`is.${col}`, val])
+        return stub
+      },
+      lte: (col: string, val: any) => {
+        state.filters.push([`lte.${col}`, val])
+        return stub
+      },
       // .not("id", "in", "(a,b)") — recorded as ["not.id", "(a,b)"]
       not: (col: string, _op: string, val: any) => {
         state.filters.push([`not.${col}`, val])
         return stub
       },
       neq: () => stub,
-      lt: () => stub,
+      lt: (col: string, val: any) => {
+        state.filters.push([`lt.${col}`, val])
+        return stub
+      },
       gt: () => stub,
       gte: () => stub,
       or: () => stub,
@@ -106,7 +117,12 @@ export function makeFakeClient(
 
   return {
     from,
-    rpc: async () => ({ error: null }),
+    // rpc(fn, args) resolves via resolve({ table: fn, op: "rpc", payload: args });
+    // a resolve that returns undefined falls back to { error: null }.
+    rpc: async (fn: string, args?: any) => {
+      calls.push({ table: fn, op: "rpc", args })
+      return resolve({ table: fn, op: "rpc", filters: [], payload: args }) ?? { error: null }
+    },
     auth: { getUser: async () => ({ data: { user: userId ? { id: userId, email } : null } }) },
     calls,
   }

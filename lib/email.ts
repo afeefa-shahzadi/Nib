@@ -130,7 +130,7 @@ export async function sendPublishEmail({
       console.warn("[email] SMTP_HOST not set; skipping publish emails")
       return
     }
-    const { sent, queued } = await sendBulkDispatch({
+    const { sent, queued, lost } = await sendBulkDispatch({
       transporter: t,
       from: `"${authorName} on Mycelium" <${EMAIL_FROM}>`,
       subject: `New piece: ${pieceTitle}`,
@@ -140,6 +140,7 @@ export async function sendPublishEmail({
       html: (unsubUrl) => body.split(UNSUB).join(unsubUrl),
     })
     console.log("[Email API] publish emails sent: %d, queued: %d", sent, queued)
+    if (lost) console.error("[Email API] %d publish emails could not be sent or queued", lost)
   } catch (error) {
     console.error("[Email API] Failed to send publish email", error)
   }
@@ -200,6 +201,7 @@ export async function sendSubscriptionEmail({
       from_email: mail.from,
       subject: mail.subject,
       html: mail.html,
+      text: mail.text,
     })
     if (queued) return
     console.error("[Email API] Failed to send subscription email", error)

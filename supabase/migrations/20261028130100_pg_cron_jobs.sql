@@ -20,6 +20,7 @@ BEGIN
         (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_secret'))
     )
     WHERE EXISTS (SELECT 1 FROM vault.decrypted_secrets WHERE name = 'cron_secret')
+      AND EXISTS (SELECT 1 FROM vault.decrypted_secrets WHERE name = 'app_url')
   $job$);
 
   PERFORM cron.schedule('email-outbox', '7 * * * *', $job$
@@ -29,6 +30,7 @@ BEGIN
         (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_secret'))
     )
     WHERE EXISTS (SELECT 1 FROM vault.decrypted_secrets WHERE name = 'cron_secret')
+      AND EXISTS (SELECT 1 FROM vault.decrypted_secrets WHERE name = 'app_url')
   $job$);
 EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'cron job scheduling skipped: %', SQLERRM;

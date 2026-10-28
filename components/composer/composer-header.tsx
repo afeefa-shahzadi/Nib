@@ -93,7 +93,12 @@ export function ComposerHeader({
       if (res?.success) {
         const n = res.recipientsCount ?? 0
         const q = res.queuedCount ?? 0
-        toast.success(
+        const lost = res.lostCount ?? 0
+        if (lost > 0)
+          toast.error(
+            `Sent to ${n}${q ? `, ${q} queued for later` : ""}. ${lost} couldn't be sent or queued — try sending again later.`
+          )
+        else toast.success(
           q > 0
             ? `Sent to ${n}. ${q} more will go out automatically when the email limit resets.`
             : `Newsletter sent to ${n} ${n === 1 ? "reader" : "readers"}.`

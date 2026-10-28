@@ -11,6 +11,7 @@ export type OutboxMail = {
   from_email: string
   subject: string
   html: string
+  text?: string
   headers?: Record<string, string>
 }
 
@@ -59,22 +60,30 @@ export async function queueIfRateLimited(e: unknown, mail: OutboxMail): Promise<
   return enqueueEmails([mail], HOUR_MS)
 }
 
-/** Send due rows oldest first; on a rate limit, push the rest back an hour. */
+type OutboxRow = OutboxMail & { id: string; attempts: number }
+
+/**
+ * Send due rows oldest first. Rows are leased atomically by claim_email_outbox
+ * (send_after pushed +15 min, FOR UPDATE SKIP LOCKED), so overlapping drains
+ * never pick the same row. Delivery is at-least-once: if marking sent_at fails
+ * after a successful send, the lease expires and the row is resent once.
+ * A rate limit stops the run and defers the rest +1h without using an attempt;
+ * only real errors count toward MAX_ATTEMPTS.
+ */
 export async function drainOutbox(
-  db: Db,
+  db: Db & { rpc(fn: string, args?: object): any },
   transporter: Pick<nodemailer.Transporter, "sendMail">,
   limit = 400
 ) {
-  const { data, error } = await db
+  const { error: pruneError } = await db
     .from("email_outbox")
-    .select("id, to_email, from_email, subject, html, headers, attempts")
-    .is("sent_at", null)
-    .lt("attempts", MAX_ATTEMPTS)
-    .lte("send_after", new Date().toISOString())
-    .order("send_after", { ascending: true })
-    .limit(limit)
+    .delete()
+    .lt("sent_at", new Date(Date.now() - 30 * 86_400_000).toISOString())
+  if (pruneError) console.error("[email-outbox] prune failed:", pruneError)
+
+  const { data, error } = await db.rpc("claim_email_outbox", { n: limit })
   if (error) throw error
-  const rows = (data ?? []) as (OutboxMail & { id: string; attempts: number })[]
+  const rows = (data ?? []) as OutboxRow[]
 
   let sent = 0
   let failed = 0
@@ -86,22 +95,34 @@ export async function drainOutbox(
         to: r.to_email,
         subject: r.subject,
         html: r.html,
+        text: r.text ?? undefined,
         headers: r.headers ?? {},
       })
-      await db.from("email_outbox").update({ sent_at: new Date().toISOString() }).eq("id", r.id)
-      sent++
     } catch (e) {
-      const attempts = r.attempts + 1
-      const last_error = attempts >= MAX_ATTEMPTS ? "gave up" : String((e as Error)?.message ?? e).slice(0, 500)
       if (isRateLimitError(e)) {
-        await db.from("email_outbox").update({ attempts, last_error }).eq("id", r.id)
         const ids = rows.slice(k).map((x) => x.id)
-        await db.from("email_outbox").update({ send_after: later(HOUR_MS) }).in("id", ids)
+        const { error: deferError } = await db.rpc("defer_email_outbox", { ids })
+        // Lease still expires in 15 min, so a failed defer only means an early retry.
+        if (deferError) console.error("[email-outbox] defer failed:", deferError)
         return { sent, failed, rescheduled: ids.length }
       }
       failed++
-      await db.from("email_outbox").update({ attempts, last_error }).eq("id", r.id)
+      const attempts = r.attempts + 1
+      const last_error =
+        attempts >= MAX_ATTEMPTS ? "gave up" : String((e as Error)?.message ?? e).slice(0, 500)
+      await db
+        .from("email_outbox")
+        .update({ attempts, last_error, send_after: later(HOUR_MS) })
+        .eq("id", r.id)
+      continue
     }
+    sent++
+    const { error: markError } = await db
+      .from("email_outbox")
+      .update({ sent_at: new Date().toISOString() })
+      .eq("id", r.id)
+    if (markError)
+      console.error(`[email-outbox] SENT but could not mark row ${r.id}; it will be resent once:`, markError)
   }
   return { sent, failed, rescheduled: 0 }
 }

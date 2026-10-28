@@ -54,8 +54,9 @@ The frequent jobs run from Supabase `pg_cron` + `pg_net` (migration
 `email-outbox` hourly (sends mail queued when the SMTP daily limit was hit).
 One-time setup in the Supabase dashboard:
 
-1. Database → Extensions: enable `pg_cron` and `pg_net`, then re-run that
-   migration (or `supabase db push`) if they weren't enabled when it ran.
+1. Database → Extensions: enable `pg_cron` and `pg_net`. If they weren't enabled
+   when the migration ran, paste the migration's `DO $$ … $$;` block into the
+   SQL editor and run it (re-running is safe: jobs upsert by name).
 2. SQL editor, set the Vault secrets the jobs read:
 
    ```sql
