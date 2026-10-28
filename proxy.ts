@@ -3,9 +3,10 @@ import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 
 const PROTECTED_PREFIXES = ["/studio", "/me", "/notifications"]
-// Reachable at AAL1 while a TOTP challenge is pending: the challenge page
-// itself, and API/auth routes (they enforce their own auth).
-const MFA_EXEMPT = ["/login/mfa", "/api", "/auth"]
+// While a TOTP challenge is pending only the challenge page renders; API
+// routes answer 401 instead of a redirect.
+const MFA_PAGE = "/login/mfa"
+const API_PREFIXES = ["/api", "/auth"]
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -48,11 +49,17 @@ export async function proxy(request: NextRequest) {
   }
 
   // A password sign-in only reaches AAL1. Users with a verified TOTP factor
-  // must pass the challenge before any signed-in page renders. (Reads the
-  // session JWT — no network call.)
-  if (user && !MFA_EXEMPT.some((p) => pathname.startsWith(p))) {
+  // must pass the challenge before anything signed-in runs. (Reads the
+  // session JWT — no network call.) Requests without a session (webhooks,
+  // cron) never get here. RLS backs this up with public.mfa_ok().
+  if (user) {
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-    if (aal?.currentLevel === "aal1" && aal.nextLevel === "aal2") {
+    const pending = aal?.currentLevel === "aal1" && aal.nextLevel === "aal2"
+    // Server actions POST to any page path — /login/mfa included — so refuse
+    // them everywhere. The challenge page uses only client-side auth calls.
+    if (pending && (request.headers.has("next-action") || API_PREFIXES.some((p) => pathname.startsWith(p))))
+      return NextResponse.json({ error: "Two-factor authentication required" }, { status: 401 })
+    if (pending && pathname !== MFA_PAGE) {
       const mfaUrl = request.nextUrl.clone()
       mfaUrl.pathname = "/login/mfa"
       mfaUrl.search = ""

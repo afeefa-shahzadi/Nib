@@ -24,10 +24,13 @@ before(async () => {
   proxy = (await import("@/proxy")).proxy
 })
 
-const req = (path: string) =>
+const req = (path: string, init: { method?: string; headers?: Record<string, string> } = {}) =>
   new NextRequest(new URL(path, "http://localhost:3000"), {
-    headers: { host: "localhost:3000" },
+    method: init.method ?? "GET",
+    headers: { host: "localhost:3000", ...init.headers },
   })
+const action = (path: string) =>
+  req(path, { method: "POST", headers: { "next-action": "abc123" } })
 const location = (res: Response) => res.headers.get("location")
 
 test("AAL1 session with a verified TOTP factor is sent to the challenge", async () => {
@@ -41,18 +44,49 @@ test("AAL1 session with a verified TOTP factor is sent to the challenge", async 
   }
 })
 
-test("the challenge page and API routes stay reachable at AAL1", async () => {
+test("the challenge page itself renders at AAL1", async () => {
   user = { id: "u1" }
   aal = { currentLevel: "aal1", nextLevel: "aal2" }
-  for (const path of ["/login/mfa", "/api/health"]) {
-    assert.equal(location(await proxy(req(path))), null, path)
+  const res = await proxy(req("/login/mfa"))
+  assert.equal(location(res), null)
+  assert.notEqual(res.status, 401)
+})
+
+test("AAL1 server actions are refused on every path, including /login/mfa", async () => {
+  user = { id: "u1" }
+  aal = { currentLevel: "aal1", nextLevel: "aal2" }
+  for (const path of ["/login/mfa", "/studio", "/"]) {
+    assert.equal((await proxy(action(path))).status, 401, path)
+  }
+})
+
+test("AAL1 API calls are refused", async () => {
+  user = { id: "u1" }
+  aal = { currentLevel: "aal1", nextLevel: "aal2" }
+  for (const path of ["/api/export/subscribers", "/api/import", "/auth/callback"]) {
+    assert.equal((await proxy(req(path))).status, 401, path)
+  }
+})
+
+test("webhooks and cron (no user session) are unaffected", async () => {
+  user = null
+  aal = null
+  for (const path of ["/api/webhooks/razorpay", "/api/cron/payouts"]) {
+    const res = await proxy(req(path, { method: "POST" }))
+    assert.notEqual(res.status, 401, path)
+    assert.equal(location(res), null, path)
   }
 })
 
 test("AAL2 sessions and users without a factor pass through", async () => {
   user = { id: "u1" }
-  aal = { currentLevel: "aal2", nextLevel: "aal2" }
-  assert.equal(location(await proxy(req("/studio"))), null)
-  aal = { currentLevel: "aal1", nextLevel: "aal1" }
-  assert.equal(location(await proxy(req("/studio"))), null)
+  for (const level of [
+    { currentLevel: "aal2", nextLevel: "aal2" },
+    { currentLevel: "aal1", nextLevel: "aal1" },
+  ]) {
+    aal = level
+    assert.equal(location(await proxy(req("/studio"))), null)
+    assert.notEqual((await proxy(action("/studio"))).status, 401)
+    assert.notEqual((await proxy(req("/api/export/subscribers"))).status, 401)
+  }
 })
