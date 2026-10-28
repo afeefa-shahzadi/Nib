@@ -45,7 +45,7 @@ async function step(page: Page, name: string, fn: () => Promise<void>) {
     await fn()
   } catch (e) {
     failures.push(`${name}: ${(e as Error).message.split("\n")[0]}`)
-    console.log("  FAILED", name, (e as Error).message.split("\n")[0])
+    console.log("  FAILED", name, (e as Error).message.split("\n").slice(0, 8).join(" | "))
     await page.keyboard.press("Escape").catch(() => {})
   }
 }
@@ -192,11 +192,12 @@ test.describe.configure({ mode: "serial" })
 test.setTimeout(30 * 60 * 1000)
 
 test("blog screenshots", async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, colorScheme: "dark" })
   await ctx.addInitScript(() => {
     try {
       localStorage.setItem("cookie_preferences", JSON.stringify({ essential: true, analytics: false, marketing: false }))
       localStorage.setItem("mycelium:composer_tour_seen", "true")
+      sessionStorage.setItem("subscribe_modal_shown", "1")
     } catch {}
     // Hide the Next.js dev-tools badge.
     document.addEventListener("DOMContentLoaded", () => {
@@ -309,6 +310,11 @@ test("blog screenshots", async ({ browser }) => {
     await page.locator("[data-block-uid]").first().waitFor({ timeout: 60000 })
     await page.waitForTimeout(1500)
   }
+  // Composer tools live in the header's More actions menu.
+  const menu = async (item: string) => {
+    await page.locator("header").first().getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: item, exact: true }).click()
+  }
   const focusBlock = async (i: number) => {
     const b = block(page, i)
     await b.scrollIntoViewIfNeeded()
@@ -402,12 +408,7 @@ test("blog screenshots", async ({ browser }) => {
     await shot(page, `${C}/quote-callout`, { clip: { x: ba.x, y: ba.y, width: ba.width, height: bc.y + bc.height - ba.y } })
   })
   await step(page, `${C}/code-editor`, async () => shot(page, `${C}/code-editor`, { el: await focusBlock(6) }))
-  await step(page, `${C}/code-run`, async () => {
-    const b = await focusBlock(6)
-    await b.getByRole("button", { name: /^Run/ }).click()
-    await b.getByText(/Transferred|exited|Error/i).first().waitFor({ timeout: 30000 })
-    await shot(page, `${C}/code-run`, { el: b })
-  })
+  // code-run: the Run button only shows when code running is enabled on the server; not captured.
   await step(page, `${C}/citation-dialog`, async () => {
     const b = await focusBlock(7)
     await b.getByRole("button", { name: /details/ }).click()
@@ -436,7 +437,7 @@ test("blog screenshots", async ({ browser }) => {
     await shot(page, `${C}/embed`, { el: b })
   })
   await step(page, `${C}/argument-blocks`, async () => {
-    await page.locator("header").getByRole("button", { name: "Preview", exact: true }).click()
+    await page.locator("header").first().getByRole("button", { name: "Preview", exact: true }).click()
     // .last(): the outline also lists this text; we want the canvas copy.
     await page.getByText("Several recent reviews argue").last().evaluate((el) => el.scrollIntoView({ block: "center" }))
     await page.waitForTimeout(800)
@@ -475,17 +476,18 @@ test("blog screenshots", async ({ browser }) => {
   })
   await step(page, `${C}/reading-mode-preview`, async () => {
     await openComposer()
-    await page.getByRole("combobox").filter({ hasText: "All modes" }).click()
-    await page.getByRole("option", { name: "Skim" }).click()
+    await page.locator("header").first().getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Reading Mode", exact: true }).hover()
+    await page.getByRole("menuitemradio", { name: /Skim/ }).or(page.getByRole("menuitem", { name: /Skim/ })).first().click()
     await block(page, 5).scrollIntoViewIfNeeded()
     await shot(page, `${C}/reading-mode-preview`)
   })
   await step(page, `${C}/heatmap`, async () => {
     await openComposer()
-    await page.getByRole("button", { name: "Heatmap" }).click()
+    await menu("Heatmap")
     await block(page, 5).scrollIntoViewIfNeeded()
     await shot(page, `${C}/heatmap`)
-    await page.getByRole("button", { name: "Heatmap" }).click()
+    await menu("Heatmap")
   })
   await step(page, `${C}/commit-dialog`, async () => {
     await openComposer()
@@ -503,7 +505,7 @@ test("blog screenshots", async ({ browser }) => {
     await page.getByRole("tab", { name: "Outline" }).click()
   })
   await step(page, `${C}/archive`, async () => {
-    await page.locator("header").getByRole("button", { name: "Archive" }).click()
+    await menu("Archive")
     await page.getByPlaceholder("Search prior blocks…").fill("fungal")
     await page.getByText("Soil, carbon").first().waitFor({ timeout: 20000 }).catch(() => {})
     await page.waitForTimeout(500)
@@ -516,7 +518,7 @@ test("blog screenshots", async ({ browser }) => {
     await page.getByText("Inspector", { exact: true }).first().click()
   })
   await step(page, `${C}/meta-general`, async () => {
-    await page.getByRole("button", { name: "Meta" }).click()
+    await menu("Meta")
     await page.getByText("Piece meta").waitFor()
     await shot(page, `${C}/meta-general`)
   })
@@ -527,13 +529,13 @@ test("blog screenshots", async ({ browser }) => {
     await page.keyboard.press("Escape")
   })
   await step(page, `${C}/schedule`, async () => {
-    await page.getByRole("button", { name: "Schedule" }).click()
+    await menu("Schedule")
     await page.getByText("Schedule publication").first().waitFor()
     await shot(page, `${C}/schedule`)
     await page.keyboard.press("Escape")
   })
   await step(page, `${C}/minimap`, async () => {
-    await page.getByRole("button", { name: "Minimap" }).click()
+    await menu("Minimap")
     await page.getByText("Document Minimap").waitFor()
     await page.waitForTimeout(1500)
     await shot(page, `${C}/minimap`)
@@ -618,6 +620,7 @@ test("blog screenshots", async ({ browser }) => {
 
   // ── Public reading pages ──────────────────────────────────────────
   const R = "reading-and-discovery"
+  const readerMore = () => page.locator("article > .hairline-b").getByRole("button", { name: "More actions" }).click()
   const post = `/u/${HANDLE}/welcome`
   await step(page, `${R}/feed-discover`, async () => {
     await page.goto("/feed")
@@ -635,31 +638,32 @@ test("blog screenshots", async ({ browser }) => {
   await step(page, "getting-started/published-reader", () => studio(`/u/${HANDLE}/getting-started`, "getting-started/published-reader"))
   await step(page, `${R}/reader-modes`, async () => {
     await page.goto(`/u/${HANDLE}/composer-guide`)
-    await page.getByRole("tablist", { name: "Reading mode" }).waitFor()
-    await page.getByRole("tab", { name: /expert/i }).click()
+    await page.getByRole("radiogroup", { name: "Reading mode" }).getByRole("radio", { name: "expert" }).click()
     await page.waitForTimeout(800)
     await shot(page, `${R}/reader-modes`)
   })
   await step(page, `${R}/reader-actions`, async () => {
     await page.goto(post)
-    const bar = page.getByRole("button", { name: "Listen to this piece" })
-    await bar.waitFor()
-    await bar.scrollIntoViewIfNeeded()
-    const b = (await bar.boundingBox())!
-    await shot(page, `${R}/reader-actions`, { clip: { x: Math.max(0, b.x - 24), y: Math.max(0, b.y - 24), width: 600, height: 72 } })
+    await readerMore()
+    await page.waitForTimeout(300)
+    const bar = (await page.locator("article > .hairline-b").boundingBox())!
+    const m = (await page.getByRole("menu").boundingBox())!
+    const x = Math.max(0, Math.min(bar.x + bar.width - 640, m.x - 24))
+    await shot(page, `${R}/reader-actions`, { clip: { x, y: Math.max(0, bar.y - 8), width: 664, height: m.y + m.height - bar.y + 24 } })
+    await page.keyboard.press("Escape")
   })
   await step(page, "accessibility/listen-menu", async () => {
     await page.goto(post)
-    const btn = page.locator('button[title="Listen Settings"]')
-    await btn.evaluate((el) => el.scrollIntoView({ block: "center" }))
-    await btn.click()
+    await readerMore()
+    await page.getByRole("menuitem", { name: /Listen settings/ }).click()
     await page.waitForTimeout(800)
     await shot(page, "accessibility/listen-menu")
     await page.keyboard.press("Escape")
   })
   await step(page, "accessibility/eli5", async () => {
     await page.goto(post)
-    await page.getByRole("button", { name: "Explain Like I'm 5" }).click()
+    await readerMore()
+    await page.getByRole("menuitem", { name: /ELI5/ }).click()
     await page.getByText(/Synthesizing/).waitFor({ state: "hidden", timeout: 60000 }).catch(() => {})
     await page.waitForTimeout(500)
     await shot(page, "accessibility/eli5")
@@ -676,7 +680,8 @@ test("blog screenshots", async ({ browser }) => {
   })
   await step(page, `${R}/responses`, async () => {
     await page.goto(post)
-    await page.getByRole("button", { name: "Responses" }).click()
+    await readerMore()
+    await page.getByRole("menuitem", { name: /Responses/ }).click()
     await page.getByPlaceholder("What are your thoughts?").waitFor()
     await page.getByText("Loading...").or(page.getByText("Loading…")).first().waitFor({ state: "hidden" }).catch(() => {})
     await shot(page, `${R}/responses`)
@@ -684,14 +689,16 @@ test("blog screenshots", async ({ browser }) => {
   })
   await step(page, "community-features/repost-dialog", async () => {
     await page.goto(post)
-    await page.getByRole("button", { name: "Repost" }).click()
+    await readerMore()
+    await page.getByRole("menuitem", { name: /Repost/ }).click()
     await page.getByText("Repost this piece").waitFor()
     await shot(page, "community-features/repost-dialog")
     await page.keyboard.press("Escape")
   })
   await step(page, "privacy-and-security/report-dialog", async () => {
     await page.goto(post)
-    await page.getByRole("button", { name: /Report/ }).first().click()
+    await readerMore()
+    await page.getByRole("menuitem", { name: /Report/ }).click()
     await page.getByText("Submit Report").waitFor()
     await shot(page, "privacy-and-security/report-dialog")
     await page.keyboard.press("Escape")

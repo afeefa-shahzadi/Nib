@@ -41,7 +41,15 @@ const MODES = { skim: true, standard: true, expert: true, teach: true, debate: t
 //   !note text              callout
 //   - item / 1. item        list (one paragraph block)
 //   anything else           paragraph; supports **bold**, *italic*, `code`, [text](href)
-type Block = { type: string; content: Record<string, unknown>; semantic_role: string | null }
+//   >expert text            (line inside a paragraph chunk) that mode's version of the paragraph
+//   @expert text            paragraph shown only in that mode (expert | teach | debate)
+//   ?teach text             question block shown only in Teach
+// Skim keeps headings and the first paragraph of each section; images, callouts and
+// the supporting paragraphs after the first are hidden in Skim.
+type Block = { type: string; content: Record<string, unknown>; semantic_role: string | null; mode_visibility?: Record<string, boolean> }
+const NOT_SKIM = { ...MODES, skim: false }
+const ONLY = (m: string) => Object.fromEntries(Object.keys(MODES).map((k) => [k, k === m]))
+const para = (t: string) => ({ text: plain(t), html: `<p>${inline(t)}</p>` })
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 const inline = (s: string) =>
@@ -55,12 +63,30 @@ const plain = (s: string) =>
 
 function toBlocks(slug: string, md: string): Block[] {
   const out: Block[] = []
+  let sectionLead = true // next paragraph is the first of its section, so Skim keeps it
   for (const raw of md.trim().split(/\n\s*\n/)) {
-    const chunk = raw.trim()
+    const variants: Record<string, Record<string, string>> = {}
+    const chunk = raw
+      .trim()
+      .split("\n")
+      .filter((l) => {
+        const v = l.match(/^>(expert|teach|debate|skim) (.+)$/)
+        if (v) variants[v[1]] = para(v[2])
+        return !v
+      })
+      .join("\n")
+    const only = chunk.match(/^@(expert|teach|debate) ([\s\S]+)$/)
+    const ask = chunk.match(/^\?(teach|expert|debate) ([\s\S]+)$/)
+    if (only || ask) {
+      const [, m, t] = (only || ask)!
+      out.push({ type: only ? "paragraph" : "question", content: para(t.replace(/\n/g, " ")), semantic_role: null, mode_visibility: ONLY(m) })
+      continue
+    }
     const h = chunk.match(/^(#{2,3}) (.+)$/)
     const img = chunk.match(/^!\[([^\]]*)\]\(([^)]+)\)\s*([\s\S]*)$/)
     if (h) {
       out.push({ type: "heading", content: { text: h[2], level: h[1].length }, semantic_role: null })
+      sectionLead = true
     } else if (img) {
       const file = join(process.cwd(), "public", "blog", slug, img[2])
       if (!existsSync(file)) {
@@ -71,10 +97,11 @@ function toBlocks(slug: string, md: string): Block[] {
         type: "image",
         content: { imageUrl: `/blog/${slug}/${img[2]}`, alt: img[1], caption: img[3] || undefined, text: "" },
         semantic_role: null,
+        mode_visibility: NOT_SKIM,
       })
     } else if (chunk.startsWith("!note ")) {
       const t = chunk.slice(6)
-      out.push({ type: "callout", content: { text: plain(t), html: `<p>${inline(t)}</p>` }, semantic_role: null })
+      out.push({ type: "callout", content: para(t), semantic_role: null, mode_visibility: NOT_SKIM })
     } else if (/^(- |1\. )/.test(chunk)) {
       const ordered = chunk.startsWith("1. ")
       const items = chunk.split("\n").map((l) => l.replace(/^(- |\d+\. )/, "").trim())
@@ -86,10 +113,18 @@ function toBlocks(slug: string, md: string): Block[] {
           html: `<${tag}>${items.map((i) => `<li><p>${inline(i)}</p></li>`).join("")}</${tag}>`,
         },
         semantic_role: null,
+        mode_visibility: sectionLead ? MODES : NOT_SKIM,
       })
+      sectionLead = false
     } else {
       const t = chunk.replace(/\n/g, " ")
-      out.push({ type: "paragraph", content: { text: plain(t), html: `<p>${inline(t)}</p>` }, semantic_role: null })
+      out.push({
+        type: "paragraph",
+        content: { ...para(t), ...(Object.keys(variants).length ? { aiVariants: variants } : {}) },
+        semantic_role: null,
+        mode_visibility: sectionLead ? MODES : NOT_SKIM,
+      })
+      sectionLead = false
     }
   }
   return out
@@ -131,7 +166,12 @@ function posts(): Post[] {
       summary: `What ${BRAND} is, who it's for, and what makes a piece here different from a blog post.`,
       tags: ["announcements", "guide"],
       body: `
-${BRAND} is a place to publish writing that can change shape for its reader. You write a piece once, as a sequence of blocks: paragraphs, claims, evidence, code, charts, exercises, diagrams. Readers then choose how they want to read it. Someone in a hurry can skim the headline claims. A specialist can switch to Expert and see every citation inline. A student can read the Teach version, with the scaffolding left in.
+${BRAND} is a place to publish writing that can change shape for its reader. You write a piece once, as a sequence of blocks: paragraphs, claims, evidence, code, charts, exercises, diagrams. Readers then choose how they want to read it. Someone in a hurry can skim the headline claims. A specialist can switch to Expert for the precise detail and the evidence. A student can read the Teach version, with the scaffolding left in. This post is written that way too: try the mode tabs above.
+>expert Technically, a piece is an ordered list of typed blocks. Each block stores its own visibility per mode (skim, standard, expert, teach, debate) and can carry a separate version of its content for any mode. The reader filters and swaps blocks by the mode in the address bar (\`?mode=expert\`); nothing is generated on the fly when you switch.
+>teach Think of a piece as a stack of cards instead of one long page. Each card is a paragraph, a picture, a chart or a quiz. The writer can say "hide this card for people skimming" or "show a simpler version of this card for learners". When you pick a mode, you see the stack the writer prepared for that mode.
+>debate The obvious objection: writing one piece several ways is more work, and most writers won't do it. That's fair. A piece with no mode data simply reads the same in every mode, and the reader then hides the mode tabs instead of offering choices that change nothing.
+
+?teach In your own words: what changes when you switch from Standard to Skim on this page, and what stays the same?
 
 That idea, one piece and several ways in, shapes most of what you'll find here.
 
@@ -142,6 +182,8 @@ That idea, one piece and several ways in, shapes most of what you'll find here.
 **Readers** who want more than a feed. You can follow writers, highlight and annotate passages, argue in debate rooms attached to a piece, and save things into collections.
 
 **Writers** who care about structure. The composer treats a piece as a set of blocks you can tag, reorder, gate and adapt, rather than one long text field. If you write technical explainers, essays with real arguments, course material or research summaries, the block model will feel natural quickly.
+>expert **Writers** who care about structure. In the composer every block has a type, an optional semantic role (thesis, evidence, counter, footnote), a per-mode visibility setting, optional per-mode variants and an optional gate. Blocks can be reordered from the outline, renamed, and saved into named versions you can restore later.
+>teach **Writers** who like to plan. Instead of one big text box, you build a piece out of separate blocks, a bit like building with bricks. You can move bricks around, label what each one does, and decide who sees which brick.
 
 **Teams and institutions** that want a shared space: a newsroom, a lab, a school department. Organizations get a common workspace, member roles and private debate rooms.
 
@@ -153,11 +195,14 @@ That idea, one piece and several ways in, shapes most of what you'll find here.
 - **Runnable and interactive content.** Code blocks can run in a sandbox, charts are real charts, exercises check answers, and flowcharts are interactive.
 - **No ads.** Writers earn from readers directly, through tips, memberships and sponsorships, once paid features launch.
 
+@debate The trade-off: structure has a cost. A blog editor lets you just type; a block editor asks you to think about types, roles and modes. For a quick note that is overhead you may not want, and a piece that ignores modes entirely is perfectly fine here.
+
 ![A piece in the reader](reader.png) A published piece. The mode switcher sits above the text.
 
 ## Everything is free during launch
 
-We're opening ${BRAND} with every feature switched on for everyone, including the ones that will later belong to paid plans. You don't need a card to use any of it. When paid plans arrive we'll say so here first, and there will be a waitlist if you want to hear the moment they do. See [Plans explained](/u/${HANDLE}/plans-explained) for the details.
+We're opening ${BRAND} with every feature switched on for everyone, including the ones that will later belong to paid plans. You don't need a card to use any of it.
+>debate A fair worry with "free during launch" is what happens afterwards. Our answer is in writing: the Free plan keeps reading, writing, publishing, debates and tips, and we'll announce paid plans here before they start, with a waitlist. You don't need a card to use any of it. When paid plans arrive we'll say so here first, and there will be a waitlist if you want to hear the moment they do. See [Plans explained](/u/${HANDLE}/plans-explained) for the details.
 
 ## Where to start
 
@@ -175,6 +220,11 @@ This account (@${HANDLE}) is where we'll post guides, changes and announcements.
       tags: ["guide", "getting-started"],
       body: `
 This guide takes you from no account to a published piece. It should take about five minutes, longer if you get attached to your first draft.
+>expert The path is: sign up as a reader, author or organization, fill in your profile, switch on Author Mode under Creator Account in Settings if you signed up as a reader, then click New piece in the studio. Publish, Schedule and Save sit at the right of the composer header.
+>teach Here is the plan in plain steps: make an account, tell people a little about yourself, switch on writing, write something short, and press Publish. You can change or delete anything afterwards, so the first piece doesn't need to be perfect.
+>debate Five minutes is the happy path. If you skip the profile you'll publish faster, but readers who land on your piece will see an empty author page, so it's worth the extra minute.
+
+?teach Which setting do you need to turn on before you can publish, and where does it live?
 
 ## 1. Create an account
 
@@ -268,6 +318,11 @@ Everything above works on a phone, though the composer has more room on a larger
       tags: ["guide", "composer", "writing"],
       body: `
 The composer is where you write on ${BRAND}. It looks like a document editor, but a piece is actually a list of **blocks**. Each block has a type (paragraph, image, chart, code, exercise…), its own settings, and its own visibility in each reading mode. This guide covers all of it, in roughly the order you'll meet it.
+>expert Under the hood each block stores a type, its content, an optional semantic role, a visibility flag per reading mode and optional per-mode variants. The outline, inspector, heatmap and minimap are all views over that same block list.
+>teach Imagine writing with index cards: each card is one block, like a paragraph, a picture or a quiz. You can shuffle the cards, label them, and decide which cards each kind of reader gets. The rest of this guide explains each card type and tool one at a time.
+>debate The block model is the composer's biggest strength and its biggest cost. It makes modes, gating and argument structure possible, but it also means more controls than a plain editor. If you only write short notes, you can ignore most of this guide and just type.
+
+?teach What three things does every block have, according to the first paragraph?
 
 To open the composer, go to **Drafts** in the studio and click a piece, or click **New piece** on the dashboard.
 
@@ -418,8 +473,6 @@ A small code editor with syntax highlighting.
 
 ![The code block](code-editor.png) A code block with two files.
 
-![Running code](code-run.png) Output from running a code block.
-
 ### Citation
 
 A formal citation shown as its own block. Click **Add details** and fill in **Source** (author, publication or work), **URL**, **Page / locator** and **Pulled quote**. You need at least one of source, URL or quote. Citation blocks are also listed in the References section.
@@ -506,7 +559,7 @@ Every piece can be read in five modes:
 
 You decide what each mode shows, in two ways.
 
-**Visibility.** Select a block and tick or untick modes under **Mode visibility** in the inspector. A block hidden in Skim simply doesn't appear in Skim. To check the result, choose a mode from **All modes** in the header (hidden blocks dim), or turn on **Heatmap** to colour every block by how widely it's shown.
+**Visibility.** Select a block and tick or untick modes under **Mode visibility** in the inspector. A block hidden in Skim simply doesn't appear in Skim. To check the result, open the **…** menu in the header and pick a mode under **Reading Mode** (hidden blocks dim), or choose **Heatmap** from the same menu to colour every block by how widely it's shown.
 
 **Variants.** A block can have a different version in each mode. Use the arrows next to the mode label on a block to pick a mode, then edit; what you type is saved as that mode's version, and the Standard text is left alone. Or click the wand and choose a mode to have AI draft the variant for you.
 
@@ -642,6 +695,11 @@ The composer works at phone width. Most header buttons move into the **…** men
       tags: ["announcements", "plans"],
       body: `
 Short version: **during launch, every feature on ${BRAND} is free for everyone.** That includes the features we plan to charge for later. There's nothing to unlock and no card to enter.
+>expert Concretely: no feature checks a plan during launch, no payment method is collected, and the planned prices below are not charged. Paid plans will be announced on this account before they start, with a waitlist.
+>teach Simply put: right now you pay nothing and can use everything. Later some extras will cost money, and we'll tell you before that happens.
+>debate The fair criticism of a free launch is that people get used to features that later go behind a paywall. We'd rather be clear now: the plans below are a plan, not a promise of prices, and the Free plan keeps reading, writing, publishing, debates and tips.
+
+?teach During launch, which features need a paid plan?
 
 We're doing this because we'd rather people try the whole product and tell us what's missing than meet a paywall in the first week. Paid plans will come later. When they do, we'll announce it on this account first, and you'll be able to join a waitlist to hear the moment they open.
 
@@ -672,6 +730,10 @@ ${PLANS_SECTION}
       tags: ["guide", "reading"],
       body: `
 You don't have to write anything to get a lot out of ${BRAND}. This guide covers the reading side: finding things, reading them the way you want, and keeping track of what you've found.
+>teach This guide is about the reading side of the site: finding things to read, reading them the way you like, and keeping track of what you've read and who you follow.
+>debate One choice here is deliberate and open to argument: the feeds are in plain date order with no engagement ranking. That's predictable and hard to game, but it also means a busy day can push good pieces down quickly.
+
+?teach How do you switch reading modes from the keyboard, and what happens to the address bar when you do?
 
 ## The feed
 
@@ -767,6 +829,11 @@ Reading works the same on a phone. The mode switcher becomes a dropdown and the 
       tags: ["guide", "community"],
       body: `
 Writing on ${BRAND} is meant to start conversations, not end them. This guide covers the tools for that, plus the small game layer of quests and points that sits on top.
+>expert Debate rooms are attached to a single piece. A branch is an alternate framing of a piece (audio, teaching, premium, debate or translation) created in the studio with a parent piece, a type, a purpose and a summary, and it is listed in the original piece's sidebar. Quests award Insight Points.
+>teach Think of these as ways to talk about writing instead of just reading it: rooms for arguing, branches for answering a piece with a piece of your own, and a small points game on top.
+>debate Points and leaderboards can reward volume over quality. We've kept the game layer small and separate from ranking: points don't decide what shows up in the feed.
+
+?teach What is the difference between a debate room and a branch?
 
 ## Debate rooms
 
@@ -828,6 +895,10 @@ Disagreement is welcome; harassment isn't. Anything that breaks the rules can be
       tags: ["guide", "earning"],
       body: `
 ${BRAND} doesn't run ads. Writers earn directly from the people who read them. The tools for that are built, but **money starts moving with the paid launch**, not before. Until then you can set everything up, so your tiers and payout details are ready the day it switches on.
+>teach Short version: you can't receive money yet, but you can get everything ready now so it works on the first day paid features launch.
+>debate Setting up tiers before anyone can pay may feel premature. The upside is that nothing about your setup has to change at launch; the downside is that tier prices you set now are guesses until you see real readers.
+
+?teach Which parts of earning can you set up today, and which wait for the paid launch?
 
 Here's how each part will work. Amounts are in Indian rupees and payments go through Razorpay (UPI and cards).
 
@@ -872,6 +943,10 @@ When paid features go live, we'll announce it here. There's a waitlist on the pr
       tags: ["guide", "accessibility"],
       body: `
 We want ${BRAND} to work for people who read with their ears, write with their voice, or need a piece explained more simply. Here's what's available today, and what writers can do to make their work easier to read.
+>teach Accessibility here means more than screen readers: you can listen instead of read, speak instead of type, pick a shorter or simpler version of a piece, and ask for a plain summary.
+>debate Built-in voices are free and private because they run on your device, but they vary a lot between browsers and systems. A hosted voice would sound the same everywhere, at the cost of sending text to a server.
+
+?teach Which reading mode would you pick if long text is tiring, and what does it leave out?
 
 ## Listen to any piece
 
@@ -915,6 +990,10 @@ If something on ${BRAND} doesn't work with the tools you use, please tell us thr
       tags: ["guide", "privacy", "security"],
       body: `
 Your writing is yours. This guide covers how to protect your account, how to take your work with you, and how to leave entirely. Everything here is in **Settings** in the studio.
+>teach Three ideas run through this guide: lock your account (two-factor), keep a copy of your work (export), and know how to leave (deletion).
+>debate Two-factor authentication is a trade-off: it makes a stolen password far less useful, but it ties sign-in to your authenticator app, so losing that device without a backup of the app can lock you out.
+
+?teach What do you need, besides your password, to sign in once two-factor authentication is on?
 
 ## Two-factor authentication
 
@@ -962,6 +1041,10 @@ We don't show ads and we don't sell your data. Optional cookies stay off unless 
       tags: ["guide", "import"],
       body: `
 If you already write somewhere else, you don't have to start from nothing. ${BRAND} can import your archive as drafts, which you can tidy up and publish when you're ready. Nothing is published automatically.
+>teach Importing copies your old posts in as drafts. Nothing goes live until you open each one and press Publish yourself.
+>debate Importing everything as drafts is the safe default, but it means a large archive needs a review pass before it's public. That's slower than a one-click republish, and deliberate: formatting rarely survives a move perfectly.
+
+?teach After an import, what has been published?
 
 Both import options are on the **Drafts** page in the studio.
 
@@ -1007,6 +1090,9 @@ Then publish. Only import writing you own or have the rights to; imported pieces
       tags: ["guide", "reference"],
       body: `
 A quick reference. On a Mac, use **Cmd** wherever it says **Ctrl**.
+>teach Start with just two: number keys 1 to 5 switch reading modes, and / in the composer opens the block menu. Learn the rest when you need them.
+
+?teach Which key opens the slash menu in the composer?
 
 ## Reading
 
@@ -1143,7 +1229,7 @@ async function main() {
       content_object_id: pieceId,
       order,
       ...b,
-      mode_visibility: MODES,
+      mode_visibility: b.mode_visibility ?? MODES,
       monetization_eligible: false,
       is_nsfw: false,
     }))

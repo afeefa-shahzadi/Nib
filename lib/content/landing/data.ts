@@ -101,7 +101,7 @@ export const EXCERPT = {
   title: `Welcome to ${BRAND}`,
   paragraphs: [
     `${BRAND} is a place to publish writing that can change shape for its reader. You write a piece once, as a sequence of blocks: paragraphs, claims, evidence, code, charts, exercises, diagrams.`,
-    "Readers then choose how they want to read it. Someone in a hurry can skim the headline claims. A specialist can switch to Expert and see every citation inline. A student can read the Teach version, with the scaffolding left in.",
+    "Readers then choose how they want to read it. Someone in a hurry can skim the headline claims. A specialist can switch to Expert for the precise detail and the evidence. A student can read the Teach version, with the scaffolding left in.",
   ],
   thesis: "One piece, several ways in.",
   skim: [
