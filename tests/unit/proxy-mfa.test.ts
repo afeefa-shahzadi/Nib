@@ -80,6 +80,23 @@ test("AAL1 API calls are refused", async () => {
   }
 })
 
+test("prefixes match whole path segments only", async () => {
+  user = { id: "u1" }
+  aal = { currentLevel: "aal1", nextLevel: "aal2" }
+  for (const path of ["/authors", "/apiary"]) {
+    const res = await proxy(req(path))
+    assert.notEqual(res.status, 401, path) // a page, not an API route
+    assert.equal(new URL(location(res)!).pathname, "/login/mfa", path)
+  }
+  user = null
+  aal = null
+  for (const path of ["/media", "/studios", "/notificationsx"]) {
+    assert.equal(location(await proxy(req(path))), null, `${path} is not protected`)
+  }
+  assert.equal(new URL(location(await proxy(req("/me")))!).pathname, "/login")
+  assert.equal(new URL(location(await proxy(req("/studio/drafts")))!).pathname, "/login")
+})
+
 test("webhooks and cron (no user session) are unaffected", async () => {
   user = null
   aal = null

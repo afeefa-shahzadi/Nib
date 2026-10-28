@@ -7,6 +7,8 @@ const PROTECTED_PREFIXES = ["/studio", "/me", "/notifications"]
 // routes answer 401 instead of a redirect.
 const MFA_PAGE = "/login/mfa"
 const API_PREFIXES = ["/api", "/auth"]
+// Whole segments only: "/api" covers /api and /api/x, not /apiary.
+const underPrefix = (path: string, p: string) => path === p || path.startsWith(p + "/")
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -37,7 +39,7 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   const pathname = request.nextUrl.pathname
-  const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p))
+  const isProtected = PROTECTED_PREFIXES.some((p) => underPrefix(pathname, p))
 
   if (isProtected && !user) {
     const loginUrl = request.nextUrl.clone()
@@ -60,7 +62,7 @@ export async function proxy(request: NextRequest) {
     // refuse every non-read method everywhere. The challenge page uses only
     // client-side auth calls.
     const isRead = request.method === "GET" || request.method === "HEAD"
-    if (pending && (!isRead || request.headers.has("next-action") || API_PREFIXES.some((p) => pathname.startsWith(p))))
+    if (pending && (!isRead || request.headers.has("next-action") || API_PREFIXES.some((p) => underPrefix(pathname, p))))
       return NextResponse.json({ error: "Two-factor authentication required" }, { status: 401 })
     if (pending && pathname !== MFA_PAGE) {
       const mfaUrl = request.nextUrl.clone()
