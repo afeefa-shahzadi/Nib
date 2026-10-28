@@ -1,21 +1,12 @@
 import { createClient } from "@supabase/supabase-js"
-import * as fs from "fs"
-import { assertLocalSupabase } from "./helpers"
+import { env } from "./helpers"
 
 async function setup() {
-  const dotenv = fs.readFileSync(".env.local", "utf-8")
-  const vars: Record<string, string> = {}
-  for (const line of dotenv.split("\n")) {
-    const match = line.match(/^([A-Z_]+)=(.+)$/)
-    if (match) vars[match[1]] = match[2].trim().replace(/['"]/g, "")
-  }
-
-  const sbUrl = vars.NEXT_PUBLIC_SUPABASE_URL
-  const sbKey = vars.SUPABASE_SECRET_KEY
-  assertLocalSupabase(sbUrl)
+  // env() reads .env.development.local / process.env only and asserts a local Supabase.
+  const { NEXT_PUBLIC_SUPABASE_URL: sbUrl, SUPABASE_SECRET_KEY: sbKey } = env()
 
   if (!sbUrl || !sbKey) {
-    console.error("Missing Supabase configuration in .env.local")
+    console.error("Missing Supabase configuration in .env.development.local")
     process.exit(1)
   }
 
