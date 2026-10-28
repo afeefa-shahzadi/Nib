@@ -334,7 +334,9 @@ export function ReaderActions({
       await saveFn({ data: { content_object_id: pieceId, collection_id } })
       setSavedState(true)
       setSaveOpen(false)
-      toast.success("Saved")
+      toast.success("Saved", {
+        action: { label: "View list", onClick: () => router.push(`/collections/${collection_id}`) },
+      })
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -351,7 +353,9 @@ export function ReaderActions({
       await saveFn({ data: { content_object_id: pieceId, collection_id } })
       setSavedState(true)
       setSaveOpen(false)
-      toast.success("Saved to new collection!")
+      toast.success("Saved to new collection!", {
+        action: { label: "View", onClick: () => router.push(`/collections/${collection_id}`) },
+      })
     } catch (e) {
       toast.error((e as Error).message)
     } finally {

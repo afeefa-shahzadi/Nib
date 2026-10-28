@@ -97,19 +97,27 @@ export function PieceNode({ data }: { data: Record<string, unknown> }) {
 
 export function BranchNode({ data }: { data: Record<string, unknown> }) {
   const b = data.branch as { branch_type?: string, type?: string, purpose?: string, summary?: string }
+  const href = data.href as string | null
+  const badge = (
+    <Badge
+      variant="outline"
+      className="border-green-500/30 bg-green-500/10 whitespace-nowrap text-green-600 shadow-sm hover:bg-green-500/20"
+    >
+      {b.branch_type || b.type || "Branch"}
+    </Badge>
+  )
   return (
     <>
       <Handle type="target" position={Position.Top} className="opacity-0" />
       <HoverCard>
         <HoverCardTrigger asChild>
-          <div className="cursor-pointer">
-            <Badge
-              variant="outline"
-              className="border-green-500/30 bg-green-500/10 whitespace-nowrap text-green-600 shadow-sm hover:bg-green-500/20"
-            >
-              {b.branch_type || b.type || "Branch"}
-            </Badge>
-          </div>
+          {href ? (
+            <Link href={href} className="cursor-pointer" aria-label={`Open ${b.branch_type || "branch"} branch`}>
+              {badge}
+            </Link>
+          ) : (
+            <div>{badge}</div>
+          )}
         </HoverCardTrigger>
         <HoverCardContent side="top" className="z-50 w-64 text-sm">
           <h4 className="font-semibold text-green-500 capitalize">

@@ -120,12 +120,18 @@ export function RelationshipGraph({
     })
 
     // Branch Nodes
+    // Branches have no page of their own; they're listed on the parent piece.
     branches.forEach((b) => {
+      const parent = pieces.find((p) => p.id === b.parent_object_id)
       nodes.push({
         id: b.id,
         type: "branchNode",
         position: { x: 0, y: 0 },
-        data: { branch: b, handle },
+        data: {
+          branch: b,
+          handle,
+          href: parent ? `/u/${parent.author?.handle || handle}/${parent.slug}#branches` : null,
+        },
       })
     })
 

@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { listPublicCollections } from "@/actions/monetization"
+import { listPublicCollections, myCollections } from "@/actions/monetization"
+import { supabase } from "@/lib/supabase/client"
 import { Library } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
@@ -10,10 +11,16 @@ import { CollectionRow } from "@/lib/types/content"
 export default function CollectionsPage() {
   const fn = listPublicCollections
   const [rows, setRows] = useState<CollectionRow[]>([])
+  const [mine, setMine] = useState<{ id: string; title: string; is_public: boolean }[]>([])
   useEffect(() => {
     fn()
       .then((res) => setRows(res as CollectionRow[]))
       .catch(() => {})
+    // Signed-in readers' own lists (incl. the private "Saved" list) — the only
+    // place to get back to what they saved.
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) myCollections().then(setMine).catch(() => {})
+    })
   }, [fn])
 
   return (
@@ -27,6 +34,29 @@ export default function CollectionsPage() {
           Hand-picked reading paths by curators across Mycelium.
         </p>
       </header>
+
+      {mine.length > 0 && (
+        <section className="mb-12" aria-labelledby="your-collections">
+          <h2 id="your-collections" className="mb-3 text-xs tracking-wider text-muted-foreground uppercase">
+            Your collections
+          </h2>
+          <ul className="flex flex-wrap gap-2">
+            {mine.map((c) => (
+              <li key={c.id}>
+                <Link
+                  href={`/collections/${c.id}`}
+                  className="surface inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors hover:border-border/60"
+                >
+                  {c.title}
+                  {!c.is_public && (
+                    <span className="text-xs text-muted-foreground">Private</span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">

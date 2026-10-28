@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // ---------- READER ACTIONS: save to collection ----------
@@ -110,10 +110,22 @@ export async function savePiece(args: { data?: any } = {}) {
         .maybeSingle()
       if (!collection || collection.curator_id !== context.userId)
         throw new Error("Not authorized")
-      await supabaseAdmin.from("collection_items").insert({
+      // No user write policy on collection_items (curator checked above): the
+      // cookie-bound client was silently denied, so every saved list was empty.
+      const svc = await createServiceRoleClient()
+      await svc
+        .from("collection_items")
+        .delete()
+        .eq("collection_id", data.collection_id)
+        .eq("content_object_id", data.content_object_id)
+      const { error: iErr } = await svc.from("collection_items").insert({
         collection_id: data.collection_id,
         content_object_id: data.content_object_id,
       })
+      if (iErr) {
+        console.error("[server]", iErr)
+        throw new Error("Request failed. Please try again.")
+      }
     }
     return { ok: true }
   }
@@ -142,11 +154,24 @@ export async function unsavePiece(args: { data?: any } = {}) {
     data: { content_object_id: string }
     context: ActionContext
   }) => {
+    const { data: rows } = await supabaseAdmin
+      .from("saves")
+      .select("collection_id")
+      .eq("user_id", context.userId)
+      .eq("content_object_id", data.content_object_id)
     await supabaseAdmin
       .from("saves")
       .delete()
       .eq("user_id", context.userId)
       .eq("content_object_id", data.content_object_id)
+    // Drop it from the lists it was saved into (all the caller's own).
+    const ids = (rows ?? []).map((r: { collection_id: string | null }) => r.collection_id).filter(Boolean)
+    if (ids.length > 0)
+      await (await createServiceRoleClient())
+        .from("collection_items")
+        .delete()
+        .in("collection_id", ids)
+        .eq("content_object_id", data.content_object_id)
     return { ok: true }
   }
   return await __handler({
