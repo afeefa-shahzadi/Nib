@@ -222,15 +222,24 @@ export async function restorePieceVersion(args: { data?: any } = {}) {
       .delete()
       .eq("content_object_id", version.piece_id)
 
+    // Return the inserted rows, not the snapshot: the snapshot carries the ids
+    // its blocks had back then, which the delete above just removed. A client
+    // that adopted those ids had its next autosave prune every restored block
+    // (saveBlocks deletes rows whose id isn't in the payload).
+    let restored: Record<string, unknown>[] = []
     if (insertRows.length > 0) {
-      const { error: bErr } = await context.supabase
+      const { data: inserted, error: bErr } = await context.supabase
         .from("blocks")
         .insert(insertRows)
+        .select("id, order, type, content, semantic_role, mode_visibility, monetization_eligible, is_nsfw")
 
       if (bErr) {
         console.error("[server]", bErr)
         throw new Error("Failed to restore blocks")
       }
+      restored = [...(inserted ?? [])].sort(
+        (a, b) => (a.order as number) - (b.order as number)
+      )
     }
 
     // Create a new version representing the reversion to preserve history
@@ -244,7 +253,7 @@ export async function restorePieceVersion(args: { data?: any } = {}) {
         blocks_snapshot: version.blocks_snapshot,
       })
 
-    return { ok: true, blocks: version.blocks_snapshot }
+    return { ok: true, blocks: restored }
   }
   return await __handler({
     data: args?.data as { version_id: string },

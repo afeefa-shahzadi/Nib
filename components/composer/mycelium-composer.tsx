@@ -560,13 +560,12 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const handleBlocksUpdated = useCallback(
     (snapshot: Record<string, unknown>[]) => {
-      // snapshot entries are encodeBlock-shaped DB rows (from a saved version).
-      // They must be run back through decodeBlock before entering the Yjs array:
-      // pushing the raw rows leaves blocks with no uid/kind/modeVisibility and
-      // the next render throws. Don't flush here either — the Yjs observer
-      // resyncs `blocks`/`blocksRef` asynchronously, so an immediate flush would
-      // persist the pre-restore blocks; the debounced autosave commits the
-      // restored state once the observer has run.
+      // snapshot entries are the block rows the restore just inserted (with
+      // their new ids). They must be run back through decodeBlock before
+      // entering the Yjs array: pushing the raw rows leaves blocks with no
+      // uid/kind/modeVisibility and the next render throws. The server already
+      // holds exactly this state, so adopt it as saved — a pending dirty set
+      // from before the restore would otherwise re-send stale blocks.
       const decoded = snapshot.map((b) =>
         decodeBlock(b as Parameters<typeof decodeBlock>[0])
       )
@@ -578,7 +577,9 @@ export function MyceliumComposer({ pieceId }: Props) {
           yBlocks.push([m])
         })
       }, STRUCTURAL_ORIGIN)
-      blocksDirty.current = true
+      lastSerialized.current = JSON.stringify(decoded.map(encodeBlock))
+      dirtyBlocksRef.current.clear()
+      blocksDirty.current = false
     },
     [yDoc, yBlocks]
   )
