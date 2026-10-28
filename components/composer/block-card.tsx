@@ -721,7 +721,7 @@ export const BlockCard = memo(function BlockCard({
       </div>
 
       {/* Number ribbon */}
-      <span className="absolute top-3 -left-6 text-[10px] text-muted-foreground/50 tabular-nums select-none">
+      <span className="absolute top-3 -left-6 text-[10px] text-muted-foreground tabular-nums select-none">
         {String(index + 1).padStart(2, "0")}
       </span>
     </div>

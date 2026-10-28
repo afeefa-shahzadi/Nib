@@ -85,6 +85,13 @@ export function useComposerTour(autoStart = true) {
           }
         }
       ],
+      // driver.js puts aria-haspopup/expanded on its role-less dummy anchor (axe: aria-allowed-attr).
+      onHighlighted: () => {
+        const d = document.getElementById("driver-dummy-element")
+        d?.removeAttribute("aria-expanded")
+        d?.removeAttribute("aria-haspopup")
+        d?.removeAttribute("aria-controls")
+      },
       onDestroyed: () => {
         // Mark as seen when the user closes or finishes the tour
         if (typeof window !== "undefined") {

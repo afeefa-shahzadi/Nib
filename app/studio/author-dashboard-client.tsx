@@ -111,7 +111,7 @@ export function AuthorDashboardClient({
           <Button variant="outline" asChild>
             <Link href="/studio/drafts">All pieces</Link>
           </Button>
-          <Button onClick={onNew} disabled={isCreating}>
+          <Button onClick={onNew} disabled={isCreating} aria-label="New piece">
             <Plus className="mr-0 sm:mr-2 size-4" />{" "}
             <span className="hidden sm:block">
               {isCreating ? "Creating..." : "New piece"}

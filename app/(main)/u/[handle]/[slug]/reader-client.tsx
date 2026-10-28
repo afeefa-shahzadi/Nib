@@ -12,17 +12,14 @@ import {
   type ReadingMode,
   type Block,
 } from "@/components/block-renderer"
-import { DebateRoom } from "@/components/debate-room"
 import { MentionHoverPortal } from "@/components/mention-hover-portal"
 import { HighlightBubble } from "@/components/reader/highlight-bubble"
 import { InlineThreadPopover } from "@/components/reader/inline-thread-popover"
 import { HighlightHoverTrash } from "@/components/reader/highlight-hover-trash"
-import { AnnotationDialog } from "@/components/reader/annotation-dialog"
 import { SponsoredBanner } from "@/components/sponsored-banner"
 import { PlatformBoostAd } from "@/components/reader/platform-boost-ad"
 import { ReaderActions } from "@/components/reader-actions"
 import { EmbeddedRepost } from "@/components/reader/embedded-repost"
-import { SubscribeModal } from "@/components/reader/subscribe-modal"
 import { ClapProvider } from "@/components/clap-button"
 import { SubscribeCard } from "@/components/reader/subscribe-card"
 import { PremiumTeaserOverlay } from "@/components/premium-teaser-overlay"
@@ -74,6 +71,12 @@ import { availableModes } from "@/lib/reader-variants"
 import { ReaderHeader } from "./components/reader-header"
 import { ReaderAside } from "./components/reader-aside"
 import { FootnotesSection } from "./components/footnotes-section"
+import dynamic from "next/dynamic"
+
+// Conditional UI: fetch on first use, not with the reader shell.
+const DebateRoom = dynamic(() => import("@/components/debate-room").then((m) => m.DebateRoom), { ssr: false })
+const AnnotationDialog = dynamic(() => import("@/components/reader/annotation-dialog").then((m) => m.AnnotationDialog), { ssr: false })
+const SubscribeModal = dynamic(() => import("@/components/reader/subscribe-modal").then((m) => m.SubscribeModal), { ssr: false })
 
 export function ReaderClient({
   piece,

@@ -269,7 +269,7 @@ function TierCard({ tier, onUpdate, onDelete }: TierCardProps) {
   return (
     <div className="surface flex flex-col rounded-md p-5">
       <div className="mb-2 flex items-start justify-between gap-2">
-        <h3 className="font-display text-xl text-foreground">{tier.name}</h3>
+        <h2 className="font-display text-xl text-foreground">{tier.name}</h2>
         <span className="font-display text-2xl text-primary">
           ₹{(tier.price_cents / 100).toFixed(0)}
         </span>

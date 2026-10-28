@@ -108,7 +108,7 @@ export function BlockBuilderDemo() {
                 className={`rounded-md border p-3 ${
                   modes[m.id]
                     ? "border-border bg-background/40"
-                    : "border-border/40 opacity-30"
+                    : "border-dashed border-border"
                 }`}
               >
                 <p className="mb-1 text-[10px] tracking-wider text-muted-foreground uppercase">

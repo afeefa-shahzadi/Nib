@@ -157,8 +157,9 @@ export default function EarningsPage() {
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <div className="max-w-40 flex-1">
-            <Label className="text-xs">Amount (₹)</Label>
+            <Label htmlFor="payout-amount" className="text-xs">Amount (₹)</Label>
             <Input
+              id="payout-amount"
               type="number"
               min={400}
               step={100}

@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { Fraunces, Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google"
 import { Toaster } from "@/components/ui/sonner"
 import { Providers } from "./providers"
-import { CookieConsent } from "@/components/cookie-consent"
+import { CookieConsentLazy } from "@/components/cookie-consent-lazy"
 import { ACCENT_SCRIPT } from "@/lib/accent"
 import "./globals.css"
 
@@ -23,12 +23,14 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--nf-mono",
   display: "swap",
+  preload: false,
 })
 
 const sourceSerif = Source_Serif_4({
   subsets: ["latin"],
   variable: "--nf-reading",
   display: "swap",
+  preload: false,
 })
 
 export const metadata: Metadata = {
@@ -65,7 +67,7 @@ export default function RootLayout({
       </head>
       <body>
         <Providers>{children}</Providers>
-        <CookieConsent />
+        <CookieConsentLazy />
         <Toaster richColors closeButton />
       </body>
     </html>

@@ -367,16 +367,18 @@ export default function SettingsPage() {
           </div>
           <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
             <div className="min-w-0">
-              <Label>Display name</Label>
+              <Label htmlFor="set-name">Display name</Label>
               <Input
+                id="set-name"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 required
               />
             </div>
             <div className="min-w-0">
-              <Label>Handle</Label>
+              <Label htmlFor="set-handle">Handle</Label>
               <Input
+                id="set-handle"
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
                 required
@@ -386,8 +388,9 @@ export default function SettingsPage() {
               </p>
             </div>
             <div className="min-w-0 md:col-span-2">
-              <Label>Date of Birth</Label>
+              <Label htmlFor="set-dob">Date of Birth</Label>
               <Input
+                id="set-dob"
                 value={dateOfBirth || "Not provided"}
                 disabled
                 className="bg-muted/50 text-muted-foreground"
@@ -399,8 +402,9 @@ export default function SettingsPage() {
           </div>
         </div>
         <div>
-          <Label>Bio</Label>
+          <Label htmlFor="set-bio">Bio</Label>
           <Textarea
+            id="set-bio"
             rows={3}
             value={bio}
             onChange={(e) => setBio(e.target.value)}
@@ -409,7 +413,7 @@ export default function SettingsPage() {
           <p className="mt-1 text-xs text-muted-foreground">{bio.length}/500</p>
         </div>
         <div>
-          <Label>Avatar</Label>
+          <Label htmlFor="set-avatar">Avatar</Label>
           <div className="flex items-center gap-2">
             <input
               ref={fileRef}
@@ -429,6 +433,7 @@ export default function SettingsPage() {
               {uploading ? "Uploading…" : "Upload image"}
             </Button>
             <Input
+              id="set-avatar"
               type="url"
               value={avatar}
               onChange={(e) => setAvatar(e.target.value)}
@@ -469,6 +474,9 @@ export default function SettingsPage() {
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={isCreator}
+            aria-label="Author mode"
             onClick={handleToggleAuthorMode}
             disabled={toggling}
             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:outline-none ${
@@ -485,7 +493,7 @@ export default function SettingsPage() {
         {isCreator && (
           <>
             <div className="border-t border-border pt-4">
-              <Label>AI Provider (BYOK)</Label>
+              <Label htmlFor="set-byok-provider">AI Provider (BYOK)</Label>
               <Select
                 value={byokProvider}
                 onValueChange={(val) => {
@@ -494,7 +502,7 @@ export default function SettingsPage() {
                   setIsCustomModel(false)
                 }}
               >
-                <SelectTrigger className="mt-1 w-full">
+                <SelectTrigger id="set-byok-provider" className="mt-1 w-full">
                   <SelectValue placeholder="Select a provider" />
                 </SelectTrigger>
                 <SelectContent>
@@ -508,8 +516,9 @@ export default function SettingsPage() {
 
               <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <Label>API Key</Label>
+                  <Label htmlFor="set-byok-key">API Key</Label>
                   <Input
+                    id="set-byok-key"
                     type="password"
                     value={byokApiKey}
                     onChange={(e) => setByokApiKey(e.target.value)}
@@ -534,7 +543,7 @@ export default function SettingsPage() {
                   )}
                 </div>
                 <div>
-                  <Label>Model Name</Label>
+                  <Label htmlFor="set-byok-model">Model Name</Label>
                   {!isCustomModel ? (
                     <Select
                       value={byokModel || "default"}
@@ -549,7 +558,7 @@ export default function SettingsPage() {
                         }
                       }}
                     >
-                      <SelectTrigger className="mt-1 w-full">
+                      <SelectTrigger id="set-byok-model" className="mt-1 w-full">
                         <SelectValue placeholder="Select a model" />
                       </SelectTrigger>
                       <SelectContent>
@@ -565,6 +574,7 @@ export default function SettingsPage() {
                   ) : (
                     <div className="mt-1 flex gap-2">
                       <Input
+                        id="set-byok-model"
                         value={byokModel}
                         onChange={(e) => setByokModel(e.target.value)}
                         placeholder="e.g. gpt-4o, claude-3-5-sonnet..."
@@ -702,6 +712,7 @@ export default function SettingsPage() {
             </p>
             <div className="flex gap-2">
               <Input
+                aria-label="Authentication code"
                 value={mfaCode}
                 onChange={(e) => setMfaCode(e.target.value)}
                 placeholder="123456"

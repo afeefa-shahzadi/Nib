@@ -53,7 +53,7 @@ export function ExerciseBlockEditor({ block, onUpdateContent }: Props) {
           value={type}
           onValueChange={(val) => onUpdateContent({ exerciseType: val as typeof type })}
         >
-          <SelectTrigger className="h-8 w-48 text-sm">
+          <SelectTrigger aria-label="Exercise type" className="h-8 w-48 text-sm">
             <SelectValue placeholder="Exercise Type" />
           </SelectTrigger>
           <SelectContent>

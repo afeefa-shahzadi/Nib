@@ -318,7 +318,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             value={activeFile?.lang || "typescript"}
             onValueChange={(val) => updateActiveFile({ lang: val })}
           >
-            <SelectTrigger className="h-6 w-14 sm:w-24 px-1.5 sm:px-3 border bg-transparent text-[11px] shadow-none focus:ring-1 overflow-hidden text-ellipsis whitespace-nowrap">
+            <SelectTrigger aria-label="Language" className="h-6 w-14 sm:w-24 px-1.5 sm:px-3 border bg-transparent text-[11px] shadow-none focus:ring-1 overflow-hidden text-ellipsis whitespace-nowrap">
               <SelectValue placeholder="Language">
                 <span className="sm:hidden">{langShortNames[(activeFile?.lang || "typescript").toLowerCase()] || activeFile?.lang || "TS"}</span>
                 <span className="hidden sm:inline">{langFullNames[(activeFile?.lang || "typescript").toLowerCase()] || activeFile?.lang || "TypeScript"}</span>

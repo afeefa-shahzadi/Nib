@@ -122,7 +122,7 @@ export function PayoutMethods({
           <div className="max-w-50">
             <Label className="text-xs">Type</Label>
             <Select value={type} onValueChange={(v) => setType(v as "bank_account" | "vpa")}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Payout method type">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -216,7 +216,7 @@ export function PayoutMethodPicker({
     <div className="min-w-50 flex-1">
       <Label className="text-xs">Pay to</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger>
+        <SelectTrigger aria-label="Pay to">
           <SelectValue placeholder="Choose a payout method" />
         </SelectTrigger>
         <SelectContent>

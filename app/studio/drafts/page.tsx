@@ -293,7 +293,7 @@ export default function DraftsPage() {
             {pieces.filter((p) => p.status === "published").length} published
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -599,6 +599,8 @@ export default function DraftsPage() {
             >
               <button
                 onClick={() => toggleSelect(piece.id)}
+                aria-label={selected.has(piece.id) ? `Deselect ${piece.title}` : `Select ${piece.title}`}
+                aria-pressed={selected.has(piece.id)}
                 className="shrink-0 text-muted-foreground hover:text-foreground"
               >
                 {selected.has(piece.id) ? (
@@ -626,7 +628,7 @@ export default function DraftsPage() {
                   {piece.published_at &&
                     ` · Published ${fmt(piece.published_at)}`}
                   {piece.slug && (
-                    <span className="ml-2 font-mono opacity-60">
+                    <span className="ml-2 font-mono">
                       /{piece.slug}
                     </span>
                   )}

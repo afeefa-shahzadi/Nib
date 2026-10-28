@@ -216,7 +216,7 @@ export default function StudioLayoutClient({
     <div className="flex h-full scrollbar-thumb-sidebar-accent scrollbar-track-sidebar flex-col bg-sidebar text-sidebar-foreground">
       {/* Branding */}
       <div className="flex shrink-0 flex-col gap-3 border-b border-sidebar-border px-6 py-4">
-        <Link href="/" aria-label="Nib home" className="group flex items-center gap-1.5">
+        <Link href="/" className="group flex items-center gap-1.5">
           <NibLogo />
           <span className="font-display text-lg leading-none tracking-tight text-muted-foreground">
             studio
@@ -260,9 +260,9 @@ export default function StudioLayoutClient({
         {groups.map((group, idx) => (
           <div key={idx} className="space-y-1">
             {group.title && (
-              <h3 className="mb-2 px-3 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+              <p className="mb-2 px-3 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                 {group.title}
-              </h3>
+              </p>
             )}
             <nav className="space-y-0.5">
               {group.links.map((link) => {
@@ -342,6 +342,7 @@ export default function StudioLayoutClient({
               onClick={signOut}
               className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               title="Sign Out"
+              aria-label="Sign out"
             >
               <LogOut className="size-4" />
             </button>
@@ -373,29 +374,30 @@ export default function StudioLayoutClient({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Header (Sticky top, only visible on small viewports) */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-background px-4 lg:hidden">
-          <Link href="/" aria-label="Nib home" className="group flex items-center gap-1.5">
+          <Link href="/" className="group flex items-center gap-1.5">
             <NibLogo />
           </Link>
 
           <div className="flex items-center gap-2">
-            <Link href="/studio/notifications">
-              <Button
-                variant="ghost"
-                className="relative cursor-pointer rounded-md p-2 text-foreground hover:bg-accent"
-              >
+            <Button
+              asChild
+              variant="ghost"
+              className="relative size-11 cursor-pointer rounded-md p-2 text-foreground hover:bg-accent"
+            >
+              <Link href="/studio/notifications" aria-label="Notifications">
                 <Bell className="size-5" />
                 {!!notificationsCount && (
                   <Badge
                     variant="default"
-                    className="absolute -right-1 -top-1 size-2 rounded-full bg-destructive"
+                    className="absolute top-2 right-2 size-2 rounded-full bg-destructive"
                   />
                 )}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
 
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <button className="cursor-pointer rounded-md p-2 text-foreground hover:bg-accent">
+                <button aria-label="Open menu" className="flex size-11 cursor-pointer items-center justify-center rounded-md text-foreground hover:bg-accent">
                   <Menu className="size-5" />
                 </button>
               </SheetTrigger>

@@ -1,6 +1,9 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
+  // Blocking (non-streamed) metadata for every UA: streamed <meta> lands in <body>, which
+  // Lighthouse and non-listed unfurlers (LinkedIn, WhatsApp, Discord) do not read.
+  htmlLimitedBots: /.*/,
   // Image optimization for common providers
   images: {
     // Local images: no query strings, except /blog/** where the seed appends ?v=<content hash>

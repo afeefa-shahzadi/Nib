@@ -259,7 +259,7 @@ export function ReaderAside({
       )}
 
       {showTipText && (
-        <p className="px-1 text-[11px] text-muted-foreground/70">
+        <p className="px-1 text-[11px] text-muted-foreground">
           Tip: press{" "}
           <kbd className="rounded bg-muted px-1 py-0.5 text-[10px]">1</kbd>–
           <kbd className="rounded bg-muted px-1 py-0.5 text-[10px]">5</kbd> to

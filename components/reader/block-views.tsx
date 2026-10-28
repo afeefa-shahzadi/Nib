@@ -1,4 +1,8 @@
 // Barrel re-export – import individual blocks from their own files.
+// CodeBlock (prism) and ChartBlock (recharts) are split out so pieces without them do not pay for them.
+import dynamic from "next/dynamic"
+export const CodeBlock = dynamic(() => import("./code-block").then((m) => m.CodeBlock))
+export const ChartBlock = dynamic(() => import("./chart-block").then((m) => m.ChartBlock))
 // This keeps block-renderer.tsx and all legacy imports working unchanged.
 
 export {
@@ -9,9 +13,7 @@ export {
   CalloutBlock,
   QuestionBlock,
 } from "./text-blocks"
-export { CodeBlock } from "./code-block"
 export { ImageBlock } from "./image-block"
-export { ChartBlock } from "./chart-block"
 export { ExerciseBlock } from "./exercise-block"
 export { EmbedBlock, AudioNoteBlock } from "./media-blocks"
 export { MermaidBlock } from "./mermaid-block"

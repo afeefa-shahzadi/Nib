@@ -187,7 +187,7 @@ function ClapView({
           if (e.detail === 0) bump()
           buttonProps.onClick?.(e)
         }}
-        aria-label={`Clap (you: ${mine}/50)`}
+        aria-label={`Clap ${formatCompactNumber(total)} (you: ${mine}/50)`}
         aria-disabled={disabled}
         title={disabled ? "You cannot applaud your own piece!" : `Clap (you: ${mine}/50)`}
         className={cn(

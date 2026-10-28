@@ -42,7 +42,7 @@ export default function Error({
           {/* Raw error.message can leak server internals; surface only the
               non-sensitive digest so support can correlate logs. */}
           {error.digest && (
-            <p className="text-xs text-muted-foreground/70">
+            <p className="text-xs text-muted-foreground">
               Error ID: <span className="font-mono">{error.digest}</span>
             </p>
           )}

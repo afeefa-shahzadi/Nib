@@ -155,7 +155,7 @@ export default function EarnPage() {
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
             <span>Showing amounts in</span>
             <CurrencySelector />
-            <span className="opacity-70">· paid out in INR via Razorpay</span>
+            <span>· paid out in INR via Razorpay</span>
           </div>
         </section>
 

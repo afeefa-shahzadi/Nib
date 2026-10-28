@@ -104,7 +104,7 @@ export function InspectorPane({
             onUpdate({ semanticRole: v === "__none__" ? null : v })
           }
         >
-          <SelectTrigger className="h-8 w-full rounded border border-border bg-background px-2 text-xs">
+          <SelectTrigger aria-label="Semantic role" className="h-8 w-full rounded border border-border bg-background px-2 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

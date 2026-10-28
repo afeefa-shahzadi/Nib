@@ -159,8 +159,8 @@
   --accent: oklch(0.27 0.02 190);
   --accent-foreground: oklch(0.96 0.005 80);
 
-  --destructive: oklch(0.62 0.18 25);
-  --destructive-foreground: oklch(0.98 0.005 80);
+  --destructive: oklch(0.64 0.18 25);
+  --destructive-foreground: oklch(0.16 0.01 60);
 
   --border: oklch(0.30 0.012 60);
   --rule: oklch(0.30 0.012 60);

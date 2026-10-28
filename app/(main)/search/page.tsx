@@ -89,7 +89,7 @@ function SearchPageContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<div className="min-h-screen" />}>
       <SearchPageContent />
     </Suspense>
   )

@@ -142,7 +142,7 @@ export function ComposerHeader({
           </Button>
         </div>
 
-        <span className="ml-1 hidden truncate text-[10px] uppercase tracking-widest text-muted-foreground/50 sm:inline">
+        <span className="ml-1 hidden truncate text-[10px] uppercase tracking-widest text-muted-foreground sm:inline">
           {status} · /{slug}
         </span>
       </div>

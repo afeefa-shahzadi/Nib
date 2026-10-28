@@ -288,7 +288,7 @@ function SignupPageContent() {
 
 export default function SignupPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<div className="min-h-screen" />}>
       <SignupPageContent />
     </Suspense>
   )
