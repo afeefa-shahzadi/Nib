@@ -83,6 +83,7 @@ type Props = {
 
 // 44px touch targets below lg; icon-only below sm.
 const ACTION = "h-11 min-w-11 px-2 text-muted-foreground hover:text-foreground sm:px-3 lg:h-9 lg:min-w-9"
+const LABEL = "hidden md:inline lg:hidden xl:inline" // only where the mode chips still fit beside them
 const ITEM = "min-h-11 w-full lg:min-h-9"
 
 // Per-role voice "tone" — rate (pace), pitch (intonation), trailing pause (ms)
@@ -451,6 +452,11 @@ export function ReaderActions({
   return (
     <>
       <div className="flex shrink-0 items-center sm:gap-1">
+        {speaking && (
+          <Button variant="ghost" onClick={toggleListen} aria-label="Stop listening" title="Stop listening" className={ACTION + " text-primary"}>
+            <Square />
+          </Button>
+        )}
         <ClapButton
           pieceId={pieceId}
           authed={authed}
@@ -461,22 +467,22 @@ export function ReaderActions({
         <Button
           variant="ghost"
           onClick={openSave}
-          aria-label={saved ? "Remove from saved" : "Save"}
+          aria-label={saved ? "Saved, remove from reading list" : "Save"}
           title={saved ? "Remove from saved" : "Save to reading list"}
           className={ACTION}
         >
           {saved ? <BookmarkCheck className="text-primary" /> : <Bookmark />}
-          <span className="hidden md:inline lg:hidden xl:inline">{saved ? "Saved" : "Save"}</span>
+          <span className={speaking ? "hidden" : LABEL}>{saved ? "Saved" : "Save"}</span>
         </Button>
         <Button variant="ghost" onClick={onShare} aria-label="Share this piece" title="Copy link to share" className={ACTION}>
           <Share2 />
-          <span className="hidden md:inline lg:hidden xl:inline">Share</span>
+          <span className={speaking ? "hidden" : LABEL}>Share</span>
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" aria-label="More actions" title="More actions" className={ACTION}>
               <MoreHorizontal />
-              <span className="hidden md:inline lg:hidden xl:inline">More</span>
+              <span className={speaking ? "hidden" : LABEL}>More</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
