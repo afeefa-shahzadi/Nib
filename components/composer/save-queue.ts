@@ -3,7 +3,9 @@
 // after the restore would prune every restored row. beginRestore() waits for
 // the save already in flight, drops anything still queued (generation bump),
 // and pauses new saves until endRestore().
-export function createSaveQueue() {
+// onResume runs when the restore ends, so edits made during it get saved
+// without waiting for the next keystroke.
+export function createSaveQueue(onResume?: () => void) {
   let chain: Promise<void> = Promise.resolve()
   let gen = 0
   let paused = false
@@ -25,6 +27,11 @@ export function createSaveQueue() {
     },
     endRestore() {
       paused = false
+      onResume?.()
+    },
+    /** Resolves once every save queued so far has settled. */
+    idle(): Promise<void> {
+      return chain
     },
   }
 }

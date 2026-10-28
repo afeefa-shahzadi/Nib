@@ -502,15 +502,20 @@ export function MyceliumComposer({ pieceId }: Props) {
   )
 
   // ---------- autosave ----------
-  const [saveQueue] = useState(createSaveQueue)
+  // Ending a restore flushes edits made while it ran (flushBlocks is defined
+  // below, hence the ref).
+  const flushBlocksRef = useRef<() => Promise<void>>(async () => {})
+  const [saveQueue] = useState(() => createSaveQueue(() => void flushBlocksRef.current()))
 
   // Fix #4: always-current ref so flushBlocks never reads stale closure blocks
   const blocksRef = useRef(blocks)
   useEffect(() => { blocksRef.current = blocks }, [blocks])
 
   const flushBlocks = useCallback(async () => {
-    // Paused while a version restore runs; blocksDirty stays set.
-    if (!blocksDirty.current || saveQueue.paused) return
+    // Paused while a version restore runs; blocksDirty stays set. Nothing new
+    // to send: still wait for a save in flight, so callers (schedule, publish,
+    // unmount) never outrun it.
+    if (!blocksDirty.current || saveQueue.paused) return saveQueue.idle()
     // Fix #4: read from ref so unmount flush always has the latest blocks
     const payload = blocksRef.current.map((b) => ({
       ...encodeBlock(b),
@@ -519,7 +524,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     const ser = JSON.stringify(blocksRef.current.map(encodeBlock))
     if (ser === lastSerialized.current) {
       blocksDirty.current = false
-      return
+      return saveQueue.idle()
     }
 
     if (!navigator.onLine) {
@@ -549,6 +554,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     // Fix #6: guard setSaving(false) with mountedRef
     await run.finally(() => { if (mountedRef.current) setSaving(false) })
   }, [pieceId, saveQueue])
+  useEffect(() => { flushBlocksRef.current = flushBlocks }, [flushBlocks])
 
   // Version restore fencing (see save-queue.ts): wait for the save in flight,
   // drop queued pre-restore saves, pause autosave until the restore returns.
