@@ -46,7 +46,7 @@ for (const [w, h] of [
     for (const hidden of [/Listen to this piece/, /^Responses$/, /Explain Like/, /^Repost$/, /^Report this piece$/]) {
       await expect(bar(page).getByRole("button", { name: hidden })).toHaveCount(0)
     }
-    if (w < 640) {
+    if (w < 768) {
       // Phones: one compact mode menu, no chips.
       await expect(bar(page).getByRole("button", { name: "Reading mode: standard" })).toBeVisible()
       await expect(bar(page).getByRole("radiogroup", { name: "Reading mode" })).toBeHidden()
@@ -59,7 +59,12 @@ for (const [w, h] of [
       const el = document.querySelector("article > .hairline-b") as HTMLElement
       const r = el.getBoundingClientRect()
       const kids = [...el.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().width > 0)
-      const tops = new Set(kids.map((b) => Math.round(b.getBoundingClientRect().top)))
+      // One row: every control's vertical centre within 4px of the first one's.
+      const centres = kids.map((b) => {
+        const k = b.getBoundingClientRect()
+        return k.top + k.height / 2
+      })
+      const offRow = centres.filter((c) => Math.abs(c - centres[0]) > 4).length
       // Every visible control must sit fully inside its scroll container (or the viewport): nothing cut off.
       const clipped = [...el.querySelectorAll("a, button, [role=radio]")]
         .filter((b) => b.getBoundingClientRect().width > 0)
@@ -84,13 +89,13 @@ for (const [w, h] of [
       return {
         overlaps,
         pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
-        rows: tops.size,
+        offRow,
         clipped,
         barRight: r.right,
       }
     })
     expect(m.pageOverflow).toBeLessThanOrEqual(0)
-    expect(m.rows).toBe(1)
+    expect(m.offRow).toBe(0)
     expect(m.overlaps).toBe(0)
     expect(m.clipped).toEqual([])
 
@@ -159,6 +164,53 @@ test("at 375px the mode menu picks a mode", async ({ page }) => {
   await expect(bar(page).getByRole("button", { name: "Reading mode: debate" })).toBeVisible()
 })
 
+test("at 640px phones still get the mode menu (chips start at md)", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 900 })
+  await suppressSubscribeModal(page)
+  await page.goto(PIECE)
+  await dismissCookies(page)
+  await expect(bar(page).getByRole("button", { name: "Reading mode: standard" })).toBeVisible()
+  await expect(bar(page).getByRole("radiogroup", { name: "Reading mode" })).toBeHidden()
+})
+
+test("Listen from More shows a Stop button in the bar that stops playback", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.emulateMedia({ colorScheme: "dark" })
+  await suppressSubscribeModal(page)
+  // Stub speech: speak() records and never ends; cancel() counts.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __spoken: string[]; __cancels: number }
+    w.__spoken = []
+    w.__cancels = 0
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        speak: (u: SpeechSynthesisUtterance) => w.__spoken.push(u.text),
+        cancel: () => w.__cancels++,
+        getVoices: () => [],
+        onvoiceschanged: null,
+      },
+    })
+  })
+  await page.goto(PIECE)
+  await dismissCookies(page)
+  const stop = bar(page).getByRole("button", { name: "Stop listening" })
+  await expect(stop).toHaveCount(0)
+  await bar(page).getByRole("button", { name: "More actions" }).click()
+  await page.getByRole("menu").getByRole("menuitem", { name: /^Listen$/ }).click()
+  await expect(stop).toBeVisible()
+  expect((await stop.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBeGreaterThan(0)
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: `${SHOTS}/reader-375x812-dark-listening.png` })
+  const cancelsBefore = await page.evaluate(() => (window as unknown as { __cancels: number }).__cancels)
+  await stop.click()
+  await expect(stop).toHaveCount(0)
+  expect(await page.evaluate(() => (window as unknown as { __cancels: number }).__cancels)).toBeGreaterThan(cancelsBefore)
+  await bar(page).getByRole("button", { name: "More actions" }).click()
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: /^Listen$/ })).toBeVisible()
+})
+
 test("at 768px the segmented control switches mode", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 })
   await suppressSubscribeModal(page)
@@ -188,13 +240,21 @@ test("More menu actions still work for a signed-in reader", async ({ page }) => 
     const more = bar(page).getByRole("button", { name: "More actions" })
     const item = (name: RegExp) => page.getByRole("menu").getByRole("menuitem", { name })
 
-    // Clap lives in the bar and counts.
+    // Clap lives in the bar, counts, and persists across a reload.
     const clap = bar(page).getByRole("button", { name: /^Clap/ })
     await page.waitForLoadState("networkidle") // clap totals loaded
     const before = Number(await clap.innerText())
     await clap.click()
     await expect(clap).toHaveAttribute("aria-label", /you: 1\/50/)
     await expect(clap).toHaveText(String(before + 1))
+    await page.waitForTimeout(1000) // debounced save
+    await page.reload()
+    await expect(clap).toHaveAttribute("aria-label", /you: 1\/50/, { timeout: 15_000 })
+
+    // Save: the accessible name contains the visible text in both states.
+    await bar(page).getByRole("button", { name: "Save", exact: true }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click()
+    await expect(bar(page).getByRole("button", { name: "Saved, remove from reading list" })).toBeVisible()
 
     for (const [name, dialog] of [
       [/Listen settings/, /Listen settings/],
@@ -213,9 +273,54 @@ test("More menu actions still work for a signed-in reader", async ({ page }) => 
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
     await bar(page).getByRole("button", { name: /^Share/ }).click()
     await expect(page.getByText("Link copied")).toBeVisible()
+
+    // lg+: the bar and the aside Applause card share one clap state.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.waitForLoadState("networkidle")
+    await clap.click()
+    await expect(page.getByRole("button", { name: /you: 2\/50/ })).toHaveCount(2)
+
+    // A clap flushed on blur that fails to save is surfaced, not swallowed.
+    await page.route("**/u/creator_demo/**", (r) =>
+      r.request().method() === "POST" && r.request().headers()["next-action"] ? r.abort() : r.continue()
+    )
+    await clap.click()
+    await page.keyboard.press("Tab") // blur before the 450ms debounce
+    await expect(page.locator("[data-sonner-toast][data-type=error]")).toBeVisible({ timeout: 5000 })
+    await page.unroute("**/u/creator_demo/**")
   } finally {
     const db = admin()
+    await db.from("collections").delete().eq("curator_id", id)
     await db.from("piece_claps").delete().eq("user_id", id)
+    await db.from("profiles").delete().eq("id", id)
+    await db.auth.admin.deleteUser(id)
+  }
+})
+
+test("subscribe modal re-checks the session before opening", async ({ page, context }) => {
+  test.setTimeout(90_000)
+  const email = `chrome_sub_${Date.now()}@example.com`
+  const password = `T-${randomUUID()}`
+  const id = await createTestUser(email, password)
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(PIECE) // guest: the scroll listener is armed
+    await dismissCookies(page)
+    await page.waitForLoadState("networkidle")
+    // Sign in from another tab of the same browser session.
+    const other = await context.newPage()
+    await other.goto("/login")
+    await fillLogin(other, email, password)
+    await other.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20_000 })
+    await other.close()
+    await page.evaluate(() => {
+      const a = document.querySelector("article")!
+      window.scrollTo(0, a.getBoundingClientRect().top + window.scrollY + a.offsetHeight * 0.7 - window.innerHeight)
+    })
+    await page.waitForTimeout(2000)
+    await expect(page.getByRole("dialog", { name: /Subscribe to/ })).toHaveCount(0)
+  } finally {
+    const db = admin()
     await db.from("profiles").delete().eq("id", id)
     await db.auth.admin.deleteUser(id)
   }
