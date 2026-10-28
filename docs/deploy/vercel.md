@@ -45,8 +45,27 @@ missing var that `lib/env-check.ts` checks (the Supabase vars, site/app URLs,
 
 ## 3. Crons
 
-`vercel.json` defines three crons (`publish`, `reader-pool`, `reconcile`).
-Vercel sends `CRON_SECRET` as a Bearer token; without it the routes return 500.
+`vercel.json` holds only daily-safe crons (`reader-pool`, `reconcile`), since
+Vercel Hobby rejects anything more frequent. Vercel sends `CRON_SECRET` as a
+Bearer token; without it the routes return 500.
+
+The frequent jobs run from Supabase `pg_cron` + `pg_net` (migration
+`20261028130100_pg_cron_jobs.sql`): `publish` every 5 minutes and
+`email-outbox` hourly (sends mail queued when the SMTP daily limit was hit).
+One-time setup in the Supabase dashboard:
+
+1. Database → Extensions: enable `pg_cron` and `pg_net`, then re-run that
+   migration (or `supabase db push`) if they weren't enabled when it ran.
+2. SQL editor, set the Vault secrets the jobs read:
+
+   ```sql
+   select vault.create_secret('<same value as CRON_SECRET>', 'cron_secret');
+   select vault.create_secret('https://your-app.vercel.app', 'app_url');
+   ```
+
+3. Check: `select * from cron.job;` lists `publish-scheduled` and
+   `email-outbox`; `select * from net._http_response order by id desc limit 5;`
+   shows 200s.
 
 ## 4. Before launch
 
