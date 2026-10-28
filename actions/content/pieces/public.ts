@@ -183,7 +183,7 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
 
       // The original may since have gone private, archived or draft: only
       // show it when this viewer could open it directly.
-      if (op && isPieceViewable(op, viewerId)) {
+      if (op && (await isPieceViewable(op, viewerId))) {
         originalPiece = op
         const [{ data: oa }, { data: ob }] = await Promise.all([
           supabaseAdmin

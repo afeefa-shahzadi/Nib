@@ -131,3 +131,29 @@ test("recordTelemetry only checks for published pieces", async () => {
   await tele.recordTelemetry({ data: { piece_id: "p1", event: "view" } })
   assert.deepEqual(seen[0], [["id", "p1"], ["status", "published"]])
 })
+
+const memberPiece = { id: "m1", status: "published", visibility: "member", author_id: "author" }
+const memberFake = (isMember: boolean) =>
+  makeFakeClient((ctx): any => {
+    if (ctx.table === "content_objects") return { data: memberPiece }
+    if (ctx.table === "memberships") return { data: isMember ? [{ id: "x" }] : [] }
+    if (ctx.table === "purchases") return { data: [] }
+    if (ctx.table === "piece_responses") return { data: [{ id: "c1", user_id: "w" }] }
+    return { data: [] }
+  }, "reader")
+
+test("members-only piece is viewable to everyone during the free launch", async () => {
+  delete process.env.LAUNCH_FREE
+  fake = memberFake(false)
+  const rows: any = await comments.listComments({ data: { piece_id: "m1" } })
+  assert.equal(rows.length, 1)
+})
+
+test("members-only piece needs membership when launch is off", async () => {
+  process.env.LAUNCH_FREE = "0"
+  fake = memberFake(false)
+  assert.deepEqual(await comments.listComments({ data: { piece_id: "m1" } }), [])
+  fake = memberFake(true)
+  const rows: any = await comments.listComments({ data: { piece_id: "m1" } })
+  assert.equal(rows.length, 1)
+})

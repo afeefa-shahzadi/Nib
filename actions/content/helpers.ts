@@ -19,14 +19,20 @@ export async function tryGetViewerId(): Promise<string | null> {
 }
 
 // A piece is viewable when it is published and public, or the viewer wrote it.
+// Published members-only pieces count for members (open to all during launch).
 // Admin-client reads bypass RLS, so every reader-facing path checks this.
-export function isPieceViewable(
+export async function isPieceViewable(
   piece: { status: string | null; visibility: string | null; author_id: string } | null,
   viewerId: string | null | undefined
-): boolean {
+): Promise<boolean> {
   if (!piece) return false
   if (viewerId && piece.author_id === viewerId) return true
-  return piece.status === "published" && piece.visibility === "public"
+  if (piece.status !== "published") return false
+  if (piece.visibility === "public") return true
+  return (
+    piece.visibility === "member" &&
+    (await viewerHasAuthorAccess(viewerId ?? null, piece.author_id))
+  )
 }
 
 // Loads a piece's access fields and returns it only if the viewer may see it.
@@ -40,7 +46,7 @@ export async function getViewablePiece(
     .select("id, status, visibility, author_id")
     .eq("id", pieceId)
     .maybeSingle()
-  return isPieceViewable(data, viewerId) ? data : null
+  return (await isPieceViewable(data, viewerId)) ? data : null
 }
 
 // Blanks monetization-gated block content when the viewer lacks access.
