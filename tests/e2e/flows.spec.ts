@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test"
 import { randomUUID } from "crypto"
-import { admin, env, fillLogin, createTestUser } from "./helpers"
+import { admin, fillLogin, createTestUser } from "./helpers"
+import { TEST_BYOK_KEY } from "./constants"
 
 const PASSWORD = "TestPassword123!"
 const created: string[] = [] // user ids to clean up
@@ -14,7 +15,8 @@ async function dismissTour(page: Page) {
   }
 }
 
-const MAILPIT = "http://127.0.0.1:54324/api/v1"
+const MAILPIT = "http://127.0.0.1:54324/api/v1" // local Mailpit only; never a remote host
+if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(MAILPIT)) throw new Error("Mailpit URL must be local")
 
 // Local Supabase requires email confirmation: read the link from Mailpit.
 async function confirmLink(email: string): Promise<string> {
@@ -51,7 +53,11 @@ async function signUp(page: Page, tag: string) {
   const err = page.locator("[data-sonner-toast][data-type=error]")
   await expect(sent.or(err)).toBeVisible({ timeout: 30_000 })
   // supabase/config.toml caps local confirmation emails (auth.rate_limit.email_sent).
-  if (await err.isVisible()) test.skip(true, `signup blocked: ${await err.first().textContent()}`)
+  if (await err.isVisible()) {
+    const msg = `signup blocked: ${await err.first().textContent()}`
+    if (process.env.CI) throw new Error(msg)
+    test.skip(true, msg)
+  }
   const { data: users } = await admin().auth.admin.listUsers({ perPage: 200 })
   const u = users.users.find((x) => x.email === email)!
   expect(u).toBeTruthy()
@@ -81,14 +87,22 @@ test.afterAll(async () => {
     await db.from("piece_crdt").delete().eq("piece_id", id)
     await db.from("content_objects").delete().eq("id", id)
   }
-  for (const id of created) {
+  // Sweep by email too: covers users whose id was never recorded (signup failed midway).
+  const { data: all } = await db.auth.admin.listUsers({ perPage: 1000 })
+  const ids = new Set([...created, ...all.users.filter((u) => u.email?.startsWith("e2e+") && u.email.endsWith("@example.com")).map((u) => u.id)])
+  for (const id of ids) {
     const { data: orgs } = await db.from("organizations").select("id").eq("owner_id", id)
     for (const o of orgs ?? []) {
       await db.from("organization_members").delete().eq("organization_id", o.id)
       await db.from("organizations").delete().eq("id", o.id)
     }
+    const { data: cos } = await db.from("content_objects").select("id").eq("author_id", id)
+    for (const c of cos ?? []) {
+      await db.from("blocks").delete().eq("content_object_id", c.id)
+      await db.from("piece_crdt").delete().eq("piece_id", c.id)
+      await db.from("content_objects").delete().eq("id", c.id)
+    }
     await db.from("tiers").delete().eq("author_id", id)
-    await db.from("content_objects").delete().eq("author_id", id)
     await db.from("user_roles").delete().eq("user_id", id)
     await db.auth.admin.deleteUser(id)
     await db.from("profiles").delete().eq("id", id)
@@ -203,6 +217,36 @@ test.describe("anon reads paid block", () => {
   })
 })
 
-test("BYOK save works", async () => {
-  test.skip(!env().BYOK_ENCRYPTION_KEY && !process.env.BYOK_ENCRYPTION_KEY, "BYOK_ENCRYPTION_KEY not set in .env.development.local")
+test("BYOK save works", async ({ page }) => {
+  test.setTimeout(90_000)
+  const email = `e2e+byok${Date.now()}@example.com`
+  const id = await createTestUser(email, PASSWORD)
+  created.push(id)
+  await page.goto("/login")
+  await fillLogin(page, email, PASSWORD)
+  await page.waitForURL(/\/feed|\/studio/, { timeout: 30_000 })
+  await enableAuthorMode(page) // BYOK fields only render in author mode
+  const key = page.locator("#set-byok-key")
+  await expect(key).toBeVisible({ timeout: 20_000 })
+  await expect(async () => {
+    await key.fill(TEST_BYOK_KEY.plain)
+    await expect(key).toHaveValue(TEST_BYOK_KEY.plain, { timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await page.getByRole("button", { name: "Save profile" }).click()
+  const toast = page.locator("[data-sonner-toast]").first()
+  await expect(toast).toBeVisible({ timeout: 20_000 })
+  const text = (await toast.textContent()) ?? ""
+  if (/not configured|BYOK_ENCRYPTION_KEY/i.test(text)) {
+    // A reused dev server doesn't get playwright.config webServer.env.
+    const msg = `server lacks BYOK_ENCRYPTION_KEY (${text}); restart the dev server with it set`
+    if (process.env.CI) throw new Error(msg)
+    test.skip(true, msg)
+  }
+  await expect(toast).toContainText("Profile updated")
+
+  const { data: row } = await admin().from("profiles").select("*").eq("id", id).single()
+  expect(row!.byok_api_key).toMatch(/^enc:v1:/)
+  expect(JSON.stringify(row)).not.toContain(TEST_BYOK_KEY.plain)
+  await expect(page.getByText(TEST_BYOK_KEY.plain)).toHaveCount(0)
+  expect(await page.content()).not.toContain(TEST_BYOK_KEY.plain)
 })

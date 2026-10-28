@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test"
+import { TEST_BYOK_KEY } from "./tests/e2e/constants"
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -31,6 +32,7 @@ export default defineConfig({
     command: process.env.CI ? "pnpm start" : "pnpm dev",
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
+    env: { BYOK_ENCRYPTION_KEY: TEST_BYOK_KEY.encryptionKey },
     timeout: 120_000,
   },
 })
