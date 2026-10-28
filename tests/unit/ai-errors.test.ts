@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, before, mock } from "node:test"
 import assert from "node:assert/strict"
 import { makeFakeClient } from "./fake-supabase"
