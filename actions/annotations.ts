@@ -2,6 +2,7 @@
 "use server"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { getViewablePiece } from "@/actions/content/helpers"
 
 export async function listBlockAnnotations(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
@@ -64,6 +65,15 @@ export async function createBlockAnnotation(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     if (!context.userId) throw new Error("Unauthorized")
+    if (!(await getViewablePiece(supabaseAdmin, data.content_object_id, context.userId)))
+      throw new Error("Piece not found")
+    const { data: block } = await supabaseAdmin
+      .from("blocks")
+      .select("content_object_id")
+      .eq("id", data.block_id)
+      .maybeSingle()
+    if (!block || block.content_object_id !== data.content_object_id)
+      throw new Error("Block not found")
     const { data: row, error } = await context.supabase
       .from("block_annotations")
       .insert({
