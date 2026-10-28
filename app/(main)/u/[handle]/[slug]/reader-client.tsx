@@ -449,9 +449,8 @@ export function ReaderClient({
           {/* Sticky mode bar */}
           <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
             <div className="hairline-b sticky top-16 z-20 -mx-3 mt-10 flex items-center gap-2 bg-background/85 px-3 py-1 backdrop-blur">
-              {/* Scrolls inside itself when the modes don't fit (phones); never the page. */}
-              {/* Phones: one compact control instead of chips that would be cut off. */}
-              <div className="min-w-0 flex-1 sm:hidden">
+              {/* Below md: one compact control instead of chips that would be cut off. */}
+              <div className="min-w-0 flex-1 md:hidden">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -478,13 +477,14 @@ export function ReaderClient({
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
+              {/* md+: segmented chips; if they ever don't fit they scroll inside themselves, never the page. */}
               <ToggleGroup
                 ref={modeGroupRef}
                 type="single"
                 value={mode}
                 onValueChange={(v) => v && setMode(v as ReadingMode)}
                 aria-label="Reading mode"
-                className="hidden min-w-0 flex-1 justify-start overflow-x-auto [scrollbar-width:none] sm:flex max-lg:[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] [&::-webkit-scrollbar]:hidden"
+                className="hidden min-w-0 flex-1 justify-start overflow-x-auto [scrollbar-width:none] md:flex max-lg:[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] [&::-webkit-scrollbar]:hidden"
               >
                 {MODES.map((m, i) => (
                   <ToggleGroupItem
