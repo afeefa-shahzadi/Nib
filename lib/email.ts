@@ -2,7 +2,7 @@ import nodemailer from "nodemailer"
 import { sendBulkDispatch } from "@/lib/newsletter-send"
 
 // Lazily initialized transporter: real SMTP when SMTP_HOST is set,
-// Ethereal test account otherwise (dev/preview).
+// Ethereal test account in dev, null in production (callers skip + warn).
 let transporter: nodemailer.Transporter | null = null
 
 export async function getTransporter() {
@@ -20,6 +20,8 @@ export async function getTransporter() {
     })
     return transporter
   }
+
+  if (process.env.NODE_ENV === "production") return null
 
   const testAccount = await nodemailer.createTestAccount()
   transporter = nodemailer.createTransport({
@@ -51,6 +53,10 @@ export async function sendEmail(
 ) {
   try {
     const t = await getTransporter()
+    if (!t) {
+      console.warn("[email] SMTP_HOST not set; skipping send")
+      return { ok: false, error: "smtp_not_configured" }
+    }
     const info = await t.sendMail({
       from: from ?? `"Mycelium" <${EMAIL_FROM}>`,
       to,
@@ -117,6 +123,10 @@ export async function sendPublishEmail({
 
   try {
     const t = await getTransporter()
+    if (!t) {
+      console.warn("[email] SMTP_HOST not set; skipping publish emails")
+      return
+    }
     const { sent } = await sendBulkDispatch({
       transporter: t,
       from: `"${authorName} on Mycelium" <${EMAIL_FROM}>`,
@@ -148,6 +158,10 @@ export async function sendSubscriptionEmail({
 
   try {
     const t = await getTransporter()
+    if (!t) {
+      console.warn("[email] SMTP_HOST not set; skipping subscription email")
+      return
+    }
 
     const authorUrl = `${APP_URL}/u/${authorHandle}`
 

@@ -91,6 +91,10 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
 
   const { getTransporter } = await import("@/lib/email")
   const transporter = await getTransporter()
+  if (!transporter) {
+    console.warn("[email] SMTP_HOST not set; newsletter not sent")
+    return { success: false, error: "Email sending is not configured." }
+  }
   const from = `"${authorName} on Mycelium" <${process.env.EMAIL_FROM ?? "noreply@mycelium.com"}>`
 
   // One personalized email per recipient so each carries its own working

@@ -17,9 +17,12 @@ function getKey(): Buffer | null {
 
 export function encryptSecret(plain: string): string {
   const key = getKey()
-  // ponytail: dev fallback stores plaintext when no key is configured.
-  // Production MUST set BYOK_ENCRYPTION_KEY.
-  if (!key) return plain
+  // Dev keeps a plaintext fallback; production fails closed.
+  if (!key) {
+    if (process.env.NODE_ENV === "production")
+      throw new Error("BYOK_ENCRYPTION_KEY is not configured")
+    return plain
+  }
   const iv = randomBytes(12)
   const cipher = createCipheriv("aes-256-gcm", key, iv)
   const ct = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()])

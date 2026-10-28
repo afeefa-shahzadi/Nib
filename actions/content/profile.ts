@@ -121,9 +121,14 @@ export async function updateMyProfile(args: { data?: any } = {}) {
 
     // Encrypt the BYOK key at rest. Empty string / null clears it.
     if (patch.byok_api_key !== undefined) {
-      patch.byok_api_key = patch.byok_api_key
-        ? encryptSecret(patch.byok_api_key as string)
-        : null
+      try {
+        patch.byok_api_key = patch.byok_api_key
+          ? encryptSecret(patch.byok_api_key as string)
+          : null
+      } catch (e) {
+        console.error("[server]", e)
+        return { error: "AI key storage is not configured. Contact support." }
+      }
     }
 
     const { error } = await context.supabase
