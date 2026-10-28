@@ -164,11 +164,15 @@ export async function unsavePiece(args: { data?: any } = {}) {
       .select("collection_id")
       .eq("user_id", context.userId)
       .eq("content_object_id", data.content_object_id)
-    await supabaseAdmin
+    const { error: sErr } = await supabaseAdmin
       .from("saves")
       .delete()
       .eq("user_id", context.userId)
       .eq("content_object_id", data.content_object_id)
+    if (sErr) {
+      console.error("[server]", sErr)
+      throw new Error("Couldn't remove it from your saved list. Please try again.")
+    }
     // Drop it from the lists it was saved into — but only lists the caller
     // curates: this runs as the service role, so saves.collection_id alone
     // must not be trusted.

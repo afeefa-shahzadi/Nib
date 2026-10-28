@@ -51,6 +51,20 @@ test("unsavePiece removes the piece from the caller's own lists and surfaces err
   assert.ok(currentFake.calls.find((c) => c.table === "collection_items" && c.op === "delete"))
 })
 
+test("unsavePiece surfaces a failed saves delete", async () => {
+  mock.method(console, "error", () => {})
+  currentFake = fake((ctx) => {
+    if (ctx.table === "saves" && ctx.op === "delete") return { error: { message: "boom" } }
+    if (ctx.table === "collections" && ctx.op === "select") return { data: [{ id: "mine" }] }
+  })
+  await assert.rejects(col.unsavePiece({ data: { content_object_id: "p1" } }))
+  assert.equal(
+    currentFake.calls.find((c) => c.table === "collection_items" && c.op === "delete"),
+    undefined,
+    "don't drop list items when the unsave itself failed"
+  )
+})
+
 test("savePiece into someone else's collection writes nothing", async () => {
   currentFake = fake()
   await assert.rejects(
