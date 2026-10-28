@@ -64,6 +64,7 @@ export function ClapButton({
   const persist = (n: number) => {
     if (saveRef.current) clearTimeout(saveRef.current)
     saveRef.current = setTimeout(async () => {
+      saveRef.current = null
       if (n === lastSaved.current) return
       try {
         await save({ data: { piece_id: pieceId, count: n } })
@@ -93,6 +94,20 @@ export function ClapButton({
     persist(next)
   }
 
+  // Save a debounced clap now (unmount, blur) instead of dropping it.
+  const flushPending = () => {
+    if (!saveRef.current) return
+    clearTimeout(saveRef.current)
+    saveRef.current = null
+    const n = mineRef.current
+    if (n === lastSaved.current) return
+    save({ data: { piece_id: pieceId, count: n } })
+      .then(() => {
+        lastSaved.current = n
+      })
+      .catch(() => {})
+  }
+
   const startHold = () => {
     bump()
     setHolding(true)
@@ -116,12 +131,7 @@ export function ClapButton({
     () => () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current)
       if (holdRef.current) clearInterval(holdRef.current)
-      if (saveRef.current) {
-        // Unmounting (e.g. the menu holding the button closed): flush instead of dropping.
-        clearTimeout(saveRef.current)
-        if (mineRef.current !== lastSaved.current)
-          save({ data: { piece_id: pieceId, count: mineRef.current } }).catch(() => {})
-      }
+      flushPending()
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
@@ -139,6 +149,10 @@ export function ClapButton({
           startHold()
         }}
         onTouchEnd={stopHold}
+        onBlur={(e) => {
+          flushPending()
+          buttonProps.onBlur?.(e)
+        }}
         onClick={(e) => {
           // Keyboard activation (mouse/touch already clapped on press).
           if (e.detail === 0) bump()
@@ -148,20 +162,15 @@ export function ClapButton({
         aria-disabled={disabled}
         title={disabled ? "You cannot applaud your own piece!" : `Clap (you: ${mine}/50)`}
         className={cn(
-          "relative inline-flex items-center gap-2 select-none",
+          "relative inline-flex items-center gap-1.5 select-none",
+          buttonProps.className,
           mine > 0 && "text-primary",
           holding && "scale-95",
-          disabled && "opacity-50 cursor-not-allowed",
-          buttonProps.className
+          disabled && "opacity-50 cursor-not-allowed"
         )}
       >
         <Hand className="size-4" />
-        Clap
-        {total > 0 && (
-          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-            {formatCompactNumber(total)}
-          </span>
-        )}
+        <span className="tabular-nums">{formatCompactNumber(total)}</span>
       </button>
     )
   }

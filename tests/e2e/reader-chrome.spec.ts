@@ -6,7 +6,7 @@ import { admin, fillLogin, createTestUser } from "./helpers"
 // Task 18: reader action bar + subscribe modal.
 const PIECE = "/u/creator_demo/the-shape-of-attention"
 const SHOTS = ".superpowers/sdd/2026-10-28-free-launch/shots/task-18"
-const MORE_ITEMS = [/^Listen$/, /Listen settings/, /Responses/, /ELI5/, /Repost/, /Clap/, /Report/]
+const MORE_ITEMS = [/^Listen$/, /Listen settings/, /Responses/, /ELI5/, /Repost/, /Report/]
 
 // Keep the subscribe modal out of layout tests: mark it as already shown this session.
 async function suppressSubscribeModal(page: Page) {
@@ -25,7 +25,9 @@ const bar = (page: Page) => page.locator("article > .hairline-b")
 
 for (const [w, h] of [
   [375, 812],
+  [640, 900],
   [768, 1024],
+  [1024, 768],
   [1280, 800],
 ] as const) {
   test(`reader bar at ${w}px: one row, Save + Share + More, no page overflow`, async ({ page }) => {
@@ -37,10 +39,11 @@ for (const [w, h] of [
     await expect(bar(page)).toBeVisible()
 
     // Only the mode control + Save, Share, More above the body.
+    await expect(bar(page).getByRole("button", { name: /^Clap/ })).toBeVisible()
     await expect(bar(page).getByRole("button", { name: "Save", exact: true })).toBeVisible()
     await expect(bar(page).getByRole("button", { name: /^Share/ })).toBeVisible()
     await expect(bar(page).getByRole("button", { name: "More actions" })).toBeVisible()
-    for (const hidden of [/Listen to this piece/, /^Responses$/, /Explain Like/, /^Repost$/, /^Report this piece$/, /^Clap/]) {
+    for (const hidden of [/Listen to this piece/, /^Responses$/, /Explain Like/, /^Repost$/, /^Report this piece$/]) {
       await expect(bar(page).getByRole("button", { name: hidden })).toHaveCount(0)
     }
     if (w < 640) {
@@ -72,7 +75,14 @@ for (const [w, h] of [
           return br.left < box.left - 0.5 || br.right > box.right + 0.5
         })
         .map((b) => (b.textContent || b.getAttribute("aria-label") || "").trim())
+      // Controls outside the chip scroller must not overlap each other.
+      const solo = kids
+        .filter((b) => !b.closest("[role=radiogroup]"))
+        .map((b) => b.getBoundingClientRect())
+        .sort((a, b) => a.left - b.left)
+      const overlaps = solo.filter((r, i) => i > 0 && r.left < solo[i - 1].right - 0.5).length
       return {
+        overlaps,
         pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
         rows: tops.size,
         clipped,
@@ -81,6 +91,7 @@ for (const [w, h] of [
     })
     expect(m.pageOverflow).toBeLessThanOrEqual(0)
     expect(m.rows).toBe(1)
+    expect(m.overlaps).toBe(0)
     expect(m.clipped).toEqual([])
 
     fs.mkdirSync(SHOTS, { recursive: true })
@@ -90,6 +101,7 @@ for (const [w, h] of [
     for (const name of MORE_ITEMS) {
       await expect(page.getByRole("menu").getByRole("menuitem", { name })).toBeVisible()
     }
+    await expect(page.getByRole("menu").getByRole("menuitem", { name: /Clap/ })).toHaveCount(0)
     await page.waitForTimeout(300) // let the menu's open animation finish
     await page.screenshot({ path: `${SHOTS}/reader-${w}x${h}-dark-more.png` })
   })
@@ -176,11 +188,13 @@ test("More menu actions still work for a signed-in reader", async ({ page }) => 
     const more = bar(page).getByRole("button", { name: "More actions" })
     const item = (name: RegExp) => page.getByRole("menu").getByRole("menuitem", { name })
 
-    // Clap keeps the menu open and counts.
-    await more.click()
-    await item(/Clap/).click()
-    await expect(item(/Clap/)).toHaveAttribute("aria-label", /you: 1\/50/)
-    await page.keyboard.press("Escape")
+    // Clap lives in the bar and counts.
+    const clap = bar(page).getByRole("button", { name: /^Clap/ })
+    await page.waitForLoadState("networkidle") // clap totals loaded
+    const before = Number(await clap.innerText())
+    await clap.click()
+    await expect(clap).toHaveAttribute("aria-label", /you: 1\/50/)
+    await expect(clap).toHaveText(String(before + 1))
 
     for (const [name, dialog] of [
       [/Listen settings/, /Listen settings/],

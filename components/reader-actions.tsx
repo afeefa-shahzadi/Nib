@@ -33,7 +33,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Slider } from "@/components/ui/slider"
@@ -450,7 +450,14 @@ export function ReaderActions({
 
   return (
     <>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 items-center sm:gap-1">
+        <ClapButton
+          pieceId={pieceId}
+          authed={authed}
+          onSignInRequired={() => router.push("/login")}
+          inline
+          className={buttonVariants({ variant: "ghost", className: ACTION })}
+        />
         <Button
           variant="ghost"
           onClick={openSave}
@@ -459,17 +466,17 @@ export function ReaderActions({
           className={ACTION}
         >
           {saved ? <BookmarkCheck className="text-primary" /> : <Bookmark />}
-          <span className="hidden sm:inline">{saved ? "Saved" : "Save"}</span>
+          <span className="hidden md:inline lg:hidden xl:inline">{saved ? "Saved" : "Save"}</span>
         </Button>
         <Button variant="ghost" onClick={onShare} aria-label="Share this piece" title="Copy link to share" className={ACTION}>
           <Share2 />
-          <span className="hidden sm:inline">Share</span>
+          <span className="hidden md:inline lg:hidden xl:inline">Share</span>
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" aria-label="More actions" title="More actions" className={ACTION}>
               <MoreHorizontal />
-              <span className="hidden sm:inline">More</span>
+              <span className="hidden md:inline lg:hidden xl:inline">More</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
@@ -489,15 +496,6 @@ export function ReaderActions({
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={openRepost} className={ITEM}>
               <Repeat2 /> Repost
-            </DropdownMenuItem>
-            {/* Keeps the menu open so readers can clap repeatedly (or hold). */}
-            <DropdownMenuItem asChild onSelect={(e) => e.preventDefault()} className={ITEM}>
-              <ClapButton
-                pieceId={pieceId}
-                authed={authed}
-                onSignInRequired={() => router.push("/login")}
-                inline
-              />
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {onShowInfo && (
