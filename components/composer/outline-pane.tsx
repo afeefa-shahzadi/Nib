@@ -326,11 +326,11 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, bef
                 <span>Comparing {comparing.v2Name} with {comparing.v1Name}</span>
                 <button onClick={() => setComparing(null)} className="hover:underline opacity-80">Close</button>
               </div>
-              <div className="flex-1 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed p-2 border border-border rounded-md bg-zinc-950/50 font-mono">
+              <div className="flex-1 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed p-2 border border-border rounded-md bg-muted/50 font-mono">
                 {comparing.diffs.map((part, i) => {
                   if (part.added) return <ins key={i} className="bg-green-500/20 text-green-400 no-underline px-0.5 rounded-sm">{part.value}</ins>
                   if (part.removed) return <del key={i} className="bg-red-500/20 text-red-400 line-through px-0.5 rounded-sm">{part.value}</del>
-                  return <span key={i} className="text-zinc-400">{part.value}</span>
+                  return <span key={i} className="text-muted-foreground">{part.value}</span>
                 })}
               </div>
             </div>

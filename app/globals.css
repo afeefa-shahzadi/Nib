@@ -241,6 +241,12 @@
   .hairline {
     border: 1px solid var(--color-rule);
   }
+  .hairline-l {
+    border-left: 1px solid var(--color-rule);
+  }
+  .hairline-r {
+    border-right: 1px solid var(--color-rule);
+  }
   .hairline-b {
     border-bottom: 1px solid var(--color-rule);
   }

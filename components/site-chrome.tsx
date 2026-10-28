@@ -21,6 +21,7 @@ function ThemeToggle() {
       size="icon"
       variant="ghost"
       aria-label="Toggle theme"
+      className="size-11 sm:size-9"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
       <Sun className="hidden size-4 dark:block" />
