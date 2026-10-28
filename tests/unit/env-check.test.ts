@@ -12,12 +12,18 @@ const full = {
   MISTRAL_API_KEY: "x",
   EMAIL_TOKEN_SECRET: "x",
   NEXT_PUBLIC_APP_URL: "x",
+  NEXT_PUBLIC_SITE_URL: "x",
+  NEXT_PUBLIC_SUPABASE_URL: "x",
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "x",
+  SUPABASE_SECRET_KEY: "x",
 }
 
 test("checkEnv flags missing BYOK and CRON", () => {
   const w = checkEnv({}).join("\n")
   assert.match(w, /BYOK_ENCRYPTION_KEY/)
   assert.match(w, /CRON_SECRET/)
+  for (const k of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY", "NEXT_PUBLIC_SITE_URL"])
+    assert.match(w, new RegExp(k))
 })
 
 test("checkEnv: full env only has the Piston info line, which goes away when set", () => {

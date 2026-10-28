@@ -1,5 +1,9 @@
 // Boot-time production env audit. Returns human-readable warning lines.
 const REQUIRED: [string, string][] = [
+  ["NEXT_PUBLIC_SUPABASE_URL", "the app cannot reach Supabase"],
+  ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "the app cannot reach Supabase"],
+  ["SUPABASE_SECRET_KEY", "server-side admin operations fail"],
+  ["NEXT_PUBLIC_SITE_URL", "subdomain/custom-domain routing breaks"],
   ["BYOK_ENCRYPTION_KEY", "saving user AI keys will fail"],
   ["SMTP_HOST", "no email will be sent"],
   ["SMTP_USER", "SMTP auth may fail"],

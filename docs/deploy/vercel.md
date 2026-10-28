@@ -21,7 +21,7 @@ Never commit real values. Generate keys with `openssl rand -hex 32`.
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | App cannot reach Supabase |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | yes | App cannot reach Supabase |
-| `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) | yes | Server-side admin operations fail |
+| `SUPABASE_SECRET_KEY` | yes | Server-side admin operations fail. The app reads only this name; `SUPABASE_SERVICE_ROLE_KEY` is accepted by the seed scripts only |
 | `NEXT_PUBLIC_APP_URL` | yes | Emails and links point at localhost |
 | `NEXT_PUBLIC_SITE_URL` | yes | Subdomain/custom-domain routing breaks |
 | `BYOK_ENCRYPTION_KEY` (64 hex chars) | yes | Saving a user AI key fails closed (no plaintext storage) |
@@ -31,13 +31,17 @@ Never commit real values. Generate keys with `openssl rand -hex 32`.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | yes | No email is sent; in production there is no test-mailbox fallback, sends are skipped with a warning |
 | `LAUNCH_FREE` | no | Unset = free launch ON. Only the exact value `0` turns it off |
 | `PISTON_API_URL`, `PISTON_AUTH_TOKEN` | no | Code execution off; Run buttons hidden |
-| `CONTACT_EMAIL` | no | Falls back to the default contact address |
+| `CONTACT_EMAIL` | no | Contact, legal and sender address once the rebrand ships (`lib/brand.ts`, a later task). Default: `writeson.nib@gmail.com` |
+| `SMTP_SECURE` | no | Set `true` for implicit TLS on port 465; default is STARTTLS on 587 |
+| `AI_PLATFORM_FUNDED_OFF` | no | Set to `1` to stop platform-funded AI (kill switch) |
 | `OFFICIAL_ACCOUNT_EMAIL` | no | Needed only for `pnpm seed:blog` |
 | `ALERT_WEBHOOK_URL` | no | No ops alerts |
 | `RAZORPAY_*`, `RAZORPAYX_*` | no | Payments and payouts disabled (not needed for free launch) |
 
 On boot in production, `instrumentation.ts` logs a `[env]` warning for each
-missing required var (see `lib/env-check.ts`).
+missing var that `lib/env-check.ts` checks (the Supabase vars, site/app URLs,
+`BYOK_ENCRYPTION_KEY`, SMTP, `CRON_SECRET`, `MISTRAL_API_KEY`,
+`EMAIL_TOKEN_SECRET`, plus an info line for `PISTON_API_URL`).
 
 ## 3. Crons
 
@@ -51,13 +55,11 @@ Vercel sends `CRON_SECRET` as a Bearer token; without it the routes return 500.
 
 ## 5. Code execution (optional)
 
-Off unless `PISTON_API_URL` is set. Self-host Piston anywhere with Docker
-`--privileged`:
-
-    docker run --privileged -p 2000:2000 ghcr.io/engineer-man/piston
-
-Put it behind a reverse proxy with auth, then set `PISTON_API_URL` and
-`PISTON_AUTH_TOKEN`. Leave unset to hide Run buttons.
+Off unless `PISTON_API_URL` is set. Leaving it unset is supported: code
+blocks are display-only and Run buttons are hidden. Most free VM hosts
+require a card. If you do host Piston, it needs Docker with `--privileged`
+and should sit behind an authenticated reverse proxy; then set
+`PISTON_API_URL` and `PISTON_AUTH_TOKEN`.
 
 ## 6. Official blog (later)
 
