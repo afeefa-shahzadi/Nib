@@ -11,6 +11,7 @@
  */
 import { test, type Page, type Locator } from "@playwright/test"
 import { createClient } from "@supabase/supabase-js"
+import { assertLocalSupabase } from "./helpers"
 import * as fs from "fs"
 import * as path from "path"
 
@@ -54,6 +55,7 @@ const ALL = { skim: true, standard: true, expert: true, teach: true, debate: tru
 const notSkim = { ...ALL, skim: false }
 
 async function ensureDemoDraft(): Promise<string> {
+  assertLocalSupabase(process.env.NEXT_PUBLIC_SUPABASE_URL)
   const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
     auth: { persistSession: false },
   })

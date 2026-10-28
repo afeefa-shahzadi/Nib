@@ -2,18 +2,26 @@ import { expect, type Page } from "@playwright/test"
 import { createClient } from "@supabase/supabase-js"
 import * as fs from "fs"
 
-// Same env the dev server uses (Next gives .env.development.local precedence
-// over .env.local).
+// Local dev env only. NEVER read .env.local (hosted prod). CI supplies process.env.
 export function env() {
   const vars: Record<string, string> = {}
-  for (const file of [".env.local", ".env.development.local"]) {
-    if (!fs.existsSync(file)) continue
-    for (const line of fs.readFileSync(file, "utf-8").split("\n")) {
+  const file = ".env.development.local"
+  if (fs.existsSync(file)) {
+    for (const line of fs.readFileSync(file, "utf-8").split(String.fromCharCode(10))) {
       const m = line.match(/^([A-Z_]+)=(.+)$/)
       if (m) vars[m[1]] = m[2].trim().replace(/['"]/g, "")
     }
   }
+  for (const k of ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"])
+    if (process.env[k] && !vars[k]) vars[k] = process.env[k]!
+  assertLocalSupabase(vars.NEXT_PUBLIC_SUPABASE_URL)
   return vars
+}
+
+/** Throws unless the URL is a local Supabase; tests create/delete users. */
+export function assertLocalSupabase(url?: string) {
+  const host = url ? new URL(url).hostname : ""
+  if (host !== "127.0.0.1" && host !== "localhost") throw new Error(`Refusing to run e2e against non-local Supabase: ${host || "(unset)"}`)
 }
 
 /** Service-role client — seeds DB state the UI can't produce. */
