@@ -154,7 +154,7 @@ async function main() {
 
   // Print results
   console.log("\n╔══════════════════════════════════════════╗")
-  console.log("║   Mycelium Environment Verification     ║")
+  console.log("║   Nib Environment Verification          ║")
   console.log("╚══════════════════════════════════════════╝\n")
   for (const r of results) {
     console.log(`  ${r.status}  ${r.name}`)

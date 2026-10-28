@@ -101,7 +101,7 @@ export async function sendPublishEmail({
   if (!recipientEmails || recipientEmails.length === 0) return
 
   const pieceUrl = `${APP_URL}/u/${authorHandle}/${pieceSlug}`
-  const UNSUB = "__MYCELIUM_UNSUB__"
+  const UNSUB = "__NIB_UNSUB__"
   const body = `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
           <p style="text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; color: #777;">

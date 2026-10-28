@@ -11,18 +11,15 @@ function walk(d: string, out: string[] = []) {
   }
   return out
 }
-const files = [...walk("app"), ...walk("components"), ...walk("lib"), ...walk("actions")]
-
-// Not the brand: "Mycelium" is also the top reputation tier in a fungal tier ladder.
-const ALLOW: Record<string, string> = { "lib/tier.ts": "reputation tier name, not the brand" }
+const files = [...walk("app"), ...walk("components"), ...walk("lib"), ...walk("actions"), ...walk("emails"), ...walk("hooks")]
 
 test("no user-facing 'Mycelium' brand strings left", () => {
-  const bad = files.filter((f) => !ALLOW[f] && /\b(Mycelium|MYCELIUM)\b/.test(readFileSync(f, "utf-8")))
+  const bad = files.filter((f) => /\b(Mycelium|MYCELIUM)\b/.test(readFileSync(f, "utf-8")))
   assert.deepEqual(bad, [])
 })
 
 test("no hardcoded mycelium.* hosts", () => {
-  const bad = files.filter((f) => /mycelium\.(app|com|social)/.test(readFileSync(f, "utf-8")))
+  const bad = files.filter((f) => /mycelium\.[a-z]{2,}/i.test(readFileSync(f, "utf-8")))
   assert.deepEqual(bad, [])
 })
 

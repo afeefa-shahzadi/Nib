@@ -5,7 +5,7 @@ import { CONTACT_EMAIL } from "@/lib/brand"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { render } from "react-email"
 import nodemailer from "nodemailer"
-import { MyceliumDispatchEmail } from "@/emails/mycelium-dispatch"
+import { NibDispatchEmail } from "@/emails/nib-dispatch"
 import { sendBulkDispatch } from "@/lib/newsletter-send"
 import React from "react"
 
@@ -53,9 +53,9 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
 
   // Render once with a sentinel unsubscribe URL, then swap in each recipient's
   // personalized link per-send — one render, N cheap string replacements.
-  const UNSUB_SENTINEL = "__MYCELIUM_UNSUB__"
+  const UNSUB_SENTINEL = "__NIB_UNSUB__"
   const html = await render(
-    React.createElement(MyceliumDispatchEmail, {
+    React.createElement(NibDispatchEmail, {
       authorName,
       authorAvatar,
       pieceTitle: piece.title,

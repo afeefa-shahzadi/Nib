@@ -11,8 +11,8 @@ export interface TierInfo {
 
 const TIERS: TierInfo[] = [
   {
-    name: "Mycelium",
-    emoji: "🍄",
+    name: "Old Growth",
+    emoji: "🌳",
     color: "text-primary",
     bgColor: "bg-primary/10",
     borderColor: "border-primary/30",

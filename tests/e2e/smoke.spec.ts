@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test"
 test.describe("Core smoke tests", () => {
   test("landing page loads", async ({ page }) => {
     await page.goto("/")
-    await expect(page).toHaveTitle(/Mycelium/)
+    await expect(page).toHaveTitle(/Nib/)
     // The page should render some content
     await expect(page.locator("body")).not.toBeEmpty()
   })

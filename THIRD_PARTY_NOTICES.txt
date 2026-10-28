@@ -1,5 +1,5 @@
 THIRD-PARTY SOFTWARE NOTICES AND LICENSES
-Mycelium includes the open-source packages listed below. Each is distributed
+Nib includes the open-source packages listed below. Each is distributed
 under the license shown. Full license text is reproduced where the package
 bundles it.
 

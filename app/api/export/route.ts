@@ -94,7 +94,7 @@ export async function GET() {
     return new NextResponse(zipBuffer as any as BodyInit, {
       headers: {
         "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="mycelium_export_${profile?.handle || "user"}.zip"`,
+        "Content-Disposition": `attachment; filename="nib_export_${profile?.handle || "user"}.zip"`,
       },
     })
   } catch (error) {

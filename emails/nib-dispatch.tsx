@@ -1,3 +1,4 @@
+import { BRAND_NAME, SITE_URL } from "@/lib/brand"
 import {
   Body,
   Container,
@@ -13,7 +14,7 @@ import {
   Tailwind,
 } from "react-email"
 
-interface MyceliumDispatchProps {
+interface NibDispatchProps {
   authorName: string
   authorAvatar?: string
   pieceTitle: string
@@ -22,14 +23,14 @@ interface MyceliumDispatchProps {
   unsubscribeUrl?: string
 }
 
-export const MyceliumDispatchEmail = ({
+export const NibDispatchEmail = ({
   authorName = "Author",
   authorAvatar,
   pieceTitle = "Untitled Piece",
   pieceSummary = "This is a summary of the piece...",
-  pieceUrl = "https://mycelium.network",
+  pieceUrl = SITE_URL,
   unsubscribeUrl = "#",
-}: MyceliumDispatchProps) => {
+}: NibDispatchProps) => {
   const previewText = `${authorName} published: ${pieceTitle}`
 
   return (
@@ -44,7 +45,7 @@ export const MyceliumDispatchEmail = ({
                 src="https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/sparkles.svg"
                 width="24"
                 height="24"
-                alt="Mycelium"
+                alt={BRAND_NAME}
                 className="mx-auto my-0"
               />
             </Section>
@@ -80,14 +81,14 @@ export const MyceliumDispatchEmail = ({
                 href={pieceUrl}
                 className="inline-block rounded-md bg-black px-6 py-3 text-center text-[14px] font-semibold text-white no-underline"
               >
-                Read on Mycelium
+                Read on {BRAND_NAME}
               </Link>
             </Section>
 
             <Hr className="mx-0 my-6.5 w-full border border-solid border-[#eaeaea]" />
 
             <Text className="text-center text-[12px] leading-6 text-[#aaaaaa]">
-              Sent via <strong>Mycelium</strong>. You are receiving this because
+              Sent via <strong>{BRAND_NAME}</strong>. You are receiving this because
               you follow {authorName}.
               <br />
               <Link
@@ -104,4 +105,4 @@ export const MyceliumDispatchEmail = ({
   )
 }
 
-export default MyceliumDispatchEmail
+export default NibDispatchEmail

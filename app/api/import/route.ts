@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     let html: string
     try {
       const res = await safeFetch(u.toString(), {
-        headers: { "user-agent": "MyceliumImporter/1.0" },
+        headers: { "user-agent": "NibImporter/1.0" },
       })
       const len = Number(res.headers.get("content-length") || 0)
       if (len > MAX_PAGE_BYTES)

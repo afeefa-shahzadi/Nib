@@ -25,7 +25,7 @@ export function useComposerTour(autoStart = true) {
       steps: [
         {
           popover: {
-            title: "Welcome to Mycelium Composer",
+            title: "Welcome to the Nib composer",
             description: "Let's take a quick tour of the composer. This is where your ideas grow.",
           }
         },

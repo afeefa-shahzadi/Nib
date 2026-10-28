@@ -28,7 +28,7 @@ export async function rehostImages(
     try {
       const u = new URL(url)
       if (isPrivateHost(u.hostname)) continue
-      const res = await safeFetch(url, { headers: { "user-agent": "MyceliumImporter/1.0" } })
+      const res = await safeFetch(url, { headers: { "user-agent": "NibImporter/1.0" } })
       if (!res.ok) continue
       const type = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase()
       if (!type.startsWith("image/")) continue
