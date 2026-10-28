@@ -13,6 +13,7 @@ import {
   type AccountRole,
 } from "@/components/auth/role-step"
 import { toast } from "sonner"
+import { safeRedirect } from "@/lib/safe-redirect"
 
 import { Suspense } from "react"
 
@@ -27,7 +28,7 @@ export default function LoginPage() {
 function LoginPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirect = searchParams.get("redirect") || ""
+  const redirect = safeRedirect(searchParams.get("redirect") || "", undefined, "")
 
   const [role, setRole] = useState<AccountRole | null>(null)
   const [email, setEmail] = useState("")

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
+import { safeRedirect } from "@/lib/safe-redirect"
 
 // proxy.ts sends AAL1 sessions of users with a verified TOTP factor here.
 export default function MfaPage() {
@@ -19,8 +20,6 @@ export default function MfaPage() {
 
 function MfaChallenge() {
   const raw = useSearchParams().get("redirect") || ""
-  // Same-origin paths only — never bounce to another site after sign-in.
-  const destination = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/studio"
   const [code, setCode] = useState("")
   const [loading, setLoading] = useState(false)
 
@@ -44,7 +43,8 @@ function MfaChallenge() {
       return
     }
     // Full navigation so the proxy sees the upgraded (AAL2) session cookie.
-    window.location.replace(destination)
+    // Same-origin only — never bounce to another site after sign-in.
+    window.location.replace(safeRedirect(raw, window.location.origin, "/studio"))
   }
 
   const signOut = async () => {
