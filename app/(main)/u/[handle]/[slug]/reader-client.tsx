@@ -288,8 +288,18 @@ export function ReaderClient({
     [blocks]
   )
   const bodyBlocks = useMemo(
-    () => (blocks as Block[]).filter((b) => b.semantic_role !== "footnote"),
-    [blocks]
+    () =>
+      (blocks as Block[]).filter(
+        (b, i) =>
+          b.semantic_role !== "footnote" &&
+          // The header already shows the title: drop a leading heading that repeats it.
+          !(
+            i === 0 &&
+            b.type === "heading" &&
+            String((b.content as { text?: string })?.text ?? "").trim() === piece.title.trim()
+          )
+      ),
+    [blocks, piece.title]
   )
 
   const aggregatedSources: SegregatedSources = useMemo(() => ({
@@ -425,7 +435,7 @@ export function ReaderClient({
 
       {/* One clap state for the bar and the aside Applause card. */}
       <ClapProvider pieceId={piece.id} authed={authed} onSignInRequired={() => router.push("/login")}>
-      <main className="container-wide grid flex-1 gap-16 py-12 lg:grid-cols-[1fr_300px]">
+      <main className="container-wide grid flex-1 gap-16 py-12 xl:grid-cols-[1fr_300px]">
         <article ref={articleRef} className="w-full min-w-0">
           <SponsoredBanner contentObjectId={piece.id} />
 
@@ -721,7 +731,7 @@ export function ReaderClient({
           <FootnotesSection footnotes={footnotes} />
         </article>
 
-        <div className="mt-12 lg:hidden">
+        <div className="mt-12 xl:hidden">
           <ReaderAside
             piece={piece}
             author={author}
@@ -738,7 +748,7 @@ export function ReaderClient({
 
         <div
           ref={asideRef}
-          className="custom-scrollbar sticky top-24 hidden max-h-[calc(100vh-6rem)] self-start overflow-y-auto pb-8 lg:block"
+          className="custom-scrollbar sticky top-24 hidden max-h-[calc(100vh-6rem)] self-start overflow-y-auto pb-8 xl:block"
         >
           <ReaderAside
             piece={piece}

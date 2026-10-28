@@ -90,7 +90,7 @@ export function ParagraphBlock({ block }: { block: Block }) {
     <RichOrText
       content={block.content}
       as="div"
-      className="prose prose-base dark:prose-invert mb-5 max-w-none text-[1.0625rem] leading-[1.75] text-foreground/90"
+      className="prose prose-base dark:prose-invert mb-5 max-w-[68ch] font-reading text-[18px] leading-[1.6] text-foreground md:text-[20px]"
     />
   )
 }
