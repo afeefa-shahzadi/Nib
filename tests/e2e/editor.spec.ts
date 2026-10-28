@@ -91,11 +91,8 @@ test("slash menu closes when the match ends", async ({ page }) => {
 
   const blocks = page.locator("[data-block-uid]")
   await expect(blocks.first()).toBeVisible({ timeout: 20_000 })
-  // Dismiss the onboarding tour overlay (driver.js) if it is showing.
-  if (await page.locator(".driver-overlay").isVisible().catch(() => false)) {
-    await page.keyboard.press("Escape")
-    await expect(page.locator(".driver-overlay")).toBeHidden()
-  }
+  // Dismiss the onboarding tour overlay (driver.js) — it can appear late.
+  await dismissTour(page)
   const editor = blocks.first().locator(".ProseMirror").first()
   await editor.click()
   const before = await blocks.count()
