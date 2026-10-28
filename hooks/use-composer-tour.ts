@@ -22,14 +22,14 @@ export function useComposerTour(autoStart = true) {
         {
           popover: {
             title: "Welcome to Mycelium Composer! 🍄",
-            description: "Let's take a quick tour of your new infinite canvas. This is where your ideas grow.",
+            description: "Let's take a quick tour of the composer. This is where your ideas grow.",
           }
         },
         {
           element: "#tour-canvas",
           popover: {
             title: "The Canvas",
-            description: "This is your main writing area. It's an infinite canvas where you can place text, images, and embeds anywhere.",
+            description: "This is your main writing area: a column of blocks — text, images, embeds and more — that you can move up and down.",
             side: "top",
             align: "center"
           }
@@ -57,7 +57,7 @@ export function useComposerTour(autoStart = true) {
           element: "#tour-outline",
           popover: {
             title: "Outline & History",
-            description: `Use the <b>Outline</b> tab to quickly navigate, reorder sections, and structure your thoughts.<br/><br/>Switch to the <b>History</b> tab to view past commits and restore previous versions of your piece.`,
+            description: `Use the <b>Outline</b> tab to see your piece's structure at a glance and jump to any block.<br/><br/>Switch to the <b>History</b> tab to view past commits and restore previous versions of your piece.`,
             side: "right",
             align: "start"
           }
@@ -66,7 +66,7 @@ export function useComposerTour(autoStart = true) {
           element: "#tour-inspector",
           popover: {
             title: "Inspector & Archive",
-            description: `Select any block to use the <b>Inspector</b> to tweak settings, change formats, see version history, or use AI to generate mode variants.<br/><br/>Switch to the <b>Archive</b> tab to search and reuse content from your past writing.`,
+            description: `Select any block to use the <b>Inspector</b>: set which reading modes show it, give it a role, and use AI to generate mode variants.<br/><br/>Switch to the <b>Archive</b> tab to search and reuse content from your past writing.`,
             side: "left",
             align: "start"
           }
@@ -75,7 +75,7 @@ export function useComposerTour(autoStart = true) {
           element: "#tour-meta",
           popover: {
             title: "Metadata & Publishing",
-            description: "When you're ready, click here to add SEO tags, a cover image, and set up your monetization rules before hitting Publish.",
+            description: "When you're ready, click here to add a summary and tags and set up tips and sponsors before hitting Publish.",
             side: "bottom",
             align: "end"
           }
