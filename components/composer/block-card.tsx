@@ -81,6 +81,7 @@ interface Props {
   onDrop: () => void
   onDragEnd: () => void
   onSlashTrigger?: (rect: DOMRect, query: string) => void
+  onSlashClose?: () => void
   // Fix #5: citation picker state lifted to CanvasArea
   citationPickerOpen?: boolean
   onCitationPickerOpen?: () => void
@@ -162,6 +163,7 @@ export const BlockCard = memo(function BlockCard({
   onDrop,
   onDragEnd,
   onSlashTrigger,
+  onSlashClose,
   citationPickerOpen = false,
   onCitationPickerOpen,
   onCitationPickerClose,
@@ -699,6 +701,7 @@ export const BlockCard = memo(function BlockCard({
                 placeholder={isVariantMode ? `Write manual '${localMode}' variant...` : meta.label + "…"}
                 onFocus={onFocus}
                 onSlashTrigger={onSlashTrigger}
+                onSlashClose={onSlashClose}
                 ydoc={ydoc}
                 provider={provider}
                 currentUser={currentUser}

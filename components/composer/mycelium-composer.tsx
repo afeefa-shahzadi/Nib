@@ -833,6 +833,9 @@ export function MyceliumComposer({ pieceId }: Props) {
   ) => {
     setSlash({ uid, anchor: { x: rect.left, y: rect.bottom }, query })
   }
+  // Only the block that opened the menu may close it.
+  const handleSlashClose = (uid: string) =>
+    setSlash((s) => (s?.uid === uid ? null : s))
   const handleSlashSelect = (kind: BlockKind) => {
     if (!slash) return
     const b = blocks.find((x) => x.uid === slash.uid)
@@ -1050,6 +1053,7 @@ export function MyceliumComposer({ pieceId }: Props) {
             removeBlock={removeBlock}
             reorderTo={reorderTo}
             handleSlashTrigger={handleSlashTrigger}
+            handleSlashClose={handleSlashClose}
             repostFooter={
               q.data?.originalPiece && q.data?.originalBlocks ? (
                 <div className="rounded-xl border border-border/50 bg-muted/20 shadow-sm">

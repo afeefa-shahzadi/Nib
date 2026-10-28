@@ -47,6 +47,8 @@ interface Props {
   onFocus?: () => void
   /** Detect "/" at start of empty block to open slash menu. */
   onSlashTrigger?: (rect: DOMRect, query: string) => void
+  /** The "/query" match ended (space typed, caret moved, text deleted): close the menu. */
+  onSlashClose?: () => void
   ydoc?: any
   provider?: any
   currentUser?: any
@@ -61,6 +63,7 @@ export function RichBlockEditor({
   autoFocus,
   onFocus,
   onSlashTrigger,
+  onSlashClose,
   ydoc,
   provider,
   currentUser,
@@ -160,9 +163,8 @@ export function RichBlockEditor({
         const range = sel?.rangeCount ? sel.getRangeAt(0) : null
         const rect = range?.getBoundingClientRect()
         if (rect) onSlashTrigger(rect, slashMatch[1])
-      } else if (onSlashTrigger && text === "") {
-        // If they backspace completely out of the block, we might want to clear the slash menu
-        // But the composer handles clearing it on backspace via focus loss.
+      } else if (onSlashTrigger) {
+        onSlashClose?.()
       }
 
       let next: typeof mention = null

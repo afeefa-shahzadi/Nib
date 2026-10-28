@@ -48,6 +48,7 @@ interface CanvasAreaProps {
   removeBlock: (uid: string) => void
   reorderTo: (sourceUid: string, targetUid: string) => void
   handleSlashTrigger: (uid: string, rect: DOMRect, query: string) => void
+  handleSlashClose: (uid: string) => void
   repostFooter?: React.ReactNode
   ydoc?: any
   provider?: any
@@ -83,6 +84,7 @@ export function CanvasArea({
   removeBlock,
   reorderTo,
   handleSlashTrigger,
+  handleSlashClose,
   repostFooter,
   ydoc,
   provider,
@@ -364,6 +366,7 @@ export function CanvasArea({
                     onSlashTrigger={(rect, query) =>
                       handleSlashTrigger(b.uid, rect, query)
                     }
+                    onSlashClose={() => handleSlashClose(b.uid)}
                     citationPickerOpen={citationPickerUid === b.uid}
                     onCitationPickerOpen={() => setCitationPickerUid(b.uid)}
                     onCitationPickerClose={() => setCitationPickerUid(null)}
