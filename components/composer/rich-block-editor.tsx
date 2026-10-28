@@ -105,7 +105,7 @@ export function RichBlockEditor({
         parseHTML() {
           return [
             {
-              tag: 'a[href]:not([data-type="inline-citation"])',
+              tag: 'a[href]:not([data-type="inline-citation"]):not([data-type="mention"])',
             },
           ]
         }
