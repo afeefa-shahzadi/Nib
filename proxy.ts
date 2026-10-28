@@ -3,6 +3,9 @@ import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 
 const PROTECTED_PREFIXES = ["/studio", "/me", "/notifications"]
+// Reachable at AAL1 while a TOTP challenge is pending: the challenge page
+// itself, and API/auth routes (they enforce their own auth).
+const MFA_EXEMPT = ["/login/mfa", "/api", "/auth"]
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -40,6 +43,22 @@ export async function proxy(request: NextRequest) {
     loginUrl.pathname = "/login"
     loginUrl.searchParams.set("redirect", pathname)
     return NextResponse.redirect(loginUrl)
+  }
+
+  // A password sign-in only reaches AAL1. Users with a verified TOTP factor
+  // must pass the challenge before any signed-in page renders. (Reads the
+  // session JWT — no network call.)
+  if (user && !MFA_EXEMPT.some((p) => pathname.startsWith(p))) {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    if (aal?.currentLevel === "aal1" && aal.nextLevel === "aal2") {
+      const mfaUrl = request.nextUrl.clone()
+      mfaUrl.pathname = "/login/mfa"
+      mfaUrl.search = ""
+      mfaUrl.searchParams.set("redirect", pathname + request.nextUrl.search)
+      const res = NextResponse.redirect(mfaUrl)
+      supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c))
+      return res
+    }
   }
 
   // --- CUSTOM DOMAIN LOGIC ---
