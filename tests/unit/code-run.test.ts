@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 
 mock.module("@/lib/supabase/server", {
   namedExports: {
-    createAdminClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) } }),
+    createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) } }),
   },
 })
 mock.module("@/lib/rate-limit.server", {

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import { CounterForm } from "./counter-form"
 
 export default async function CounterNoticePage({
@@ -8,8 +8,7 @@ export default async function CounterNoticePage({
   params: Promise<{ noticeId: string }>
 }) {
   const { noticeId } = await params
-  const supabase = await createAdminClient()
-  const { data } = await supabase.auth.getUser()
+  const { data } = await (await createClient()).auth.getUser()
   if (!data?.user) redirect(`/login?next=/dmca/counter/${noticeId}`)
 
   return (

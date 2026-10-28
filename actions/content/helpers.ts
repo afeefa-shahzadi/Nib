@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { SupabaseClient } from "@supabase/supabase-js"
 import { isLaunchFree } from "@/lib/plan"
 
@@ -10,8 +10,7 @@ export const CO_COLS =
 // Resolve viewer user id (if any) from current session, without throwing.
 export async function tryGetViewerId(): Promise<string | null> {
   try {
-    const admin = await createAdminClient()
-    const { data, error } = await admin.auth.getUser()
+    const { data, error } = await (await createClient()).auth.getUser()
     if (error || !data.user) return null
     return data.user.id
   } catch {

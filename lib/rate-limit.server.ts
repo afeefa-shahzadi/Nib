@@ -1,8 +1,7 @@
 // Simple fixed-window rate limiter backed by the public.rate_limits table.
 // Use only from server routes / server functions. Service-role only.
-// rate_limits is RLS-on/no-policy, so it needs the true service-role client:
-// createAdminClient forwards the user JWT and runs as `authenticated`, which has
-// no grant on the table — reads fail and the limiter fails open.
+// rate_limits is RLS-on/no-policy, so it needs the service-role client: as
+// `authenticated` reads fail and the limiter fails open.
 import { createServiceRoleClient } from "@/lib/supabase/server"
 
 export async function checkRateLimit(

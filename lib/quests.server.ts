@@ -2,11 +2,8 @@
 // Never imported on the client (filename ends in .server.ts).
 //
 // These take an already-verified userId and do no auth, so they use the TRUE
-// service-role client. createAdminClient is NOT service-role inside a logged-in
-// request — it forwards the user's cookies, so PostgREST runs as the
-// `authenticated` role. insight_points/daily_quests have no INSERT policy for
-// that role (writes are system-only), so awarding via createAdminClient was
-// silently RLS-denied and no IP was ever granted to real users. See server.ts.
+// service-role client. insight_points/daily_quests have no INSERT policy for
+// `authenticated` (writes are system-only).
 import { createServiceRoleClient } from "@/lib/supabase/server"
 
 // Rebalanced so a dedicated reader+author can clear the ₹400 payout floor

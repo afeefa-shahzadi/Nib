@@ -1,5 +1,5 @@
 "use server"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { getMyRole } from "@/actions/content/profile"
 import { WAITLIST_ITEMS, type WaitlistItem } from "@/lib/waitlist"
 
@@ -11,8 +11,7 @@ export async function joinWaitlist(args: {
   const { item, email, source } = args.data
   if (!WAITLIST_ITEMS.includes(item)) return { error: "Unknown waitlist item" }
 
-  const admin = await createAdminClient()
-  const { data: auth } = await admin.auth.getUser()
+  const { data: auth } = await (await createClient()).auth.getUser()
   const user = auth?.user
   const raw = user?.email ?? email
   const addr = typeof raw === "string" ? raw.trim().toLowerCase() : ""

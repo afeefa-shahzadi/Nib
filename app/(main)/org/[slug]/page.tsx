@@ -1,5 +1,5 @@
 import { Building2, Users, FileText } from "lucide-react"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
 
@@ -7,7 +7,7 @@ export default async function OrgIntranetPage({ params }: { params: Promise<{ sl
   const { slug } = await params
   
   const supabaseAdmin = await createAdminClient()
-  const { data: { user } } = await supabaseAdmin.auth.getUser()
+  const { data: { user } } = await (await createClient()).auth.getUser()
   if (!user) redirect("/login")
   
   // Find the org by slug

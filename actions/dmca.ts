@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 
-import { createServiceRoleClient } from "@/lib/supabase/server"
+import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { validateNotice, type NoticeInput } from "@/lib/dmca/validate"
-import { createAdminClient } from "@/lib/supabase/server"
 import { requireAdmin } from "@/actions/moderation"
 import { applyStrike } from "@/lib/restrictions"
 import { sendEmail } from "@/lib/email"
@@ -325,8 +324,7 @@ export async function restoreFromCounterNotice(args: { counterNoticeId: string }
 }
 
 export async function fileCounterNotice(input: CounterNoticeInput) {
-  const auth = await createAdminClient()
-  const { data: a } = await auth.auth.getUser()
+  const { data: a } = await (await createClient()).auth.getUser()
   const userId = a?.user?.id
   if (!userId) return { success: false, error: "Sign in to file a counter-notice." }
 

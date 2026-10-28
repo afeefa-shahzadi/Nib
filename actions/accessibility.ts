@@ -1,5 +1,5 @@
 "use server"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { generateText } from "ai"
 import { createMistral } from "@ai-sdk/mistral"
 import { hasStudioAccess } from "@/lib/plan"
@@ -36,10 +36,9 @@ export async function verifyDisabilityDocuments(args: {
 }) {
   if (!VERIFICATION_ENABLED)
     return { error: "Verification is not available right now." }
-  const supabaseAdmin = await createAdminClient()
   const {
     data: { user },
-  } = await supabaseAdmin.auth.getUser()
+  } = await (await createClient()).auth.getUser()
 
   if (!user) throw new Error("Unauthorized")
 
@@ -113,8 +112,7 @@ Return ONLY a JSON object with two keys: "valid" (boolean) and "reason" (string 
 }
 
 async function getMyDisabilityFlags() {
-  const auth = await createAdminClient()
-  const { data: _auth } = await auth.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   if (!_auth?.user) return null
 
   // disability_* columns are service-role-only under the profiles

@@ -1,6 +1,6 @@
 "use server"
 
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { sendEmail } from "@/lib/email"
 import { decryptSecret } from "@/lib/crypto"
 import {
@@ -23,11 +23,9 @@ type ServiceClient = Awaited<ReturnType<typeof createServiceRoleClient>>
 // shared lib only when a third admin domain needs it — two copies of a ~15-line
 // guard isn't worth a refactor yet.
 // Identity comes from the cookie-aware client; the role check and all admin work
-// run on a true service-role client, since createAdminClient forwards the user
-// JWT and is bound by RLS/grants (which would empty the payout queue / block writes).
+// run on the service-role client (RLS/grants would empty the payout queue).
 async function requireAdmin() {
-  const auth = await createAdminClient()
-  const { data: authData } = await auth.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
   const userId = authData?.user?.id
   if (!userId) throw new Error("Unauthorized")
 

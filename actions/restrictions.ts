@@ -1,12 +1,11 @@
 "use server"
 
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { getRestriction } from "@/lib/restrictions"
 
 // restriction_appeals and the restricted_* profile columns are service-role only
-// (RLS no-policy / ungranted columns). createAdminClient forwards the user JWT so
-// it runs as `authenticated` and is denied on both — identity comes from its
-// cookie session, but the privileged reads/writes run on a true service role.
+// (RLS no-policy / ungranted columns). Identity comes from the cookie session;
+// the privileged reads/writes run on the service role.
 
 export type MyRestriction = {
   restricted: boolean
@@ -17,7 +16,7 @@ export type MyRestriction = {
 }
 
 export async function getMyRestriction(): Promise<MyRestriction> {
-  const admin = await createAdminClient()
+  const admin = await createClient()
   const { data: auth } = await admin.auth.getUser()
   const userId = auth?.user?.id
   if (!userId) throw new Error("Unauthorized")
@@ -44,7 +43,7 @@ export async function getMyRestriction(): Promise<MyRestriction> {
 }
 
 export async function submitAppeal(args: { data?: { reason?: string } } = {}) {
-  const admin = await createAdminClient()
+  const admin = await createClient()
   const { data: auth } = await admin.auth.getUser()
   const userId = auth?.user?.id
   if (!userId) throw new Error("Unauthorized")

@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { CheckCircle2, Circle, ArrowRight } from "lucide-react"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 
 // Creator activation: publish → set a tier → first earnings.
 // Renders nothing once all three are done.
@@ -8,7 +8,7 @@ export async function ActivationChecklist() {
   const supabase = await createAdminClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await (await createClient()).auth.getUser()
   if (!user) return null
 
   const [{ count: published }, { count: tiers }, { count: paidTips }] =

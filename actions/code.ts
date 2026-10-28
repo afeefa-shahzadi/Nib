@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 
-import { createAdminClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { canonicalRunLang } from "@/lib/code-languages"
 
@@ -44,7 +44,7 @@ export async function executeCode(language: string, codeOrFiles: string | { name
     // and cap runs per user (Piston is the expensive external resource).
     const {
       data: { user },
-    } = await (await createAdminClient()).auth.getUser()
+    } = await (await createClient()).auth.getUser()
     if (!user) return { success: false, error: "Sign in to run code." }
     const rl = await checkRateLimit("code_exec", user.id, 30, 60)
     if (!rl.ok)
