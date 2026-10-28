@@ -146,6 +146,12 @@ export function RichBlockEditor({
       }
     },
     onUpdate: ({ editor }) => {
+      // Mounting the view renders the (still empty) collab fragment over the
+      // block's content and tiptap reports that as an update. Passing it on
+      // overwrote the stored text with "<p></p>" before onCreate could seed the
+      // fragment — and autosave persisted the emptiness. Nothing before
+      // initialization is a user edit.
+      if (!editor.isInitialized) return
       const html = editor.getHTML()
       const text = editor.getText()
       onChange(html, text)
