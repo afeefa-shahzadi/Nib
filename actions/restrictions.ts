@@ -16,8 +16,8 @@ export type MyRestriction = {
 }
 
 export async function getMyRestriction(): Promise<MyRestriction> {
-  const admin = await createClient()
-  const { data: auth } = await admin.auth.getUser()
+  const userClient = await createClient()
+  const { data: auth } = await userClient.auth.getUser()
   const userId = auth?.user?.id
   if (!userId) throw new Error("Unauthorized")
 
@@ -43,8 +43,8 @@ export async function getMyRestriction(): Promise<MyRestriction> {
 }
 
 export async function submitAppeal(args: { data?: { reason?: string } } = {}) {
-  const admin = await createClient()
-  const { data: auth } = await admin.auth.getUser()
+  const userClient = await createClient()
+  const { data: auth } = await userClient.auth.getUser()
   const userId = auth?.user?.id
   if (!userId) throw new Error("Unauthorized")
 
