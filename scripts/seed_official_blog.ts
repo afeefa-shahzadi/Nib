@@ -1088,7 +1088,7 @@ Then publish. Only import writing you own or have the rights to; imported pieces
       tags: ["guide", "reference"],
       body: `
 A quick reference. On a Mac, use **Cmd** wherever it says **Ctrl**.
->teach Start with just two: number keys 1 to 5 switch reading modes, and / in the composer opens the block menu. Learn the rest when you need them.
+>teach Start with just two: on a piece with a mode switcher, number keys pick a reading mode, and / in the composer opens the block menu. Learn the rest when you need them.
 
 ?teach Which key opens the slash menu in the composer?
 

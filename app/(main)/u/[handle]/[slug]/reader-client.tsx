@@ -257,7 +257,7 @@ export function ReaderClient({
     [author?.handle, piece.slug, router]
   )
 
-  // Keyboard shortcuts (1-5 -> modes)
+  // Keyboard shortcuts (number keys -> offered modes)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
