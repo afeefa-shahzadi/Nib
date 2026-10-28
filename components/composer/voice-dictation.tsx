@@ -87,7 +87,7 @@ export function VoiceDictation({ onTranscript }: VoiceDictationProps) {
       size="sm"
       onClick={toggleDictation}
       title="Voice Dictation (Free for Motor Impaired / Premium)"
-      className={`fixed bottom-6 right-6 rounded-full shadow-lg h-12 w-12 p-0 ${isDictating ? "bg-red-500 hover:bg-red-600 animate-pulse" : "bg-background"}`}
+      className={`fixed bottom-6 right-6 rounded-full shadow-lg h-12 w-12 p-0 ${isDictating ? "bg-destructive hover:bg-destructive animate-pulse" : "bg-background"}`}
     >
       {isDictating ? <Mic className="size-5 text-white" /> : <MicOff className="size-5" />}
     </Button>

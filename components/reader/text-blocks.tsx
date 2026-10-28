@@ -53,8 +53,8 @@ export function ParagraphBlock({ block }: { block: Block }) {
   // Evidence/counter/callout boxes stay sans on purpose: they are UI-like asides, not long-form prose.
   if (role === "evidence") {
     return (
-      <div className="surface my-5 rounded-md border border-amber-500/30 px-5 py-4">
-        <p className="mb-1 flex items-center gap-1 text-[10px] tracking-[0.18em] text-amber-400 uppercase">
+      <div className="surface my-5 rounded-md border border-note/30 px-5 py-4">
+        <p className="mb-1 flex items-center gap-1 text-[10px] tracking-[0.18em] text-note uppercase">
           <Asterisk className="size-3" /> Evidence
         </p>
         <RichOrText
@@ -67,8 +67,8 @@ export function ParagraphBlock({ block }: { block: Block }) {
   }
   if (role === "counter") {
     return (
-      <div className="surface my-5 rounded-md border border-rose-500/30 px-5 py-4">
-        <p className="mb-1 text-[10px] tracking-[0.18em] text-rose-400 uppercase">
+      <div className="surface my-5 rounded-md border border-destructive/30 px-5 py-4">
+        <p className="mb-1 text-[10px] tracking-[0.18em] text-destructive uppercase">
           Counter-argument
         </p>
         <RichOrText
@@ -116,8 +116,8 @@ export function CitationBlock({ block }: { block: Block }) {
   const page = getStr(block.content, "page")
   const label = source ?? text ?? "Source"
   return (
-    <figure className="surface my-5 rounded-md border border-blue-500/30 px-5 py-4">
-      <p className="mb-1 text-[10px] tracking-[0.18em] text-blue-400 uppercase">
+    <figure className="surface my-5 rounded-md border border-info/30 px-5 py-4">
+      <p className="mb-1 text-[10px] tracking-[0.18em] text-info uppercase">
         Citation
       </p>
       {quote && (
@@ -162,8 +162,8 @@ export function CalloutBlock({ block }: { block: Block }) {
 export function QuestionBlock({ block }: { block: Block }) {
   const text = getText(block.content)
   return (
-    <div className="surface my-6 rounded-md border border-emerald-500/30 px-5 py-4">
-      <p className="mb-1 text-xs tracking-[0.18em] text-emerald-400 uppercase">
+    <div className="surface my-6 rounded-md border border-primary/30 px-5 py-4">
+      <p className="mb-1 text-xs tracking-[0.18em] text-primary uppercase">
         Open question
       </p>
       <p className="font-display text-xl text-foreground">{text}</p>

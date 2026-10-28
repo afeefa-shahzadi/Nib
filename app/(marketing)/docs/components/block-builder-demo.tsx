@@ -70,7 +70,7 @@ export function BlockBuilderDemo() {
               className="mt-2 w-full rounded-md border border-border bg-background p-3 text-sm focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
             />
             {!text.trim() && (
-              <p className="mt-1 text-xs text-amber-400" role="status">
+              <p className="mt-1 text-xs text-note" role="status">
                 Empty content — the block will render as a placeholder.
               </p>
             )}

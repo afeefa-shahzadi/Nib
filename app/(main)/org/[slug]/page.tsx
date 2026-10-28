@@ -82,8 +82,8 @@ export default async function OrgIntranetPage({ params }: { params: Promise<{ sl
       <div className="grid md:grid-cols-2 gap-8">
         <div className="surface rounded-xl p-6 border border-border/60 shadow-sm">
           <div className="flex items-center gap-3 mb-6">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/10">
-              <FileText className="size-5 text-blue-500" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-info/10">
+              <FileText className="size-5 text-info" />
             </div>
             <h2 className="text-xl font-semibold">Internal Documents</h2>
           </div>
@@ -110,8 +110,8 @@ export default async function OrgIntranetPage({ params }: { params: Promise<{ sl
 
         <div className="surface rounded-xl p-6 border border-border/60 shadow-sm">
           <div className="flex items-center gap-3 mb-6">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500/10">
-              <Users className="size-5 text-green-500" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+              <Users className="size-5 text-primary" />
             </div>
             <h2 className="text-xl font-semibold">Directory</h2>
           </div>

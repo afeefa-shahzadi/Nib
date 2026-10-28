@@ -93,7 +93,7 @@ export function AuthorDashboardClient({
       label: "Content Graph",
       value: "View",
       icon: GitBranch,
-      accent: "text-blue-500",
+      accent: "text-info",
       href: "/studio/graph",
     },
   ]

@@ -687,14 +687,14 @@ export default function DraftsPage() {
                     {piece.status === "deleted" ? (
                       <DropdownMenuItem
                         onClick={() => deleteSinglePiece(piece.id)}
-                        className="text-red-600 focus:bg-red-50 focus:text-red-600 dark:focus:bg-red-950"
+                        className="text-destructive focus:bg-destructive focus:text-destructive dark:focus:bg-destructive"
                       >
                         <Trash2 className="mr-2 size-4" /> Delete permanently
                       </DropdownMenuItem>
                     ) : (
                       <DropdownMenuItem
                         onClick={() => updateSinglePiece(piece.id, "deleted")}
-                        className="text-red-600 focus:bg-red-50 focus:text-red-600 dark:focus:bg-red-950"
+                        className="text-destructive focus:bg-destructive focus:text-destructive dark:focus:bg-destructive"
                       >
                         <Trash2 className="mr-2 size-4" /> Move to bin
                       </DropdownMenuItem>

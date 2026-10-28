@@ -121,7 +121,7 @@ export function RichOrText({
       const escaped = hl.text_content.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       const rgx = new RegExp(`(${escaped})`, 'gi')
       const isAnnotation = hl.annotations && hl.annotations.length > 0
-      const colorClass = isAnnotation ? 'bg-green-200/50 dark:bg-green-900/40 border-b-2 border-green-400 dark:border-green-600' : 'bg-amber-200/50 dark:bg-amber-900/40'
+      const colorClass = isAnnotation ? 'bg-primary/25 border-b-2 border-primary' : 'bg-note/25'
       const mark = `<mark class="${colorClass} text-foreground rounded-sm px-0.5 highlight-marker" data-highlight-id="${hl.id}">${hl.text_content}</mark>`
       
       if (html) html = html.replace(rgx, mark)
@@ -135,7 +135,7 @@ export function RichOrText({
       if (!c.quoted_text) return
       const escaped = c.quoted_text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       const rgx = new RegExp(`(${escaped})`, 'gi')
-      const mark = `<span class="inline-comment-marker bg-purple-200/50 dark:bg-purple-900/40 border-b-2 border-purple-400 dark:border-purple-600 cursor-pointer text-foreground" data-comment-id="${c.id}">${c.quoted_text}</span>`
+      const mark = `<span class="inline-comment-marker bg-info/25 border-b-2 border-info cursor-pointer text-foreground" data-comment-id="${c.id}">${c.quoted_text}</span>`
       
       if (html) html = html.replace(rgx, mark)
       else if (text) text = text.replace(rgx, mark)

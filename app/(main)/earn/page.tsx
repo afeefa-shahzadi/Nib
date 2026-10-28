@@ -33,7 +33,7 @@ type Stream = {
 function streams(fmt: (rupees: number) => string): Stream[] {
   return [
     {
-      icon: <Heart className="size-5 text-rose-500" />,
+      icon: <Heart className="size-5 text-destructive" />,
       title: "Tips from readers",
       who: "Author",
       payout: `${fmt(20)} – ∞ per tip`,
@@ -46,7 +46,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Layers className="size-5 text-emerald-500" />,
+      icon: <Layers className="size-5 text-primary" />,
       title: "Curator Collections",
       who: "Curator",
       payout: "15% of every sale in your collection",
@@ -59,7 +59,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Megaphone className="size-5 text-amber-500" />,
+      icon: <Megaphone className="size-5 text-note" />,
       title: "Sponsored Pieces",
       who: "Author",
       payout: "80% of the sponsor deal",
@@ -72,7 +72,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Sparkles className="size-5 text-emerald-500" />,
+      icon: <Sparkles className="size-5 text-primary" />,
       title: "Insight Points (daily quests)",
       who: "Reader",
       payout: `Up to 58 IP/day (≈ ${fmt(5.8)})`,
@@ -85,7 +85,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Flame className="size-5 text-orange-500" />,
+      icon: <Flame className="size-5 text-warn" />,
       title: "Reading-streak bonuses",
       who: "Reader",
       payout: "+50 / +250 / +1000 IP",
@@ -98,7 +98,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Trophy className="size-5 text-amber-500" />,
+      icon: <Trophy className="size-5 text-note" />,
       title: "Monthly leaderboard",
       who: "Reader",
       payout: "Recognition for the most engaged",
@@ -111,7 +111,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Coins className="size-5 text-yellow-500" />,
+      icon: <Coins className="size-5 text-note" />,
       title: "Memberships (Studio)",
       who: "Author",
       payout: "100% of subscription revenue",
@@ -222,7 +222,7 @@ export default function EarnPage() {
             </div>
             <div className="surface rounded-xl border border-border/60 p-6">
               <div className="mb-4 flex items-center gap-2">
-                <Trophy className="size-4 text-amber-500" />
+                <Trophy className="size-4 text-note" />
                 <h3 className="font-display text-lg">
                   This month&apos;s leaderboard
                 </h3>

@@ -200,9 +200,9 @@ export function InteractiveExercise({
   }
 
   return (
-    <div className="surface my-6 rounded-md border border-emerald-500/30 px-5 py-4 shadow-sm">
+    <div className="surface my-6 rounded-md border border-primary/30 px-5 py-4 shadow-sm">
       <div className="mb-2 flex items-center gap-2">
-        <span className="text-[10px] tracking-[0.18em] text-emerald-400 uppercase">
+        <span className="text-[10px] tracking-[0.18em] text-primary uppercase">
           Exercise{" "}
           {exerciseType !== "short_answer" &&
             `· ${exerciseType.replace(/_/g, " ")}`}
@@ -253,8 +253,8 @@ export function InteractiveExercise({
             {(answer ||
               (options && options.some((o) => o.isCorrect || o.pairText))) &&
               exerciseType !== "poll" && (
-                <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-4">
-                  <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-emerald-500 uppercase">
+                <div className="rounded-md border border-primary/20 bg-primary/5 p-4">
+                  <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-primary uppercase">
                     Solution
                   </p>
                   {answer && (
@@ -265,7 +265,7 @@ export function InteractiveExercise({
 
                   {(exerciseType === "multiple_choice" ||
                     exerciseType === "multi_select") && (
-                    <ul className="list-inside list-disc space-y-1 text-sm font-medium text-emerald-600/90 dark:text-emerald-400/90">
+                    <ul className="list-inside list-disc space-y-1 text-sm font-medium text-primary/90">
                       {options
                         .filter((o) => o.isCorrect)
                         .map((o, i) => (
@@ -284,8 +284,8 @@ export function InteractiveExercise({
                           <span className="font-medium text-muted-foreground">
                             {o.text}
                           </span>
-                          <span className="font-bold text-emerald-500">→</span>
-                          <span className="text-emerald-600 dark:text-emerald-400">
+                          <span className="font-bold text-primary">→</span>
+                          <span className="text-primary">
                             {o.pairText}
                           </span>
                         </div>

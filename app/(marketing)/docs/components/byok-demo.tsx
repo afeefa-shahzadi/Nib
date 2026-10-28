@@ -95,8 +95,8 @@ export function ByokDemo() {
               )}
 
               {provider !== "mycelium" && apiKey.length > 5 && (
-                <div className="animate-in rounded border border-emerald-500/20 bg-emerald-500/10 p-3 fade-in">
-                  <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <div className="animate-in rounded border border-primary/20 bg-primary/10 p-3 fade-in">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
                     <Check className="size-3" /> Key saved (demo)
                   </p>
                 </div>

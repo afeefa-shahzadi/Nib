@@ -261,7 +261,7 @@ export default function LeaderboardPage() {
       <main className="flex-1">
         <section className="container-wide pt-12 pb-6 md:pt-16">
           <div className="mb-3 flex items-center gap-3">
-            <Trophy className="size-5 text-amber-500" />
+            <Trophy className="size-5 text-note" />
             <p className="text-xs tracking-[0.22em] text-primary uppercase">
               Live leaderboard
             </p>

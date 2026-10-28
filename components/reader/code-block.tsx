@@ -182,7 +182,7 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
             {outputTab === "console" && (
               <>
                 {output.stderr && (
-                  <pre className="whitespace-pre-wrap font-mono text-[12px] text-red-400 mb-2">{output.stderr}</pre>
+                  <pre className="whitespace-pre-wrap font-mono text-[12px] text-destructive mb-2">{output.stderr}</pre>
                 )}
                 {output.code !== undefined && (
                   <div className="text-[11px] text-[#858585] mt-1">

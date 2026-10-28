@@ -95,12 +95,12 @@ interface Props {
 const RICH_KIND_CLASS: Partial<Record<BlockKind, string>> = {
   callout: "border-l-2 border-primary pl-3",
   quote: "border-l-2 border-border pl-3 italic",
-  thesis: "border-l-2 border-amber-500 pl-3",
+  thesis: "border-l-2 border-note pl-3",
   counter: "border-l-2 border-destructive pl-3",
-  evidence: "border-l-2 border-emerald-500 pl-3",
+  evidence: "border-l-2 border-primary pl-3",
   footnote: "border-l-2 border-border pl-3 text-sm text-muted-foreground",
   gated: "rounded-r border-l-2 border-primary bg-primary/5 pl-3",
-  question: "border-l-2 border-blue-500 pl-3",
+  question: "border-l-2 border-info pl-3",
 }
 
 const RICH_KINDS = new Set([
@@ -355,7 +355,7 @@ export const BlockCard = memo(function BlockCard({
               e.stopPropagation()
               onUpdate({ isNsfw: !block.isNsfw })
             }}
-            className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${block.isNsfw ? "bg-red-500/20 text-red-500 hover:bg-red-500/30" : "bg-transparent text-muted-foreground hover:bg-accent/50"}`}
+            className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${block.isNsfw ? "bg-destructive/20 text-destructive hover:bg-destructive/30" : "bg-transparent text-muted-foreground hover:bg-accent/50"}`}
             title="Mark as explicit (18+ only)"
           >
             {block.isNsfw ? "18+" : "NSFW"}

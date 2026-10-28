@@ -34,9 +34,9 @@ function TabBtn({ active, onClick, label }: { active: boolean; onClick: () => vo
 }
 
 function RankCell({ rank }: { rank: number }) {
-  if (rank === 1) return <Crown className="mx-auto size-6 text-amber-500" />
-  if (rank === 2) return <Medal className="mx-auto size-6 text-slate-400" />
-  if (rank === 3) return <Medal className="mx-auto size-6 text-orange-600" />
+  if (rank === 1) return <Crown className="mx-auto size-6 text-note" />
+  if (rank === 2) return <Medal className="mx-auto size-6 text-muted-foreground" />
+  if (rank === 3) return <Medal className="mx-auto size-6 text-warn" />
   return <span className="text-muted-foreground">{rank}</span>
 }
 
@@ -176,7 +176,7 @@ export default function LeaderboardPage() {
     <div className="mx-auto w-full max-w-4xl space-y-8 p-6 md:p-8">
       <header className="flex flex-col gap-2">
         <h1 className="font-display text-3xl flex items-center gap-3">
-          <Trophy className="size-8 text-amber-500" /> Leaderboard
+          <Trophy className="size-8 text-note" /> Leaderboard
         </h1>
         <p className="text-sm text-muted-foreground">
           Top authors and readers ranked by XP earned or daily streaks maintained.
@@ -186,7 +186,7 @@ export default function LeaderboardPage() {
       {/* Tab Bar */}
       <div className="flex gap-1 rounded-xl border border-border/50 bg-muted/40 p-1 w-fit">
         <TabBtn active={tab === "xp"} onClick={() => handleTab("xp")} label={<span className="flex items-center gap-1.5"><Star className="size-3.5 fill-primary text-primary" /> XP Ranking</span>} />
-        <TabBtn active={tab === "streak"} onClick={() => handleTab("streak")} label={<span className="flex items-center gap-1.5"><Flame className="size-3.5 text-orange-500" /> Streaks</span>} />
+        <TabBtn active={tab === "streak"} onClick={() => handleTab("streak")} label={<span className="flex items-center gap-1.5"><Flame className="size-3.5 text-warn" /> Streaks</span>} />
       </div>
 
       {/* Filters */}
@@ -241,7 +241,7 @@ export default function LeaderboardPage() {
                 pagedXp.map((entry) => (
                   <div
                     key={entry.userId}
-                    className={`grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 px-6 py-4 transition-colors hover:bg-muted/50 ${entry.rank <= 3 ? "bg-amber-500/5" : ""}`}
+                    className={`grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 px-6 py-4 transition-colors hover:bg-muted/50 ${entry.rank <= 3 ? "bg-note/5" : ""}`}
                   >
                     <div className="w-12 text-center font-display text-lg font-bold">
                       <RankCell rank={entry.rank} />
@@ -294,7 +294,7 @@ export default function LeaderboardPage() {
                 pagedStreak.map((entry) => (
                   <div
                     key={entry.userId}
-                    className={`grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 px-6 py-4 transition-colors hover:bg-muted/50 ${entry.rank <= 3 ? "bg-orange-500/5" : ""}`}
+                    className={`grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 px-6 py-4 transition-colors hover:bg-muted/50 ${entry.rank <= 3 ? "bg-warn/5" : ""}`}
                   >
                     <div className="w-12 text-center font-display text-lg font-bold">
                       <RankCell rank={entry.rank} />
@@ -305,7 +305,7 @@ export default function LeaderboardPage() {
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="font-medium truncate">{entry.displayName}</span>
                           {entry.isActiveToday && (
-                            <span className="shrink-0 rounded-full bg-orange-500/10 px-1.5 py-0.5 text-[10px] font-medium text-orange-500">
+                            <span className="shrink-0 rounded-full bg-warn/10 px-1.5 py-0.5 text-[10px] font-medium text-warn">
                               Active today
                             </span>
                           )}
@@ -319,7 +319,7 @@ export default function LeaderboardPage() {
                       {entry.longestStreak} days
                     </div>
                     <div className="w-28 text-right">
-                      <div className="inline-flex items-center gap-1.5 font-display text-lg font-bold text-orange-500">
+                      <div className="inline-flex items-center gap-1.5 font-display text-lg font-bold text-warn">
                         <Flame className="size-4" />
                         {entry.currentStreak}
                         <span className="text-xs font-normal text-muted-foreground">days</span>

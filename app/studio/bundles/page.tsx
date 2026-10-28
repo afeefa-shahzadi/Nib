@@ -280,7 +280,7 @@ export default function BundlesPage() {
               {pendingPieces.map((p, i) => (
                 <div key={i} className="text-sm font-medium flex items-center justify-between">
                   <span>{p.title}</span>
-                  <button type="button" onClick={() => setPendingPieces(pendingPieces.filter((_, idx) => idx !== i))} className="text-red-500 hover:underline text-xs">Remove</button>
+                  <button type="button" onClick={() => setPendingPieces(pendingPieces.filter((_, idx) => idx !== i))} className="text-destructive hover:underline text-xs">Remove</button>
                 </div>
               ))}
             </div>

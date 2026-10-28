@@ -69,8 +69,8 @@ export function AudioNoteBlock({ block }: { block: Block }) {
   const video = audio ? isVideoUrl(audio) : false
 
   return (
-    <figure className="surface my-6 rounded-md border border-cyan-500/30 px-5 py-4">
-      <p className="mb-2 text-[10px] tracking-[0.18em] text-cyan-400 uppercase">
+    <figure className="surface my-6 rounded-md border border-info/30 px-5 py-4">
+      <p className="mb-2 text-[10px] tracking-[0.18em] text-info uppercase">
         {video ? "Video" : "Audio note"}
       </p>
       {audio ? (

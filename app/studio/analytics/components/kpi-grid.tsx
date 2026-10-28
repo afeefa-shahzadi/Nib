@@ -25,7 +25,7 @@ export function KpiGrid({ kpis }: { kpis: KpiItem[] }) {
             {c.delta !== 0 && (
               <p
                 className={`mt-1 inline-flex items-center gap-1 text-xs ${
-                  up ? "text-emerald-500" : "text-rose-500"
+                  up ? "text-primary" : "text-destructive"
                 }`}
               >
                 {up ? (

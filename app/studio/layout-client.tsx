@@ -331,7 +331,7 @@ export default function StudioLayoutClient({
                   @{profile.handle}
                 </p>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-medium text-amber-500">
+                  <span className="text-[10px] font-medium text-note">
                     {profile.xp || 0} XP
                   </span>
                 </div>
@@ -389,7 +389,7 @@ export default function StudioLayoutClient({
                 {!!notificationsCount && (
                   <Badge
                     variant="default"
-                    className="absolute -right-1 -top-1 size-2 rounded-full bg-red-500"
+                    className="absolute -right-1 -top-1 size-2 rounded-full bg-destructive"
                   />
                 )}
               </Button>

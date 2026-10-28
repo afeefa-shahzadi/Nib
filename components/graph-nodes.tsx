@@ -34,24 +34,24 @@ export function PieceNode({ data }: { data: Record<string, unknown> }) {
                   "flex items-center justify-center rounded-full border-2 shadow-sm transition-transform group-hover:scale-110",
                   p.author ? "h-8 w-8" : "h-11 w-11",
                   p.reposted_from
-                    ? "border-amber-700 bg-amber-500"
+                    ? "border-note bg-note"
                     : p.author
-                    ? "border-dashed border-zinc-500 bg-zinc-200 dark:bg-zinc-800"
-                    : "border-teal-700 bg-teal-500"
+                    ? "border-dashed border-border bg-muted"
+                    : "border-info bg-info"
                 )}
               >
                 {p.reposted_from && (
                   <Repeat className="size-5 text-white/90" />
                 )}
                 {!p.reposted_from && p.author && (
-                  <User className="size-4 text-zinc-600 dark:text-zinc-400" />
+                  <User className="size-4 text-muted-foreground" />
                 )}
               </div>
               <span
                 className={cn(
                   "mt-1 rounded px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap shadow-sm backdrop-blur-sm",
                   p.author
-                    ? "bg-zinc-100/80 text-zinc-600 dark:bg-zinc-800/80 dark:text-zinc-300"
+                    ? "bg-muted/80 text-muted-foreground dark:bg-muted/80 dark:text-muted-foreground"
                     : "bg-background/80 text-foreground"
                 )}
               >
@@ -70,10 +70,10 @@ export function PieceNode({ data }: { data: Record<string, unknown> }) {
               className={cn(
                 "font-semibold hover:underline",
                 p.reposted_from
-                  ? "text-amber-600"
+                  ? "text-note"
                   : p.author
-                  ? "text-zinc-600 dark:text-zinc-300"
-                  : "text-teal-600"
+                  ? "text-muted-foreground"
+                  : "text-info"
               )}
             >
               {p.author ? `${p.author.display_name || p.author.handle}` : p.title}
@@ -101,7 +101,7 @@ export function BranchNode({ data }: { data: Record<string, unknown> }) {
   const badge = (
     <Badge
       variant="outline"
-      className="border-green-500/30 bg-green-500/10 whitespace-nowrap text-green-600 shadow-sm hover:bg-green-500/20"
+      className="border-primary/30 bg-primary/10 whitespace-nowrap text-primary shadow-sm hover:bg-primary/20"
     >
       {b.branch_type || b.type || "Branch"}
     </Badge>
@@ -120,7 +120,7 @@ export function BranchNode({ data }: { data: Record<string, unknown> }) {
           )}
         </HoverCardTrigger>
         <HoverCardContent side="top" className="z-50 w-64 text-sm">
-          <h4 className="font-semibold text-green-500 capitalize">
+          <h4 className="font-semibold text-primary capitalize">
             {b.branch_type || b.type || "Branch"}
           </h4>
           {b.purpose && (
