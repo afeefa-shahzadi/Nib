@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { CurrencyCode } from "@/lib/currency"
 import { getServerLocalAmount } from "@/lib/currency-server"
@@ -66,7 +66,7 @@ const STUDIO_PRICE_PAISE = 49_900
 
 export async function createStudioSubscription(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -80,6 +80,7 @@ export async function createStudioSubscription(args: { data?: any } = {}) {
     data: { currency: CurrencyCode }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
     const planId = await ensurePlan(
       "Mycelium Studio",
       STUDIO_PRICE_PAISE,
@@ -122,7 +123,7 @@ export async function createStudioSubscription(args: { data?: any } = {}) {
 
 export async function cancelStudioSubscription() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -148,7 +149,7 @@ export async function cancelStudioSubscription() {
 
 export async function cancelReaderSubscription() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -177,7 +178,7 @@ const READER_PRICE_PAISE = 19_900
 
 export async function createReaderPassSubscription(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -191,6 +192,7 @@ export async function createReaderPassSubscription(args: { data?: any } = {}) {
     data: { currency: CurrencyCode }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
     const planId = await ensurePlan(
       "Mycelium Reader Pass",
       READER_PRICE_PAISE,
@@ -234,7 +236,7 @@ const ORG_SEAT_PRICE_PAISE = 39_900
 
 export async function createOrgSubscription(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -302,7 +304,7 @@ export async function createOrgSubscription(args: { data?: any } = {}) {
 // ============== Plan lookup ==============
 export async function getMyPlan() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { ActionContext } from "@/lib/types/actions"
 
 // ============== ANNOTATION UPVOTES ==============
 export async function upvoteAnnotation(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -68,7 +68,7 @@ export async function upvoteAnnotation(args: { data?: any } = {}) {
 
 export async function removeUpvote(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -97,7 +97,6 @@ export async function removeUpvote(args: { data?: any } = {}) {
 
 export async function listAnnotationUpvotes(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { annotationIds: string[] } }) => {
     if (data.annotationIds.length === 0)
@@ -119,7 +118,7 @@ export async function listAnnotationUpvotes(args: { data?: any } = {}) {
 // ============== COLLECTIONS ==============
 export async function createCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -138,6 +137,7 @@ export async function createCollection(args: { data?: any } = {}) {
     }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
     const { data: row, error } = await supabaseAdmin
       .from("collections")
       .insert({
@@ -170,7 +170,7 @@ export async function createCollection(args: { data?: any } = {}) {
 
 export async function addToCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -193,7 +193,7 @@ export async function addToCollection(args: { data?: any } = {}) {
       throw new Error("Not your collection")
     // collection_items has no user write policy (curator is checked above);
     // the cookie-bound client is denied, so write with the service role.
-    const svc = await createServiceRoleClient()
+    const svc = supabaseAdmin
     const { error } = await svc.from("collection_items").insert({
       collection_id: data.collectionId,
       content_object_id: data.contentObjectId,
@@ -212,7 +212,7 @@ export async function addToCollection(args: { data?: any } = {}) {
 
 export async function removeFromCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -233,7 +233,7 @@ export async function removeFromCollection(args: { data?: any } = {}) {
       .single()
     if (!c || c.curator_id !== context.userId)
       throw new Error("Not your collection")
-    await (await createServiceRoleClient())
+    await supabaseAdmin
       .from("collection_items")
       .delete()
       .eq("collection_id", data.collectionId)
@@ -248,7 +248,6 @@ export async function removeFromCollection(args: { data?: any } = {}) {
 
 export async function listPublicCollections() {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async () => {
     const { data } = await supabaseAdmin
@@ -287,7 +286,7 @@ export async function listPublicCollections() {
 
 export async function getCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const viewerId = _auth?.user?.id
 
   const __handler = async ({ data }: { data: { id: string } }) => {
@@ -348,7 +347,7 @@ export async function getCollection(args: { data?: any } = {}) {
 
 export async function myCollections() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

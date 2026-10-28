@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createHmac, timingSafeEqual } from "crypto"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
-import { createClient } from "@supabase/supabase-js"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { assertMonetizable } from "@/lib/nsfw"
 import { checkRateLimit } from "@/lib/rate-limit.server"
@@ -42,7 +41,7 @@ async function rzFetch(path: string, init: RequestInit = {}) {
 // ============== Create one-time order (bundle / piece / tip) ==============
 export async function createRazorpayOrder(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -114,11 +113,7 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
       }),
     })) as { id: string; amount: number; currency: string }
 
-    const serviceClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SECRET_KEY!,
-      { auth: { persistSession: false, autoRefreshToken: false } }
-    )
+    const serviceClient = supabaseAdmin
 
     const item_id = data.contentObjectId ?? resolvedAuthorId!
 
@@ -162,7 +157,7 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
 // ============== Verify checkout signature & mark paid ==============
 export async function verifyRazorpayPayment(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -197,7 +192,7 @@ export async function verifyRazorpayPayment(args: { data?: any } = {}) {
     // client above can't flip the purchase or credit the author's ledger — it
     // would silently no-op, leaving settlement entirely dependent on the webhook.
     // The Razorpay signature is verified above, so elevated settlement is safe.
-    const svc = await createServiceRoleClient()
+    const svc = supabaseAdmin
     const { settlePaidPurchase } = await import(
       "@/actions/monetization/payments"
     )
@@ -256,7 +251,7 @@ export async function createRazorpaySubscription(
   args: { data?: any } = {}
 ) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -272,6 +267,7 @@ export async function createRazorpaySubscription(
     }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Sign in to continue.")
     const tier = await ensureTierPlan(data.tierId)
 
     const sub = (await rzFetch("/subscriptions", {
@@ -288,11 +284,7 @@ export async function createRazorpaySubscription(
       }),
     })) as { id: string }
 
-    const serviceClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SECRET_KEY!,
-      { auth: { persistSession: false, autoRefreshToken: false } }
-    )
+    const serviceClient = supabaseAdmin
 
     const { error } = await serviceClient.from("payment_subscriptions").insert({
       user_id: context.userId!,
@@ -318,7 +310,7 @@ export async function createRazorpaySubscription(
 // ============== My access: list purchases + active subs ==============
 export async function getMyAccess() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

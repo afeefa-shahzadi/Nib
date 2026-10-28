@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { encryptSecret, decryptSecret } from "@/lib/crypto"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import {
@@ -21,7 +21,7 @@ export type MaskedPayoutMethod = {
 }
 
 async function currentUserId(): Promise<string | null> {
-  const auth = await createAdminClient()
+  const auth = await createClient()
   const { data } = await auth.auth.getUser()
   return data?.user?.id ?? null
 }

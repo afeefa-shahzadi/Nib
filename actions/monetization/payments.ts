@@ -1,6 +1,6 @@
 "use server"
 import { createHmac, timingSafeEqual } from "crypto"
-import { createAdminClient, createClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { assertMonetizable } from "@/lib/nsfw"
 import { assertNotRestricted } from "@/lib/restrictions"
@@ -75,7 +75,7 @@ export async function listActiveBoosts() {
 // ============== SPONSORSHIPS ==============
 export async function togglePieceMonetization(args: { data?: unknown } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -123,7 +123,6 @@ export async function togglePieceMonetization(args: { data?: unknown } = {}) {
 
 export async function getActiveSponsorships(args: { data?: unknown } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { contentObjectId: string } }) => {
     const now = new Date().toISOString()
@@ -324,7 +323,7 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
 
 export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -427,7 +426,7 @@ export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
 // ============== EARNINGS + PAYOUTS ==============
 export async function getMyEarnings() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -480,7 +479,7 @@ export async function getMyEarnings() {
 
 export async function requestPayout(args: { data?: unknown } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -498,10 +497,10 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     const rl = await checkRateLimit("payout_request", context.userId, 20, 3600)
     if (!rl.ok) throw new Error("Too many payout attempts. Please wait.")
     // Reputation gate: a restricted creator can't withdraw while penalized.
-    // restricted_until is service-role-only; supabaseAdmin forwards the user JWT
-    // and reads null (gate opens), so check it with the true service role.
+    // restricted_until is service-role-only (a user client reads null and the
+    // gate opens); supabaseAdmin is the service role.
     await assertNotRestricted(
-      await createServiceRoleClient(),
+      supabaseAdmin,
       context.userId!,
       "payout"
     )
@@ -519,7 +518,7 @@ export async function requestPayout(args: { data?: unknown } = {}) {
       typeof data.destination === "string" ? data.destination.trim() : ""
     let payoutMethodId: string | null = null
     if (data.payout_method_id) {
-      const svc = await createServiceRoleClient()
+      const svc = supabaseAdmin
       const { data: method } = await svc
         .from("payout_methods")
         .select("id, user_id, method_type, account_name, ifsc, vpa, pan")
@@ -813,7 +812,7 @@ export async function calculateAuthorNetPaise(
 const STUDIO_MONTH_PAISE = 49_900
 export async function redeemStudioFromEarnings() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
