@@ -1,0 +1,210 @@
+import { test, expect, type Page } from "@playwright/test"
+import { randomUUID } from "crypto"
+import * as fs from "fs"
+import { admin, fillLogin, createTestUser } from "./helpers"
+
+// Task 18: reader action bar + subscribe modal.
+const PIECE = "/u/creator_demo/the-shape-of-attention"
+const SHOTS = ".superpowers/sdd/2026-10-28-free-launch/shots/task-18"
+const MORE_ITEMS = [/^Listen$/, /Listen settings/, /Responses/, /ELI5/, /Repost/, /Clap/, /Report/]
+
+// Keep the subscribe modal out of layout tests: mark it as already shown this session.
+async function suppressSubscribeModal(page: Page) {
+  await page.addInitScript(() => {
+    try {
+      sessionStorage.setItem("subscribe_modal_shown", "1")
+    } catch {}
+  })
+}
+
+async function dismissCookies(page: Page) {
+  await page.getByRole("button", { name: "Essential only" }).click({ timeout: 3000 }).catch(() => {})
+}
+
+const bar = (page: Page) => page.locator("article > .hairline-b")
+
+for (const [w, h] of [
+  [375, 812],
+  [768, 1024],
+  [1280, 800],
+] as const) {
+  test(`reader bar at ${w}px: one row, Save + Share + More, no page overflow`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h })
+    await page.emulateMedia({ colorScheme: "dark" })
+    await suppressSubscribeModal(page)
+    await page.goto(PIECE)
+    await dismissCookies(page)
+    await expect(bar(page)).toBeVisible()
+
+    // Only the mode control + Save, Share, More above the body.
+    await expect(bar(page).getByRole("button", { name: "Save", exact: true })).toBeVisible()
+    await expect(bar(page).getByRole("button", { name: /^Share/ })).toBeVisible()
+    await expect(bar(page).getByRole("button", { name: "More actions" })).toBeVisible()
+    for (const hidden of [/Listen to this piece/, /^Responses$/, /Explain Like/, /^Repost$/, /^Report this piece$/, /^Clap/]) {
+      await expect(bar(page).getByRole("button", { name: hidden })).toHaveCount(0)
+    }
+    await expect(bar(page).getByRole("radiogroup", { name: "Reading mode" })).toBeVisible()
+    await expect(bar(page).getByRole("combobox")).toHaveCount(0) // no dropdown select
+
+    const m = await page.evaluate(() => {
+      const el = document.querySelector("article > .hairline-b") as HTMLElement
+      const r = el.getBoundingClientRect()
+      const kids = [...el.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().width > 0)
+      const tops = new Set(kids.map((b) => Math.round(b.getBoundingClientRect().top)))
+      const clipped = kids.filter((b) => {
+        const br = b.getBoundingClientRect()
+        // mode chips may scroll inside their own scroller; everything else must be on-screen
+        return !b.closest("[aria-label='Reading mode']") && (br.right > window.innerWidth || br.left < 0)
+      }).length
+      return {
+        pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+        rows: tops.size,
+        clipped,
+        barRight: r.right,
+      }
+    })
+    expect(m.pageOverflow).toBeLessThanOrEqual(0)
+    expect(m.rows).toBe(1)
+    expect(m.clipped).toBe(0)
+
+    fs.mkdirSync(SHOTS, { recursive: true })
+    await page.screenshot({ path: `${SHOTS}/reader-${w}x${h}-dark.png` })
+    await bar(page).getByRole("button", { name: "More actions" }).click()
+    await expect(page.getByRole("menu")).toBeVisible()
+    for (const name of MORE_ITEMS) {
+      await expect(page.getByRole("menu").getByRole("menuitem", { name })).toBeVisible()
+    }
+    await page.waitForTimeout(300) // let the menu's open animation finish
+    await page.screenshot({ path: `${SHOTS}/reader-${w}x${h}-dark-more.png` })
+  })
+}
+
+test("at 375px every header target is >= 44px tall and no text is under 12px", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await suppressSubscribeModal(page)
+  await page.goto(PIECE)
+  await dismissCookies(page)
+  await expect(bar(page)).toBeVisible()
+  const bad = await page.evaluate(() => {
+    const barEl = document.querySelector("article > .hairline-b") as HTMLElement
+    const bottom = barEl.getBoundingClientRect().bottom
+    const article = document.querySelector("article")!
+    const visible = (e: Element) => {
+      const r = e.getBoundingClientRect()
+      return r.width > 1 && r.height > 1 && r.bottom <= bottom && getComputedStyle(e).visibility !== "hidden"
+    }
+    const small: string[] = []
+    for (const e of article.querySelectorAll("a, button, [role=radio], [role=tab], [role=combobox]")) {
+      if (!visible(e)) continue
+      const hgt = e.getBoundingClientRect().height
+      if (hgt < 44) small.push(`target ${e.tagName} "${(e.textContent || e.getAttribute("aria-label") || "").trim()}" ${hgt}px`)
+    }
+    for (const e of article.querySelectorAll("*")) {
+      if (!visible(e)) continue
+      const ownText = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())
+      const fs = parseFloat(getComputedStyle(e).fontSize)
+      if (ownText && fs < 12) small.push(`text "${e.textContent!.trim().slice(0, 30)}" ${fs}px`)
+    }
+    return small
+  })
+  expect(bad).toEqual([])
+})
+
+test("mode control switches mode", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await suppressSubscribeModal(page)
+  await page.goto(PIECE)
+  await dismissCookies(page)
+  const group = bar(page).getByRole("radiogroup", { name: "Reading mode" })
+  await expect(group.getByRole("radio", { name: "standard" })).toHaveAttribute("aria-checked", "true")
+  await group.getByRole("radio", { name: "debate" }).click()
+  await page.waitForURL(/mode=debate/)
+  await expect(group.getByRole("radio", { name: "debate" })).toHaveAttribute("aria-checked", "true")
+})
+
+test("More menu actions still work for a signed-in reader", async ({ page }) => {
+  test.setTimeout(120_000)
+  const email = `chrome_e2e_${Date.now()}@example.com`
+  const password = `T-${randomUUID()}`
+  const id = await createTestUser(email, password)
+  try {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await suppressSubscribeModal(page)
+    await page.goto("/login")
+    await fillLogin(page, email, password)
+    await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20_000 })
+    await page.goto(PIECE)
+    await dismissCookies(page)
+    await page.getByRole("button", { name: "Maybe later" }).click({ timeout: 2000 }).catch(() => {})
+    const more = bar(page).getByRole("button", { name: "More actions" })
+    const item = (name: RegExp) => page.getByRole("menu").getByRole("menuitem", { name })
+
+    // Clap keeps the menu open and counts.
+    await more.click()
+    await item(/Clap/).click()
+    await expect(item(/Clap/)).toHaveAttribute("aria-label", /you: 1\/50/)
+    await page.keyboard.press("Escape")
+
+    for (const [name, dialog] of [
+      [/Listen settings/, /Listen settings/],
+      [/Responses/, /Responses/],
+      [/Repost/, /Repost this piece/],
+      [/Report/, /Report this piece/],
+    ] as const) {
+      await more.click()
+      await item(name).click()
+      await expect(page.getByRole("dialog", { name: dialog })).toBeVisible()
+      await page.keyboard.press("Escape")
+      await expect(page.getByRole("dialog")).toHaveCount(0)
+    }
+
+    // Share copies the link (no navigator.share in desktop Chromium).
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+    await bar(page).getByRole("button", { name: /^Share/ }).click()
+    await expect(page.getByText("Link copied")).toBeVisible()
+  } finally {
+    const db = admin()
+    await db.from("piece_claps").delete().eq("user_id", id)
+    await db.from("profiles").delete().eq("id", id)
+    await db.auth.admin.deleteUser(id)
+  }
+})
+
+test("subscribe modal waits for 60% scroll and shows once per session", async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.emulateMedia({ colorScheme: "dark" })
+  await page.goto(PIECE)
+  await dismissCookies(page)
+  const modal = page.getByRole("dialog", { name: /Subscribe to/ })
+
+  await page.waitForTimeout(3000)
+  await expect(modal).toHaveCount(0)
+
+  const scrollTo = (frac: number) =>
+    page.evaluate((f) => {
+      const a = document.querySelector("article")!
+      const top = a.getBoundingClientRect().top + window.scrollY
+      window.scrollTo(0, top + a.offsetHeight * f - window.innerHeight)
+    }, frac)
+  await scrollTo(0.4)
+  await page.waitForTimeout(800)
+  await expect(modal).toHaveCount(0)
+
+  await scrollTo(0.7)
+  await expect(modal).toBeVisible({ timeout: 5000 })
+  await expect(modal).toHaveClass(/bg-popover/)
+  await expect(modal).not.toHaveClass(/zinc/)
+  await expect(modal.getByRole("button", { name: "Create account" })).toHaveClass(/bg-primary/)
+  fs.mkdirSync(SHOTS, { recursive: true })
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: `${SHOTS}/subscribe-modal-1280x800-dark.png` })
+  await page.keyboard.press("Escape")
+  await expect(modal).toHaveCount(0)
+
+  // Same session: not again.
+  await page.reload()
+  await scrollTo(0.7)
+  await page.waitForTimeout(1500)
+  await expect(modal).toHaveCount(0)
+})

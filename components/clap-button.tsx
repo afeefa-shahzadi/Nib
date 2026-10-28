@@ -9,9 +9,12 @@ interface Props {
   pieceId: string
   authed: boolean
   onSignInRequired?: () => void
+  /** Compact row button; extra button props (e.g. from a menu item's asChild) are spread onto it. */
   inline?: boolean
   disabled?: boolean
 }
+
+type ButtonProps = Omit<React.ComponentPropsWithRef<"button">, keyof Props>
 
 export function ClapButton({
   pieceId,
@@ -19,7 +22,8 @@ export function ClapButton({
   onSignInRequired,
   inline,
   disabled,
-}: Props) {
+  ...buttonProps
+}: Props & ButtonProps) {
   const [total, setTotal] = useState(0)
   const [supporters, setSupporters] = useState(0)
   const [mine, setMine] = useState(0)
@@ -112,14 +116,21 @@ export function ClapButton({
     () => () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current)
       if (holdRef.current) clearInterval(holdRef.current)
-      if (saveRef.current) clearTimeout(saveRef.current)
+      if (saveRef.current) {
+        // Unmounting (e.g. the menu holding the button closed): flush instead of dropping.
+        clearTimeout(saveRef.current)
+        if (mineRef.current !== lastSaved.current)
+          save({ data: { piece_id: pieceId, count: mineRef.current } }).catch(() => {})
+      }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
 
   if (inline) {
     return (
       <button
+        {...buttonProps}
         onMouseDown={startHold}
         onMouseUp={stopHold}
         onMouseLeave={stopHold}
@@ -128,27 +139,27 @@ export function ClapButton({
           startHold()
         }}
         onTouchEnd={stopHold}
+        onClick={(e) => {
+          // Keyboard activation (mouse/touch already clapped on press).
+          if (e.detail === 0) bump()
+          buttonProps.onClick?.(e)
+        }}
         aria-label={`Clap (you: ${mine}/50)`}
         aria-disabled={disabled}
         title={disabled ? "You cannot applaud your own piece!" : `Clap (you: ${mine}/50)`}
         className={cn(
-          "relative inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs transition-colors select-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
-          mine > 0
-            ? "text-primary"
-            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+          "relative inline-flex items-center gap-2 select-none",
+          mine > 0 && "text-primary",
           holding && "scale-95",
-          disabled && "opacity-50 cursor-not-allowed"
+          disabled && "opacity-50 cursor-not-allowed",
+          buttonProps.className
         )}
       >
-        <Hand className="size-3.5" />
-        {total > 0 ? formatCompactNumber(total) : "Clap"}
-        {pulse > 0 && (
-          <span
-            key={pulse}
-            aria-hidden
-            className="pointer-events-none absolute -top-2 -right-2 animate-out rounded-full bg-primary px-1 font-mono text-[10px] text-primary-foreground fade-out zoom-out"
-          >
-            +{pulse}
+        <Hand className="size-4" />
+        Clap
+        {total > 0 && (
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+            {formatCompactNumber(total)}
           </span>
         )}
       </button>

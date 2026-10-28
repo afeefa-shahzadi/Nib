@@ -21,18 +21,16 @@ import { AnnotationDialog } from "@/components/reader/annotation-dialog"
 import { SponsoredBanner } from "@/components/sponsored-banner"
 import { PlatformBoostAd } from "@/components/reader/platform-boost-ad"
 import { ReaderActions } from "@/components/reader-actions"
-import { ReportButton } from "@/components/report-button"
 import { EmbeddedRepost } from "@/components/reader/embedded-repost"
 import { SubscribeModal } from "@/components/reader/subscribe-modal"
 import { SubscribeCard } from "@/components/reader/subscribe-card"
-import { ClapButton } from "@/components/clap-button"
 import { PremiumTeaserOverlay } from "@/components/premium-teaser-overlay"
 import { SourcesSheet, type SegregatedSources } from "@/components/reader/sources-sheet"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { createHighlight } from "@/actions/highlights"
-import { ChevronLeft, ChevronRight, Menu, BookOpen } from "lucide-react"
+import { ChevronLeft, ChevronRight, BookOpen } from "lucide-react"
 import { useReaderTelemetry } from "@/hooks/use-telemetry"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -47,13 +45,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Sheet,
   SheetContent,
@@ -183,6 +175,18 @@ export function ReaderClient({
   const tipRef = useRef<HTMLDivElement | null>(null)
   const articleRef = useRef<HTMLElement | null>(null)
   const asideRef = useRef<HTMLDivElement | null>(null)
+  const modeGroupRef = useRef<HTMLDivElement | null>(null)
+
+  // Keep the active mode chip in view when the mode control scrolls (phones).
+  useEffect(() => {
+    const g = modeGroupRef.current
+    const on = g?.querySelector<HTMLElement>('[data-state="on"]')
+    if (!g || !on) return
+    const a = g.getBoundingClientRect()
+    const b = on.getBoundingClientRect()
+    if (b.left < a.left) g.scrollLeft -= a.left - b.left + 12
+    else if (b.right > a.right) g.scrollLeft += b.right - a.right + 12
+  }, [mode])
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
@@ -437,97 +441,37 @@ export function ReaderClient({
 
           {/* Sticky mode bar */}
           <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-            <div className="hairline-b sticky top-16 z-20 -mx-3 mt-10 flex flex-col gap-3 bg-background/85 px-3 py-2 backdrop-blur sm:flex-row sm:items-center sm:gap-4 sm:py-1">
-              <div className="flex items-center justify-between gap-2 px-2 pb-2 sm:flex-1 sm:justify-start sm:pb-0">
-                <div className="flex items-center gap-2">
-                  <span className="shrink-0 text-xs tracking-wider text-muted-foreground uppercase">
-                    Mode
-                  </span>
-                  <div
-                    role="tablist"
-                    aria-label="Reading mode"
-                    className="hidden items-center gap-1 xl:flex"
+            <div className="hairline-b sticky top-16 z-20 -mx-3 mt-10 flex items-center gap-2 bg-background/85 px-3 py-1 backdrop-blur">
+              {/* Scrolls inside itself when the modes don't fit (phones); never the page. */}
+              <ToggleGroup
+                ref={modeGroupRef}
+                type="single"
+                value={mode}
+                onValueChange={(v) => v && setMode(v as ReadingMode)}
+                aria-label="Reading mode"
+                className="min-w-0 flex-1 justify-start overflow-x-auto [scrollbar-width:none] max-lg:[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] [&::-webkit-scrollbar]:hidden"
+              >
+                {MODES.map((m, i) => (
+                  <ToggleGroupItem
+                    key={m}
+                    value={m}
+                    title={`${MODE_HINT[m]} (press ${i + 1})`}
+                    className="h-11 shrink-0 px-3 text-xs tracking-wider text-muted-foreground uppercase data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9"
                   >
-                    {MODES.map((m, i) => (
-                      <button
-                        key={m}
-                        role="tab"
-                        aria-selected={mode === m}
-                        title={`${MODE_HINT[m]} (press ${i + 1})`}
-                        onClick={() => setMode(m)}
-                        className={`shrink-0 rounded-md px-3 py-1.5 text-xs tracking-wider uppercase transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none ${mode === m
-                            ? "bg-primary text-primary-foreground"
-                            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-                          }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="max-w-35 flex-1 xl:hidden">
-                    <Select
-                      value={mode}
-                      onValueChange={(v) => setMode(v as ReadingMode)}
-                    >
-                      <SelectTrigger className="h-8 text-xs tracking-wider uppercase focus:ring-1 focus:ring-ring focus:ring-offset-0">
-                        <SelectValue placeholder="Mode" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {MODES.map((m) => (
-                          <SelectItem
-                            key={m}
-                            value={m}
-                            className="text-xs tracking-wider uppercase"
-                          >
-                            {m}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="flex items-center sm:hidden">
-                  <ClapButton
-                    pieceId={piece.id}
-                    authed={authed}
-                    onSignInRequired={() => router.push("/login")}
-                    inline
-                  />
-                  <ReportButton pieceId={piece.id} authed={authed} />
-                  <button
-                    onClick={() => setMoreOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <Menu className="size-3.5" /> More
-                  </button>
-                </div>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-1">
-                <ReaderActions
-                  pieceId={piece.id}
-                  authed={authed}
-                  articleRef={articleRef}
-                  repostCreditsRequired={!!piece.repost_credits_required}
-                  onShare={share}
-                  blocks={listenBlocks}
-                  initialSaved={initialSaved}
-                />
-                <div className="hidden sm:flex lg:hidden items-center ml-1">
-                  <ClapButton
-                    pieceId={piece.id}
-                    authed={authed}
-                    onSignInRequired={() => router.push("/login")}
-                    inline
-                  />
-                  <button
-                    onClick={() => setMoreOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <Menu className="size-3.5" /> More
-                  </button>
-                </div>
-              </div>
+                    {m}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <ReaderActions
+                pieceId={piece.id}
+                authed={authed}
+                articleRef={articleRef}
+                repostCreditsRequired={!!piece.repost_credits_required}
+                onShare={share}
+                blocks={listenBlocks}
+                initialSaved={initialSaved}
+                onShowInfo={() => setMoreOpen(true)}
+              />
             </div>
 
             <SheetContent
@@ -779,7 +723,8 @@ export function ReaderClient({
       />
       
       {author && piece.author_id && author.handle && (
-        <SubscribeModal 
+        <SubscribeModal
+          articleRef={articleRef}
           authorId={piece.author_id} 
           authorHandle={author.handle} 
           authorName={author.display_name ?? author.handle} 

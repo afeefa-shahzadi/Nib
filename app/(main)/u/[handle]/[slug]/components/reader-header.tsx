@@ -20,7 +20,7 @@ export function ReaderHeader({
     <>
       <p className="flex items-center text-xs tracking-[0.2em] text-primary uppercase">
         {author && (
-          <Link href={`/u/${author.handle}`} className="hover:text-foreground">
+          <Link href={`/u/${author.handle}`} className="inline-flex min-h-11 items-center hover:text-foreground sm:min-h-0">
             @{author.handle}
           </Link>
         )}
@@ -47,7 +47,7 @@ export function ReaderHeader({
             href={piece.source_url}
             target="_blank"
             rel="canonical noopener noreferrer"
-            className="underline underline-offset-2 hover:text-foreground"
+            className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-foreground sm:min-h-0"
           >
             {sourceLabel(piece.source_url)}
           </a>
