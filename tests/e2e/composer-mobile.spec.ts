@@ -170,6 +170,12 @@ test("375px: bar undo/redo act on text in the last-focused block", async ({ page
   await page.keyboard.press("End")
   await page.keyboard.type(" undoable")
   await expect(editor).toContainText("undoable")
+  // Prove the typed text reached the DB first, so "gone after undo" means something.
+  const dbHasUndoable = async () => {
+    const { data } = await admin().from("blocks").select("content").eq("content_object_id", pieceId)
+    return JSON.stringify(data).includes("undoable")
+  }
+  await expect.poll(dbHasUndoable, { timeout: 20_000 }).toBe(true)
   const undo = page.getByRole("button", { name: "Undo", exact: true })
   await undo.click()
   await expect(editor).not.toContainText("undoable")
@@ -184,8 +190,7 @@ test("375px: bar undo/redo act on text in the last-focused block", async ({ page
   await expect(page.getByLabel("Piece title")).toHaveValue(LONG_TITLE, { timeout: 20_000 })
   await expect(page.locator("[data-block-uid]").first()).toBeVisible()
   await expect(page.locator("[data-block-uid]").first()).not.toContainText("undoable")
-  const { data: rows } = await admin().from("blocks").select("content").eq("content_object_id", pieceId)
-  expect(JSON.stringify(rows)).not.toContain("undoable")
+  await expect.poll(dbHasUndoable, { timeout: 15_000 }).toBe(false)
 })
 
 test("375px: every tour step targets an element", async ({ page }) => {
