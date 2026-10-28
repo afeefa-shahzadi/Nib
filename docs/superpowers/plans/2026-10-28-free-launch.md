@@ -365,3 +365,20 @@ Runs after Tasks 16–22 (so it measures the final design) and before Tasks 11�
 - [ ] Fix every route under budget at the root (image sizing/next/image, font loading, JS splitting via dynamic import of heavy editors/charts/mermaid, missing labels, contrast, tap targets, meta/description/canonical/OG tags, robots/sitemap).
 - [ ] UX sweep of the routes Tasks 16–22 did not touch: studio (drafts, analytics, tiers, earnings), settings, feed, profile, onboarding, auth, admin, error/404/empty states, loading states. Use screenshots at 375/768/1280 in light and dark. Fix overflow, cramped controls, raw glyph icons, inconsistent spacing and type, missing empty and error states, and focus visibility.
 - [ ] Test: `tests/e2e/lighthouse-budget.spec.ts` (or a script run in CI by Task 13) fails when any audited route drops below budget. Task 12's responsive spec stays the overflow gate for all routes.
+
+### Task 26: Email outbox (send later when the SMTP daily limit is hit) and free-tier cron
+
+User request 2026-10-28: when the SMTP provider's daily limit is reached (Gmail ~500/day), emails must be sent once the limit resets instead of failing. Also: Vercel Hobby only allows daily crons, so `/api/cron/publish` (`*/5`) cannot run there.
+
+**Files:** migration `supabase/migrations/<ts>_email_outbox.sql`; `lib/email-outbox.ts`; `lib/newsletter-send.ts`; `lib/email.ts` (single-send helpers); `app/api/cron/email-outbox/route.ts`; `vercel.json`; migration `<ts>_pg_cron_jobs.sql`; `docs/deploy/vercel.md`; tests `tests/unit/email-outbox.test.ts`.
+
+- Table `email_outbox`: id, to_email, from_email, subject, html, headers jsonb, send_after timestamptz default now(), attempts int default 0, last_error text, sent_at timestamptz, created_at. RLS on, no client access (service role only), plus the `mfa_required` restrictive policy convention is not needed for no-access tables — note it.
+- `isRateLimitError(e)`: true for SMTP 421/450/451/452/454/550 with text matching /limit|quota|rate|too many/i, and responseCode 5.4.5 / 4.7.0 Gmail variants.
+- `sendBulkDispatch`: on a rate-limit error, stop sending; enqueue the failed recipient and every remaining recipient (fully rendered html + headers) with `send_after = now() + interval '1 hour'`; return `{ sent, queued, lastInfo }`. Other errors: enqueue that one recipient (retry), continue.
+- Newsletter action logs `status: queued` count; UI message: "Sent to X. Y more will go out automatically when the email limit resets."
+- Single transactional sends in `lib/email.ts` (notifications, contact): on rate-limit, enqueue instead of failing.
+- `drainOutbox(limit = 400)`: oldest due rows first; stops at first rate-limit error and pushes remaining due rows' `send_after` +1h; marks sent_at; after 72 attempts sets last_error 'gave up' and stops retrying.
+- Route `GET /api/cron/email-outbox` with the same `CRON_SECRET` bearer check as `/api/cron/publish`.
+- Scheduling: keep `vercel.json` only daily-safe entries (reconcile, reader-pool); move publish (every 5 min) and email-outbox (hourly) to Supabase `pg_cron` + `pg_net` calling the routes with the bearer from a Vault secret (`cron_secret`, `app_url`). Document in vercel.md: enable pg_cron/pg_net, set Vault secrets. Local dev: the migration must not fail when the extensions/secrets are missing (guard with DO blocks).
+- Tests (fake-supabase + fake transporter): rate-limit mid-batch queues the rest with send_after in the future; non-rate error queues one and continues; drain sends due rows only, stops and reschedules on rate limit, gives up after 72; isRateLimitError table test incl. Gmail "550 5.4.5 Daily user sending limit exceeded"; vercel.json has no schedule more frequent than daily.
+- Commit(s) `feat(email): outbox …`, `chore(cron): move frequent jobs to pg_cron`.
