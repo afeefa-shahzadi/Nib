@@ -168,12 +168,6 @@ export const SECTIONS = [
   },
 ]
 
-export const INTRO_STATS = [
-  { t: "5 min", s: "Quickstart" },
-  { t: String(SLASH_ORDER.length), s: "Block types" },
-  { t: "5", s: "Reading modes" },
-]
-
 export const CONCEPTS = [
   {
     k: "Piece",

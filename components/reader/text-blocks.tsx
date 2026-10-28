@@ -1,6 +1,7 @@
 "use client"
 
 import { ExternalLink, Asterisk } from "lucide-react"
+import { READER_PARAGRAPH } from "@/lib/reader-classes"
 import Link from "next/link"
 import {
   Block,
@@ -91,7 +92,7 @@ export function ParagraphBlock({ block }: { block: Block }) {
     <RichOrText
       content={block.content}
       as="div"
-      className="prose prose-base dark:prose-invert mb-5 max-w-[68ch] font-reading text-[18px] leading-[1.6] text-foreground md:text-[20px]"
+      className={READER_PARAGRAPH}
     />
   )
 }

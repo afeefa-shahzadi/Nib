@@ -34,7 +34,7 @@ export function BlockBuilderDemo() {
           <div>
             <label
               htmlFor="bb-kind"
-              className="text-xs tracking-[0.18em] text-muted-foreground uppercase"
+              className="text-xs tracking-wider text-muted-foreground uppercase"
             >
               Block type
             </label>
@@ -58,7 +58,7 @@ export function BlockBuilderDemo() {
           <div>
             <label
               htmlFor="bb-text"
-              className="text-xs tracking-[0.18em] text-muted-foreground uppercase"
+              className="text-xs tracking-wider text-muted-foreground uppercase"
             >
               Content
             </label>
@@ -76,7 +76,7 @@ export function BlockBuilderDemo() {
             )}
           </div>
           <div>
-            <span className="text-xs tracking-[0.18em] text-muted-foreground uppercase">
+            <span className="text-xs tracking-wider text-muted-foreground uppercase">
               Visible in modes
             </span>
             <div className="mt-2 grid grid-cols-5 gap-1.5">
@@ -98,7 +98,7 @@ export function BlockBuilderDemo() {
           </div>
         </div>
         <div className="surface-elevated rounded-xl border border-border/60 p-5">
-          <p className="mb-3 text-xs tracking-[0.18em] text-primary uppercase">
+          <p className="mb-3 text-xs tracking-wider text-primary uppercase">
             Live preview
           </p>
           <div className="space-y-3">

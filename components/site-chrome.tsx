@@ -164,7 +164,7 @@ export function SiteHeader() {
                 {l.label}
               </Link>
             ))}
-            <div className="hairline-t mt-2 flex flex-col gap-3 pt-6">
+            <div className="hairline-t mt-2 flex flex-col gap-3 pt-6 sm:hidden">
               {userId ? (
                 <>
                   <Button asChild variant="ghost" className="justify-start">

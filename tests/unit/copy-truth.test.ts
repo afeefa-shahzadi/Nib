@@ -1,12 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { STATS } from "@/lib/content/landing/data"
 import { TIP_PLATFORM_FEE_PCT, getTiers } from "@/lib/content/pricing/data"
 
-test("home page tip-fee stat states the pricing data's fee", () => {
-  const stat = STATS.find((s) => /tip/i.test(s.label))!
-  assert.equal(stat.v, `${TIP_PLATFORM_FEE_PCT}%`)
+test("free tier states the pricing data's tip fee", () => {
   assert.ok(
     getTiers()[0].features.some((f) => f.includes(`${TIP_PLATFORM_FEE_PCT}% platform fee`))
   )

@@ -58,7 +58,7 @@ export function ModeDemo() {
         </div>
       </div>
       <div className="p-6 md:p-8">
-        <p className="mb-1 text-xs tracking-[0.18em] text-primary uppercase">
+        <p className="mb-1 text-xs tracking-wider text-primary uppercase">
           {current.name} mode
         </p>
         <p className="mb-6 text-sm text-muted-foreground" aria-live="polite">

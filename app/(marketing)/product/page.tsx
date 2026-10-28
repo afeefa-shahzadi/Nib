@@ -66,7 +66,7 @@ export default function Product() {
               <div className="container-wide grid items-start gap-12 py-20 md:grid-cols-12">
                 <div className={`md:col-span-5 ${reverse ? "md:order-2" : ""}`}>
                   <Icon className="mb-5 size-6 text-primary" />
-                  <p className="mb-3 text-xs tracking-[0.22em] text-primary uppercase">
+                  <p className="mb-3 text-sm font-medium text-primary">
                     {p.label}
                   </p>
                   <h2 className="font-display text-3xl leading-tight md:text-4xl">

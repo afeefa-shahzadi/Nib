@@ -72,9 +72,6 @@ export default function About() {
 
         <section className="hairline-t">
           <div className="container-wide py-20">
-            <p className="mb-3 text-xs tracking-[0.22em] text-primary uppercase">
-              Principles
-            </p>
             <h2 className="mb-12 max-w-2xl font-display text-4xl md:text-5xl">
               Six commitments that shape every decision.
             </h2>
@@ -96,9 +93,6 @@ export default function About() {
 
         <section className="hairline-t">
           <div className="container-wide max-w-3xl py-20">
-            <p className="mb-3 text-xs tracking-[0.22em] text-primary uppercase">
-              Who this is for
-            </p>
             <h2 className="mb-8 font-display text-4xl leading-tight">
               Essayists, researchers, teachers, analysts — anyone whose work has
               a structure.

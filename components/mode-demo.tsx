@@ -51,7 +51,7 @@ export function ModeDemo() {
   return (
     <div className="surface-elevated overflow-hidden rounded-xl border border-border/60">
       <div className="hairline-b flex items-center justify-between px-5 py-3">
-        <p className="text-xs tracking-[0.18em] text-muted-foreground uppercase">
+        <p className="text-xs tracking-wider text-muted-foreground uppercase">
           Same draft · live preview
         </p>
         <div className="flex gap-1">
@@ -71,7 +71,7 @@ export function ModeDemo() {
         </div>
       </div>
       <div className="min-h-70 p-8 md:p-12">
-        <p className="mb-2 text-xs tracking-[0.18em] text-primary uppercase">
+        <p className="mb-2 text-xs tracking-wider text-primary uppercase">
           {current.name} mode
         </p>
         <p className="mb-6 text-sm text-muted-foreground">{current.desc}</p>

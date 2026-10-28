@@ -55,7 +55,7 @@ export function TipJarDemo() {
   }
   return (
     <div className="surface-elevated rounded-xl border border-border/60 p-6">
-      <p className="mb-2 text-xs tracking-[0.18em] text-primary uppercase">
+      <p className="mb-2 text-xs tracking-wider text-primary uppercase">
         Tip jar
       </p>
       <p className="mb-4 font-display text-xl">Liked this? Send a tip.</p>

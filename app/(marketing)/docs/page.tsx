@@ -9,7 +9,6 @@ import { Package, Sparkles, Check, ArrowRight, Search, X } from "lucide-react"
 import Link from "next/link"
 import {
   SECTIONS,
-  INTRO_STATS,
   CONCEPTS,
   BUNDLE_TYPES,
   PRIVACY_POINTS,
@@ -122,7 +121,7 @@ export default function DocsPage() {
           {/* TOC */}
           <aside className="md:col-span-3">
             <div className="sticky top-20">
-              <p className="mb-3 text-xs tracking-[0.18em] text-muted-foreground uppercase">
+              <p className="mb-3 text-sm font-medium text-foreground">
                 On this page
               </p>
               <nav aria-label="Documentation sections" className="space-y-1">
@@ -166,19 +165,10 @@ export default function DocsPage() {
                   in paragraphs, hit publish. Nib layers structure on top,
                   opt-in per block.
                 </p>
-                <div className="mt-8 grid gap-3 sm:grid-cols-3">
-                  {INTRO_STATS.map((x) => (
-                    <div
-                      key={x.s}
-                      className="surface rounded-lg border border-border/60 p-4"
-                    >
-                      <p className="font-display text-2xl">{x.t}</p>
-                      <p className="mt-1 text-xs tracking-wider text-muted-foreground uppercase">
-                        {x.s}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                <p className="mt-4 leading-relaxed text-muted-foreground">
+                  The quickstart below takes about five minutes. There are{" "}
+                  {SLASH_BLOCKS.length} block types and five reading modes.
+                </p>
               </section>
             )}
 
