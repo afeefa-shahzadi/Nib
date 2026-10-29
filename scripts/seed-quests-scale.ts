@@ -7,6 +7,8 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
 type StatKey = "pieces_read" | "pieces_written" | "tips_received" | "followers_count" | "current_streak" | "longest_streak"
 
+const TARGET_CEILING = 1_000_000
+
 const TIERS = ["bronze", "silver", "gold", "platinum", "diamond"] as const
 
 interface LadderDef {
@@ -37,7 +39,10 @@ async function seed() {
     let currentXp = ladder.baseXp
 
     for (let i = 1; i <= ladder.steps; i++) {
-      const roundedTarget = Math.min(2000000000, Math.round(currentTarget))
+      const roundedTarget = Math.round(currentTarget)
+      // Stop after the first step at or above 1M: later steps are unreachable (they used to
+      // pile up at a 2e9 cap). Tiers still come from i / steps, so kept steps are unchanged.
+      if (roundedTarget >= TARGET_CEILING && i > 1 && Math.round(currentTarget / ladder.growthFactor) >= TARGET_CEILING) break
       const roundedXp = Math.min(1000000000, Math.round(currentXp))
 
       // Assign tier based on step progress
