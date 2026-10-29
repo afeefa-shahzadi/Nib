@@ -30,35 +30,10 @@ export async function createClient() {
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 
+// Service role, no cookies: bypasses RLS. Read identity with createClient(),
+// and scope every write by that verified user id in code.
 export async function createAdminClient() {
-  let cookieStore: Awaited<ReturnType<typeof cookies>> | undefined
-  try {
-    cookieStore = await cookies()
-  } catch {
-    // fallback if called outside request context
-  }
-
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SECRET_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore ? cookieStore.getAll() : []
-        },
-        setAll(cookiesToSet) {
-          if (!cookieStore) return
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          } catch {
-            // ignore
-          }
-        },
-      },
-    }
-  )
+  return createServiceRoleClient()
 }
 
 export async function createServiceRoleClient() {

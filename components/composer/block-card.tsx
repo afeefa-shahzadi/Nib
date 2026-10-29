@@ -76,10 +76,12 @@ interface Props {
   onAddBelow: () => void
   onMove: (dir: -1 | 1) => void
   onRemove: () => void
-  onDragStart: () => void
+  onDragStart: (e: React.DragEvent) => void
   onDragOver: (e: React.DragEvent) => void
   onDrop: () => void
+  onDragEnd: () => void
   onSlashTrigger?: (rect: DOMRect, query: string) => void
+  onSlashClose?: () => void
   // Fix #5: citation picker state lifted to CanvasArea
   citationPickerOpen?: boolean
   onCitationPickerOpen?: () => void
@@ -93,12 +95,12 @@ interface Props {
 const RICH_KIND_CLASS: Partial<Record<BlockKind, string>> = {
   callout: "border-l-2 border-primary pl-3",
   quote: "border-l-2 border-border pl-3 italic",
-  thesis: "border-l-2 border-amber-500 pl-3",
+  thesis: "border-l-2 border-note pl-3",
   counter: "border-l-2 border-destructive pl-3",
-  evidence: "border-l-2 border-emerald-500 pl-3",
+  evidence: "border-l-2 border-success pl-3",
   footnote: "border-l-2 border-border pl-3 text-sm text-muted-foreground",
   gated: "rounded-r border-l-2 border-primary bg-primary/5 pl-3",
-  question: "border-l-2 border-blue-500 pl-3",
+  question: "border-l-2 border-info pl-3",
 }
 
 const RICH_KINDS = new Set([
@@ -119,15 +121,15 @@ const getHeatmapStyle = (modeVisibility: Record<ReadingMode, boolean>) => {
     .map(([k]) => k as ReadingMode)
   
   if (activeModes.length === 0) {
-    return { backgroundColor: "rgba(156, 163, 175, 0.1)" } // subtle gray
+    return { backgroundColor: "color-mix(in oklab, var(--muted-foreground) 10%, transparent)" }
   }
   
   const modeColors: Record<ReadingMode, string> = {
-    skim: "rgba(245, 158, 11, 0.15)", // amber-500
+    skim: "color-mix(in oklab, var(--note) 15%, transparent)",
     standard: "color-mix(in oklab, var(--primary) 15%, transparent)", // primary
-    expert: "rgba(16, 185, 129, 0.15)", // emerald-500
-    teach: "rgba(59, 130, 246, 0.15)", // blue-500
-    debate: "rgba(239, 68, 68, 0.15)", // red-500
+    expert: "color-mix(in oklab, var(--success) 15%, transparent)",
+    teach: "color-mix(in oklab, var(--info) 15%, transparent)",
+    debate: "color-mix(in oklab, var(--destructive) 15%, transparent)",
   }
 
   if (activeModes.length === 1) {
@@ -159,7 +161,9 @@ export const BlockCard = memo(function BlockCard({
   onDragStart,
   onDragOver,
   onDrop,
+  onDragEnd,
   onSlashTrigger,
+  onSlashClose,
   citationPickerOpen = false,
   onCitationPickerOpen,
   onCitationPickerClose,
@@ -269,6 +273,7 @@ export const BlockCard = memo(function BlockCard({
         <button
           draggable
           onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
           title="Drag to reorder"
           className="inline-flex size-6 cursor-grab items-center justify-center rounded hover:bg-accent active:cursor-grabbing"
         >
@@ -350,7 +355,7 @@ export const BlockCard = memo(function BlockCard({
               e.stopPropagation()
               onUpdate({ isNsfw: !block.isNsfw })
             }}
-            className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${block.isNsfw ? "bg-red-500/20 text-red-500 hover:bg-red-500/30" : "bg-transparent text-muted-foreground hover:bg-accent/50"}`}
+            className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${block.isNsfw ? "bg-destructive/20 text-destructive hover:bg-destructive/30" : "bg-transparent text-muted-foreground hover:bg-accent/50"}`}
             title="Mark as explicit (18+ only)"
           >
             {block.isNsfw ? "18+" : "NSFW"}
@@ -525,14 +530,38 @@ export const BlockCard = memo(function BlockCard({
             </div>
           </div>
         ) : block.kind === "heading" ? (
-          <Input
-            value={activeContent.text}
-            onChange={(e) =>
-              handleUpdateContent({ text: e.target.value, html: "" })
-            }
-            placeholder="Heading…"
-            className="h-auto border-0 px-0 py-1 font-display text-xl shadow-none focus-visible:ring-0"
-          />
+          <div className="flex items-center gap-2">
+            <div className="flex shrink-0 overflow-hidden rounded border border-border">
+              {[2, 3].map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleUpdateContent({ level: lvl })
+                  }}
+                  className={`px-2 py-1 text-[11px] font-medium ${
+                    (Number(activeContent.level) || 2) === lvl
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-accent"
+                  }`}
+                  title={`Heading ${lvl}`}
+                >
+                  H{lvl}
+                </button>
+              ))}
+            </div>
+            <Input
+              value={activeContent.text}
+              onChange={(e) =>
+                handleUpdateContent({ text: e.target.value, html: "" })
+              }
+              placeholder="Heading…"
+              className={`h-auto border-0 px-0 py-1 font-display shadow-none focus-visible:ring-0 ${
+                (Number(activeContent.level) || 2) === 3 ? "text-lg" : "text-xl"
+              }`}
+            />
+          </div>
         ) : block.kind === "code" ? (
           <CodeBlockEditor
             lang={activeContent.lang as string}
@@ -545,6 +574,8 @@ export const BlockCard = memo(function BlockCard({
             imageUrl={activeContent.imageUrl}
             alt={activeContent.alt}
             caption={activeContent.caption}
+            credit={activeContent.credit}
+            creditUrl={activeContent.creditUrl}
             onChange={(patch) => handleUpdateContent(patch)}
           />
         ) : block.kind === "citation" ? (
@@ -567,14 +598,23 @@ export const BlockCard = memo(function BlockCard({
                   : "Add details"}
               </Button>
             </div>
-            {activeContent.quote || activeContent.source ? (
+            {activeContent.quote || activeContent.source || activeContent.url ? (
               <blockquote className="border-l-2 border-border pl-3 text-sm italic">
                 {activeContent.quote && <p>“{activeContent.quote}”</p>}
                 {(activeContent.source || activeContent.url) && (
                   <footer className="mt-1 text-[11px] text-muted-foreground not-italic">
+                    {/* source is stored as "" when blank (?? won't fall back),
+                        and new URL() throws on legacy/AI-written junk — both took
+                        down the canvas. Use || and a guarded parse. */}
                     —{" "}
-                    {activeContent.source ??
-                      new URL(activeContent.url!).hostname}
+                    {activeContent.source ||
+                      (() => {
+                        try {
+                          return new URL(activeContent.url!).hostname
+                        } catch {
+                          return activeContent.url || ""
+                        }
+                      })()}
                     {activeContent.page && `, p. ${activeContent.page}`}
                   </footer>
                 )}
@@ -623,6 +663,10 @@ export const BlockCard = memo(function BlockCard({
           />
         ) : block.kind === "flowchart" ? (
           <FlowchartBlockEditor
+            // FlowchartBuilder seeds its node/edge state once on mount, so remount
+            // it when the displayed variant changes — otherwise a variant switch
+            // keeps showing (and editing into) the standard graph.
+            key={`${block.uid}-${localMode}`}
             nodes={(activeContent.nodes as React.ComponentProps<typeof FlowchartBlockEditor>["nodes"]) ?? []}
             edges={(activeContent.edges as React.ComponentProps<typeof FlowchartBlockEditor>["edges"]) ?? []}
             caption={activeContent.caption}
@@ -657,6 +701,7 @@ export const BlockCard = memo(function BlockCard({
                 placeholder={isVariantMode ? `Write manual '${localMode}' variant...` : meta.label + "…"}
                 onFocus={onFocus}
                 onSlashTrigger={onSlashTrigger}
+                onSlashClose={onSlashClose}
                 ydoc={ydoc}
                 provider={provider}
                 currentUser={currentUser}
@@ -676,7 +721,7 @@ export const BlockCard = memo(function BlockCard({
       </div>
 
       {/* Number ribbon */}
-      <span className="absolute top-3 -left-6 text-[10px] text-muted-foreground/50 tabular-nums select-none">
+      <span className="absolute top-3 -left-6 text-[10px] text-muted-foreground tabular-nums select-none">
         {String(index + 1).padStart(2, "0")}
       </span>
     </div>

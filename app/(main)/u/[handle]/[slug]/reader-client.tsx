@@ -3,7 +3,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation"
 import Image from "next/image"
-import { logPieceRead } from "@/actions/gamification"
+import { tickReadingStreak } from "@/actions/monetization"
 import { PublicSponsorCard } from "@/components/reader/public-sponsor-card"
 import {
   ReaderBody,
@@ -12,30 +12,27 @@ import {
   type ReadingMode,
   type Block,
 } from "@/components/block-renderer"
-import { DebateRoom } from "@/components/debate-room"
 import { MentionHoverPortal } from "@/components/mention-hover-portal"
 import { HighlightBubble } from "@/components/reader/highlight-bubble"
 import { InlineThreadPopover } from "@/components/reader/inline-thread-popover"
 import { HighlightHoverTrash } from "@/components/reader/highlight-hover-trash"
-import { AnnotationDialog } from "@/components/reader/annotation-dialog"
 import { SponsoredBanner } from "@/components/sponsored-banner"
 import { PlatformBoostAd } from "@/components/reader/platform-boost-ad"
 import { ReaderActions } from "@/components/reader-actions"
-import { ReportButton } from "@/components/report-button"
 import { EmbeddedRepost } from "@/components/reader/embedded-repost"
-import { SubscribeModal } from "@/components/reader/subscribe-modal"
+import { ClapProvider } from "@/components/clap-button"
 import { SubscribeCard } from "@/components/reader/subscribe-card"
-import { ClapButton } from "@/components/clap-button"
 import { PremiumTeaserOverlay } from "@/components/premium-teaser-overlay"
 import { SourcesSheet, type SegregatedSources } from "@/components/reader/sources-sheet"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { createHighlight } from "@/actions/highlights"
-import { ChevronLeft, ChevronRight, Menu, BookOpen } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, BookOpen } from "lucide-react"
 import { useReaderTelemetry } from "@/hooks/use-telemetry"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FollowButton } from "@/components/follow-button"
 import { SourceCitation } from "@/lib/types/content"
@@ -46,13 +43,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Sheet,
   SheetContent,
@@ -69,9 +67,16 @@ import {
   DebateRoomItem,
 } from "@/lib/types/content"
 import { MODES, MODE_HINT } from "@/lib/content/reader/data"
+import { availableModes } from "@/lib/reader-variants"
 import { ReaderHeader } from "./components/reader-header"
 import { ReaderAside } from "./components/reader-aside"
 import { FootnotesSection } from "./components/footnotes-section"
+import dynamic from "next/dynamic"
+
+// Conditional UI: fetch on first use, not with the reader shell.
+const DebateRoom = dynamic(() => import("@/components/debate-room").then((m) => m.DebateRoom), { ssr: false })
+const AnnotationDialog = dynamic(() => import("@/components/reader/annotation-dialog").then((m) => m.AnnotationDialog), { ssr: false })
+const SubscribeModal = dynamic(() => import("@/components/reader/subscribe-modal").then((m) => m.SubscribeModal), { ssr: false })
 
 export function ReaderClient({
   piece,
@@ -81,6 +86,7 @@ export function ReaderClient({
   prev,
   next,
   viewerHasAccess,
+  launchFree = false,
   initialRooms,
   initialRelated,
   initialBoosts,
@@ -101,6 +107,7 @@ export function ReaderClient({
   prev: PrevNextPiece | null
   next: PrevNextPiece | null
   viewerHasAccess: boolean
+  launchFree?: boolean
   initialRooms: DebateRoomItem[]
   initialRelated: RelatedPiece[]
   initialBoosts: Record<string, unknown>[]
@@ -117,7 +124,10 @@ export function ReaderClient({
   const router = useRouter()
   const searchParams = useSearchParams()
   const [showFollowDialog, setShowFollowDialog] = useState(false)
-  const mode = (searchParams?.get("mode") as ReadingMode) || "standard"
+  // Only offer modes that actually change this piece; an unavailable requested mode reads as Standard.
+  const modes = useMemo(() => availableModes(blocks as Block[], MODES), [blocks])
+  const requestedMode = searchParams?.get("mode") as ReadingMode | null
+  const mode: ReadingMode = requestedMode && modes.includes(requestedMode) ? requestedMode : "standard"
   const [authed, setAuthed] = useState(false)
   const [viewerId, setViewerId] = useState<string | null>(null)
   const [sourcesOpen, setSourcesOpen] = useState(false)
@@ -180,6 +190,18 @@ export function ReaderClient({
   const tipRef = useRef<HTMLDivElement | null>(null)
   const articleRef = useRef<HTMLElement | null>(null)
   const asideRef = useRef<HTMLDivElement | null>(null)
+  const modeGroupRef = useRef<HTMLDivElement | null>(null)
+
+  // Keep the active mode chip in view when the mode control scrolls (phones).
+  useEffect(() => {
+    const g = modeGroupRef.current
+    const on = g?.querySelector<HTMLElement>('[data-state="on"]')
+    if (!g || !on) return
+    const a = g.getBoundingClientRect()
+    const b = on.getBoundingClientRect()
+    if (b.left < a.left) g.scrollLeft -= a.left - b.left + 12
+    else if (b.right > a.right) g.scrollLeft += b.right - a.right + 12
+  }, [mode])
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
@@ -190,7 +212,7 @@ export function ReaderClient({
       setAuthed(!!session?.user)
       setViewerId(session?.user?.id ?? null)
       if (session?.user) {
-        logPieceRead().catch(console.error)
+        tickReadingStreak().catch(console.error)
       }
     })
     return () => data.subscription.unsubscribe()
@@ -238,7 +260,7 @@ export function ReaderClient({
     [author?.handle, piece.slug, router]
   )
 
-  // Keyboard shortcuts (1-5 -> modes)
+  // Keyboard shortcuts (number keys -> offered modes)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
@@ -251,18 +273,32 @@ export function ReaderClient({
         return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const idx = Number(e.key) - 1
-      if (idx >= 0 && idx < MODES.length) {
+      // Keys index the modes on offer; no switcher, no shortcuts.
+      if (modes.length > 1 && idx >= 0 && idx < modes.length) {
         e.preventDefault()
-        setMode(MODES[idx])
+        setMode(modes[idx])
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [author?.handle, piece.slug, setMode])
+  }, [modes, setMode])
 
+  // The header already shows the title: drop a leading heading that repeats it (body and TOC).
+  const dedupedBlocks = useMemo(
+    () =>
+      (blocks as Block[]).filter(
+        (b, i) =>
+          !(
+            i === 0 &&
+            b.type === "heading" &&
+            String((b.content as { text?: string })?.text ?? "").trim() === piece.title.trim()
+          )
+      ),
+    [blocks, piece.title]
+  )
   const headings = useMemo(
-    () => extractHeadings(blocks as Block[], mode),
-    [blocks, mode]
+    () => extractHeadings(dedupedBlocks, mode),
+    [dedupedBlocks, mode]
   )
   const minutes = useMemo(
     () => estimateReadingMinutes(blocks as Block[], mode),
@@ -273,8 +309,8 @@ export function ReaderClient({
     [blocks]
   )
   const bodyBlocks = useMemo(
-    () => (blocks as Block[]).filter((b) => b.semantic_role !== "footnote"),
-    [blocks]
+    () => dedupedBlocks.filter((b) => b.semantic_role !== "footnote"),
+    [dedupedBlocks]
   )
 
   const aggregatedSources: SegregatedSources = useMemo(() => ({
@@ -408,7 +444,9 @@ export function ReaderClient({
         }}
       />
 
-      <main className="container-wide grid flex-1 gap-16 py-12 lg:grid-cols-[1fr_300px]">
+      {/* One clap state for the bar and the aside Applause card. */}
+      <ClapProvider pieceId={piece.id} authed={authed} onSignInRequired={() => router.push("/login")}>
+      <main className="container-wide grid flex-1 gap-16 py-12 xl:grid-cols-[1fr_300px]">
         <article ref={articleRef} className="w-full min-w-0">
           <SponsoredBanner contentObjectId={piece.id} />
 
@@ -434,97 +472,67 @@ export function ReaderClient({
 
           {/* Sticky mode bar */}
           <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-            <div className="hairline-b sticky top-16 z-20 -mx-3 mt-10 flex flex-col gap-3 bg-background/85 px-3 py-2 backdrop-blur sm:flex-row sm:items-center sm:gap-4 sm:py-1">
-              <div className="flex items-center justify-between gap-2 px-2 pb-2 sm:flex-1 sm:justify-start sm:pb-0">
-                <div className="flex items-center gap-2">
-                  <span className="shrink-0 text-xs tracking-wider text-muted-foreground uppercase">
-                    Mode
-                  </span>
-                  <div
-                    role="tablist"
-                    aria-label="Reading mode"
-                    className="hidden items-center gap-1 xl:flex"
-                  >
-                    {MODES.map((m, i) => (
-                      <button
-                        key={m}
-                        role="tab"
-                        aria-selected={mode === m}
-                        title={`${MODE_HINT[m]} (press ${i + 1})`}
-                        onClick={() => setMode(m)}
-                        className={`shrink-0 rounded-md px-3 py-1.5 text-xs tracking-wider uppercase transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none ${mode === m
-                            ? "bg-primary text-primary-foreground"
-                            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-                          }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="max-w-35 flex-1 xl:hidden">
-                    <Select
+            <div className="hairline-b sticky top-16 z-20 -mx-3 mt-10 flex items-center gap-2 bg-background/85 px-3 py-1 backdrop-blur">
+              {/* Below md: one compact control instead of chips that would be cut off. */}
+              {modes.length < 2 ? <div className="flex-1" /> : (<>
+              <div className="min-w-0 flex-1 md:hidden">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      aria-label={`Reading mode: ${mode}`}
+                      className="h-11 px-3 text-xs tracking-wider uppercase"
+                    >
+                      {mode}
+                      <ChevronDown />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-56">
+                    <DropdownMenuRadioGroup
                       value={mode}
                       onValueChange={(v) => setMode(v as ReadingMode)}
                     >
-                      <SelectTrigger className="h-8 text-xs tracking-wider uppercase focus:ring-1 focus:ring-ring focus:ring-offset-0">
-                        <SelectValue placeholder="Mode" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {MODES.map((m) => (
-                          <SelectItem
-                            key={m}
-                            value={m}
-                            className="text-xs tracking-wider uppercase"
-                          >
-                            {m}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="flex items-center sm:hidden">
-                  <ClapButton
-                    pieceId={piece.id}
-                    authed={authed}
-                    onSignInRequired={() => router.push("/login")}
-                    inline
-                  />
-                  <ReportButton pieceId={piece.id} authed={authed} />
-                  <button
-                    onClick={() => setMoreOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <Menu className="size-3.5" /> More
-                  </button>
-                </div>
+                      {modes.map((m) => (
+                        <DropdownMenuRadioItem key={m} value={m} className="min-h-11 flex-col items-start justify-center gap-0 [&>span:first-child]:top-1/2 [&>span:first-child]:-translate-y-1/2">
+                          <span className="capitalize">{m}</span>
+                          <span className="text-xs text-muted-foreground">{MODE_HINT[m]}</span>
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-1">
-                <ReaderActions
-                  pieceId={piece.id}
-                  authed={authed}
-                  articleRef={articleRef}
-                  repostCreditsRequired={!!piece.repost_credits_required}
-                  onShare={share}
-                  blocks={listenBlocks}
-                  initialSaved={initialSaved}
-                />
-                <div className="hidden sm:flex lg:hidden items-center ml-1">
-                  <ClapButton
-                    pieceId={piece.id}
-                    authed={authed}
-                    onSignInRequired={() => router.push("/login")}
-                    inline
-                  />
-                  <button
-                    onClick={() => setMoreOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+              {/* md+: segmented chips; if they ever don't fit they scroll inside themselves, never the page. */}
+              <ToggleGroup
+                ref={modeGroupRef}
+                type="single"
+                value={mode}
+                onValueChange={(v) => v && setMode(v as ReadingMode)}
+                aria-label="Reading mode"
+                className="hidden min-w-0 flex-1 justify-start overflow-x-auto [scrollbar-width:none] md:flex max-lg:[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] [&::-webkit-scrollbar]:hidden"
+              >
+                {modes.map((m) => (
+                  <ToggleGroupItem
+                    key={m}
+                    value={m}
+                    title={`${MODE_HINT[m]} (press ${modes.indexOf(m) + 1})`}
+                    className="h-11 shrink-0 px-3 text-xs tracking-wider text-muted-foreground uppercase data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9"
                   >
-                    <Menu className="size-3.5" /> More
-                  </button>
-                </div>
-              </div>
+                    {m}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              </>)}
+              <ReaderActions
+                pieceId={piece.id}
+                authed={authed}
+                articleRef={articleRef}
+                repostCreditsRequired={!!piece.repost_credits_required}
+                onShare={share}
+                blocks={listenBlocks}
+                initialSaved={initialSaved}
+                onShowInfo={() => setMoreOpen(true)}
+              />
             </div>
 
             <SheetContent
@@ -555,6 +563,9 @@ export function ReaderClient({
           </Sheet>
 
           <div className="mt-8 relative">
+            {launchFree && bodyBlocks.some((b: any) => b.monetization_eligible) && (
+              <Badge variant="secondary" className="mb-4">Free during launch</Badge>
+            )}
             <ReaderBody
               blocks={bodyBlocks}
               mode={mode}
@@ -733,7 +744,7 @@ export function ReaderClient({
           <FootnotesSection footnotes={footnotes} />
         </article>
 
-        <div className="mt-12 lg:hidden">
+        <div className="mt-12 xl:hidden">
           <ReaderAside
             piece={piece}
             author={author}
@@ -750,7 +761,7 @@ export function ReaderClient({
 
         <div
           ref={asideRef}
-          className="custom-scrollbar sticky top-24 hidden max-h-[calc(100vh-6rem)] self-start overflow-y-auto pb-8 lg:block"
+          className="custom-scrollbar sticky top-24 hidden max-h-[calc(100vh-6rem)] self-start overflow-y-auto pb-8 xl:block"
         >
           <ReaderAside
             piece={piece}
@@ -765,6 +776,7 @@ export function ReaderClient({
           />
         </div>
       </main>
+      </ClapProvider>
 
       <SourcesSheet 
         open={sourcesOpen} 
@@ -773,7 +785,8 @@ export function ReaderClient({
       />
       
       {author && piece.author_id && author.handle && (
-        <SubscribeModal 
+        <SubscribeModal
+          articleRef={articleRef}
           authorId={piece.author_id} 
           authorHandle={author.handle} 
           authorName={author.display_name ?? author.handle} 

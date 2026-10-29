@@ -35,7 +35,7 @@ export function LeaderboardRankCard({
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs tracking-wider text-muted-foreground uppercase">
-          <Trophy className="size-4 text-amber-500" />
+          <Trophy className="size-4 text-note" />
           Your rank
         </div>
         <span className="text-[10px] text-muted-foreground">View board →</span>

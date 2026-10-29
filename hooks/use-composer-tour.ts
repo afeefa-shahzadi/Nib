@@ -3,6 +3,10 @@ import { useEffect, useRef } from "react"
 import { driver } from "driver.js"
 import "driver.js/dist/driver.css"
 
+// Below lg the side panes are sheets, so those steps point at the buttons that
+// open them; only one of each pair is ever in the DOM.
+const target = (selector: string) => () => document.querySelector(selector) as Element
+
 export function useComposerTour(autoStart = true) {
   const driverRef = useRef<ReturnType<typeof driver> | null>(null)
 
@@ -21,15 +25,15 @@ export function useComposerTour(autoStart = true) {
       steps: [
         {
           popover: {
-            title: "Welcome to Mycelium Composer! 🍄",
-            description: "Let's take a quick tour of your new infinite canvas. This is where your ideas grow.",
+            title: "Welcome to the Nib composer",
+            description: "Let's take a quick tour of the composer. This is where your ideas grow.",
           }
         },
         {
           element: "#tour-canvas",
           popover: {
             title: "The Canvas",
-            description: "This is your main writing area. It's an infinite canvas where you can place text, images, and embeds anywhere.",
+            description: "This is your main writing area: a column of blocks — text, images, embeds and more — that you can move up and down.",
             side: "top",
             align: "center"
           }
@@ -54,33 +58,40 @@ export function useComposerTour(autoStart = true) {
           }
         },
         {
-          element: "#tour-outline",
+          element: target("#tour-outline, #tour-outline-button"),
           popover: {
             title: "Outline & History",
-            description: `Use the <b>Outline</b> tab to quickly navigate, reorder sections, and structure your thoughts.<br/><br/>Switch to the <b>History</b> tab to view past commits and restore previous versions of your piece.`,
+            description: `Use the <b>Outline</b> tab to see your piece's structure at a glance and jump to any block.<br/><br/>Switch to the <b>History</b> tab to view past commits and restore previous versions of your piece.`,
             side: "right",
             align: "start"
           }
         },
         {
-          element: "#tour-inspector",
+          element: target("#tour-inspector, #tour-inspector-button"),
           popover: {
             title: "Inspector & Archive",
-            description: `Select any block to use the <b>Inspector</b> to tweak settings, change formats, see version history, or use AI to generate mode variants.<br/><br/>Switch to the <b>Archive</b> tab to search and reuse content from your past writing.`,
+            description: `Select any block to use the <b>Inspector</b>: set which reading modes show it, give it a role, and use AI to generate mode variants.<br/><br/>Switch to the <b>Archive</b> tab to search and reuse content from your past writing.`,
             side: "left",
             align: "start"
           }
         },
         {
-          element: "#tour-meta",
+          element: "#tour-more",
           popover: {
             title: "Metadata & Publishing",
-            description: "When you're ready, click here to add SEO tags, a cover image, and set up your monetization rules before hitting Publish.",
+            description: "When you're ready, open this menu and choose Meta to add a summary and tags and set up tips and sponsors before hitting Publish.",
             side: "bottom",
             align: "end"
           }
         }
       ],
+      // driver.js puts aria-haspopup/expanded on its role-less dummy anchor (axe: aria-allowed-attr).
+      onHighlighted: () => {
+        const d = document.getElementById("driver-dummy-element")
+        d?.removeAttribute("aria-expanded")
+        d?.removeAttribute("aria-haspopup")
+        d?.removeAttribute("aria-controls")
+      },
       onDestroyed: () => {
         // Mark as seen when the user closes or finishes the tour
         if (typeof window !== "undefined") {

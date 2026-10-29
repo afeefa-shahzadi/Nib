@@ -13,7 +13,18 @@ import {
   Square,
   MessageCircle,
   BrainCircuit,
+  Flag,
+  ListTree,
+  MoreHorizontal,
+  SlidersHorizontal,
 } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Dialog,
   DialogContent,
@@ -22,14 +33,9 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import { Slider } from "@/components/ui/slider"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -52,6 +58,7 @@ import { canUseAISummary } from "@/actions/accessibility"
 import { generateModeVariant } from "@/actions/ai"
 import { ReportButton } from "./report-button"
 import { CommentsSheet } from "./comments-sheet"
+import { ClapButton } from "./clap-button"
 
 type ListenBlock = {
   type?: string
@@ -70,10 +77,14 @@ type Props = {
   initialSaved: boolean
   viewerId?: string | null
   pieceAuthorId?: string | null
+  /** Opens the outline/author sheet (shown in the More menu below lg, where the aside is hidden). */
+  onShowInfo?: () => void
 }
 
-const BTN =
-  "text-xs px-1.5 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/60 inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+// 44px touch targets below lg; icon-only below sm.
+const ACTION = "h-11 min-w-11 px-2 text-muted-foreground hover:text-foreground sm:px-3 lg:h-9 lg:min-w-9"
+const LABEL = "hidden md:inline lg:hidden xl:inline" // only where the mode chips still fit beside them
+const ITEM = "min-h-11 w-full lg:min-h-9"
 
 // Per-role voice "tone" — rate (pace), pitch (intonation), trailing pause (ms)
 const TONE: Record<string, { rate: number; pitch: number; pause: number }> = {
@@ -112,6 +123,7 @@ export function ReaderActions({
   viewerId,
   pieceAuthorId,
   initialSaved,
+  onShowInfo,
 }: Props) {
   const router = useRouter()
   const saveFn = savePiece
@@ -168,6 +180,8 @@ export function ReaderActions({
 
   // Comments
   const [commentsOpen, setCommentsOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [listenSettingsOpen, setListenSettingsOpen] = useState(false)
 
   useEffect(() => {
     // setSavedState(initialSaved)
@@ -334,7 +348,9 @@ export function ReaderActions({
       await saveFn({ data: { content_object_id: pieceId, collection_id } })
       setSavedState(true)
       setSaveOpen(false)
-      toast.success("Saved")
+      toast.success("Saved", {
+        action: { label: "View list", onClick: () => router.push(`/collections/${collection_id}`) },
+      })
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -351,7 +367,9 @@ export function ReaderActions({
       await saveFn({ data: { content_object_id: pieceId, collection_id } })
       setSavedState(true)
       setSaveOpen(false)
-      toast.success("Saved to new collection!")
+      toast.success("Saved to new collection!", {
+        action: { label: "View", onClick: () => router.push(`/collections/${collection_id}`) },
+      })
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -433,36 +451,95 @@ export function ReaderActions({
 
   return (
     <>
-      <div className="flex items-center">
-        <button
-          onClick={toggleListen}
-          aria-label={speaking ? "Stop listening" : "Listen to this piece"}
-          title={speaking ? "Stop listening" : "Listen to this piece"}
-          className={BTN + " rounded-r-none pr-1.5"}
+      <div className="flex shrink-0 items-center sm:gap-1">
+        {speaking && (
+          <Button variant="ghost" onClick={toggleListen} aria-label="Stop listening" title="Stop listening" className={ACTION + " text-primary"}>
+            <Square />
+          </Button>
+        )}
+        <ClapButton
+          pieceId={pieceId}
+          authed={authed}
+          onSignInRequired={() => router.push("/login")}
+          inline
+          className={buttonVariants({ variant: "ghost", className: ACTION })}
+        />
+        <Button
+          variant="ghost"
+          onClick={openSave}
+          aria-label={saved ? "Saved, remove from reading list" : "Save"}
+          title={saved ? "Remove from saved" : "Save to reading list"}
+          className={ACTION}
         >
-          {speaking ? (
-            <Square className="size-3.5" />
-          ) : (
-            <Headphones className="size-3.5" />
-          )}
-          {speaking ? "Stop" : "Listen"}
-        </button>
-        <Popover>
-          <PopoverTrigger asChild>
-            <button className={BTN + " rounded-l-none pl-1.5 border-l border-border/50"} title="Listen Settings">
-              <span className="text-[10px] opacity-70">▼</span>
-            </button>
-          </PopoverTrigger>
-          <PopoverContent className="w-64 p-4 space-y-4" side="top" align="start">
+          {saved ? <BookmarkCheck className="text-primary" /> : <Bookmark />}
+          <span className={speaking ? "hidden" : LABEL}>{saved ? "Saved" : "Save"}</span>
+        </Button>
+        <Button variant="ghost" onClick={onShare} aria-label="Share this piece" title="Copy link to share" className={ACTION}>
+          <Share2 />
+          <span className={speaking ? "hidden" : LABEL}>Share</span>
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" aria-label="More actions" title="More actions" className={ACTION}>
+              <MoreHorizontal />
+              <span className={speaking ? "hidden" : LABEL}>More</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem onSelect={toggleListen} disabled={busy} className={ITEM}>
+              {speaking ? <Square /> : <Headphones />}
+              {speaking ? "Stop listening" : "Listen"}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setListenSettingsOpen(true)} className={ITEM}>
+              <SlidersHorizontal /> Listen settings
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setCommentsOpen(true)} className={ITEM}>
+              <MessageCircle /> Responses
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={doEli5} className={ITEM}>
+              <BrainCircuit /> ELI5 summary
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={openRepost} className={ITEM}>
+              <Repeat2 /> Repost
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {onShowInfo && (
+              <DropdownMenuItem onSelect={onShowInfo} className={ITEM + " lg:hidden"}>
+                <ListTree /> Outline &amp; author
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              onSelect={() => {
+                if (requireAuth()) setReportOpen(true)
+              }}
+              className={ITEM}
+            >
+              <Flag /> Report
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <ReportButton pieceId={pieceId} authed={authed} open={reportOpen} onOpenChange={setReportOpen} />
+
+      {/* Listen settings dialog */}
+      <Dialog open={listenSettingsOpen} onOpenChange={setListenSettingsOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Listen settings</DialogTitle>
+            <DialogDescription>Voice and speed for reading this piece aloud.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-5">
             <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground uppercase tracking-wider">Voice</Label>
+              <Label>Voice</Label>
               <Select value={selectedVoiceURI} onValueChange={setSelectedVoiceURI}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger>
                   <SelectValue placeholder="Select voice" />
                 </SelectTrigger>
                 <SelectContent>
-                  {voices.map(v => (
-                    <SelectItem key={v.voiceURI} value={v.voiceURI} className="text-xs">
+                  {voices.map((v) => (
+                    <SelectItem key={v.voiceURI} value={v.voiceURI}>
                       {v.name}
                     </SelectItem>
                   ))}
@@ -470,53 +547,18 @@ export function ReaderActions({
               </Select>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <Label className="text-xs text-muted-foreground uppercase tracking-wider">Speed</Label>
-                <span className="text-xs font-mono">{playbackSpeed[0]}x</span>
+              <div className="flex items-center justify-between">
+                <Label>Speed</Label>
+                <span className="font-mono text-sm">{playbackSpeed[0]}x</span>
               </div>
-              <Slider 
-                min={0.5} 
-                max={4.5} 
-                step={0.25} 
-                value={playbackSpeed} 
-                onValueChange={setPlaybackSpeed} 
-                className="pt-2"
-              />
+              <Slider min={0.5} max={4.5} step={0.25} value={playbackSpeed} onValueChange={setPlaybackSpeed} />
             </div>
-          </PopoverContent>
-        </Popover>
-      </div>
-      <button
-        onClick={openSave}
-        aria-label={saved ? "Remove from saved" : "Save"}
-        title={saved ? "Remove from saved" : "Save to reading list"}
-        className={BTN}
-      >
-        {saved ? (
-          <BookmarkCheck className="size-3.5 text-primary" />
-        ) : (
-          <Bookmark className="size-3.5" />
-        )}
-        {saved ? "Saved" : "Save"}
-      </button>
-      <button
-        onClick={() => setCommentsOpen(true)}
-        aria-label="Responses"
-        title="View responses"
-        className={BTN}
-      >
-        <MessageCircle className="size-3.5" /> Responses
-      </button>
-      <button onClick={doEli5} aria-label="Explain Like I'm 5" title="Generate simple summary" className={BTN}>
-        <BrainCircuit className="size-3.5" /> ELI5
-      </button>
-      <button onClick={openRepost} aria-label="Repost" title="Repost this piece to your profile" className={BTN}>
-        <Repeat2 className="size-3.5" /> Repost
-      </button>
-      <button onClick={onShare} aria-label="Share this piece" title="Copy link to share" className={BTN}>
-        <Share2 className="size-3.5" /> Share
-      </button>
-      <ReportButton pieceId={pieceId} authed={authed} className="hidden sm:inline-flex" />
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setListenSettingsOpen(false)}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Save-to-collection dialog */}
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>

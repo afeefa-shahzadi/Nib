@@ -2,6 +2,7 @@
 "use server"
 import { createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { hasStudioAccess } from "@/lib/plan"
 import { CO_COLS } from "../../helpers"
 
 // ---------- CREATOR: list own pieces ----------
@@ -126,7 +127,7 @@ export async function getStudioStats(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
-    if (profile?.plan !== "studio" && profile?.plan !== "org") {
+    if (!hasStudioAccess(profile?.plan)) {
       return null
     }
 
@@ -319,6 +320,15 @@ export async function searchMyArchive(args: { data?: any } = {}) {
     const pool = (pieces ?? []).filter((p) => p.id !== data.exclude_piece_id)
     if (pool.length === 0) return []
 
+    // Archive is always the current user's own work, so the link handle is
+    // their own. Without it the citation URL fell back to `/u/_/slug` → 404.
+    const { data: me } = await context.supabase
+      .from("profiles")
+      .select("handle")
+      .eq("id", context.userId!)
+      .maybeSingle()
+    const handle = me?.handle ?? null
+
     if (!data.q.trim()) {
       return pool.slice(0, limit).map((p) => ({
         block_id: p.id,
@@ -326,6 +336,7 @@ export async function searchMyArchive(args: { data?: any } = {}) {
         piece_title: p.title || "Untitled",
         piece_slug: p.slug,
         piece_status: p.status as string,
+        handle,
         type: "piece",
         snippet: p.status === "published" ? "Published piece" : "Draft piece",
         text: "",
@@ -353,6 +364,7 @@ export async function searchMyArchive(args: { data?: any } = {}) {
       piece_title: string
       piece_slug: string
       piece_status: string
+      handle: string | null
       type: string
       snippet: string
       text: string
@@ -383,6 +395,7 @@ export async function searchMyArchive(args: { data?: any } = {}) {
         piece_title: piece.title,
         piece_slug: piece.slug,
         piece_status: piece.status as string,
+        handle,
         type: b.type as string,
         snippet,
         text: raw.slice(0, 600),

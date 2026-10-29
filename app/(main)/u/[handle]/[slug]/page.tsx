@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { SITE_URL } from "@/lib/brand"
 import { Suspense } from "react"
 import { notFound } from "next/navigation"
 import { getPieceBySlug } from "@/actions/content"
@@ -10,6 +11,8 @@ import { tryGetViewerId } from "@/actions/content/helpers"
 import { getMyProfile } from "@/actions/content"
 import { getMyHighlights } from "@/actions/highlights"
 import { listComments } from "@/actions/comments"
+import { jsonLdHtml } from "@/lib/json-ld"
+import { isLaunchFree } from "@/lib/plan"
 import { ReaderClient } from "./reader-client"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
@@ -21,6 +24,70 @@ export default async function ReaderPage({
 }) {
   const { slug } = await params
   const res = await getPieceBySlug({ data: { slug } })
+
+  // Disabled by a copyright claim — show a transparency surface (to everyone)
+  // and a counter-notice link (to the author) instead of a 404.
+  if (res && "restricted" in res && res.restricted === "dmca") {
+    return (
+      <div className="flex min-h-[80vh] flex-col items-center justify-center p-4">
+        <div className="max-w-md space-y-4 text-center">
+          <span className="mb-2 block text-5xl" aria-hidden="true">
+            ⚖️
+          </span>
+          <h1 className="font-display text-3xl text-foreground">
+            Removed following a copyright claim
+          </h1>
+          <p className="text-muted-foreground">
+            This piece was disabled after we received a copyright claim. We review every
+            claim before acting, and the author may file a counter-notice. This is not a
+            judgment on the merits of the claim.
+          </p>
+          {res.isOwner && (
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <Button asChild>
+                <Link href={`/dmca/counter/${res.noticeId}`}>File a counter-notice</Link>
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // Owner pasted their own not-yet-public piece's URL — explain instead of 404.
+  if (res && "restricted" in res) {
+    const label =
+      res.status === "scheduled"
+        ? "scheduled to publish"
+        : res.status === "published"
+          ? "set to private"
+          : "still a draft"
+    return (
+      <div className="flex min-h-[80vh] flex-col items-center justify-center p-4">
+        <div className="max-w-md space-y-4 text-center">
+          <span className="mb-2 block text-5xl" aria-hidden="true">
+            🔒
+          </span>
+          <h1 className="font-display text-3xl text-foreground">
+            Not public yet
+          </h1>
+          <p className="text-muted-foreground">
+            This piece is {label}, so it isn’t visible at its public link. Only
+            you can see this message — open it in the studio to keep editing or
+            publish it.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <Button asChild>
+              <Link href={`/studio/drafts/${res.pieceId}`}>Open in studio</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/studio/drafts">All pieces</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   if (!res || !res.piece) {
     notFound()
@@ -65,7 +132,8 @@ export default async function ReaderPage({
     isAdult = age >= 18
   }
 
-  let hasAccess = res.viewerHasAccess
+  const launchFree = isLaunchFree()
+  let hasAccess = launchFree || res.viewerHasAccess
   if (viewerId && accessData) {
     const ownsViaSub = (accessData.subscriptions as Record<string, unknown>[]).some(
       (s) => s.author_id === res.piece.author_id
@@ -86,7 +154,7 @@ export default async function ReaderPage({
     author: {
       "@type": "Person",
       name: res.author?.display_name || "Author",
-      url: `https://mycelium.com/u/${res.author?.handle}`,
+      url: `${SITE_URL}/u/${res.author?.handle}`,
     },
     datePublished: res.piece.published_at || res.piece.created_at,
   }
@@ -115,7 +183,7 @@ export default async function ReaderPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }}
       />
       <Suspense>
         <ReaderClient
@@ -126,6 +194,7 @@ export default async function ReaderPage({
           prev={res.prev}
           next={res.next}
           viewerHasAccess={hasAccess}
+          launchFree={launchFree}
           isAdult={isAdult}
           hasDob={hasDob}
           initialRooms={rooms as any as Parameters<typeof ReaderClient>[0]["initialRooms"]}

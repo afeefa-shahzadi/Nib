@@ -63,7 +63,7 @@ export function RetrievalAssistant({
     const block = makeBlock("citation", {
       text: "",
       source: h.piece_title,
-      url: `/u/_/${h.piece_slug}`,
+      url: h.handle ? `/u/${h.handle}/${h.piece_slug}` : `/u/${h.piece_slug}`,
       quote: h.text.slice(0, 280),
     })
     onInsert(block)

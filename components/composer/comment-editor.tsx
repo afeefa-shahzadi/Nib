@@ -187,6 +187,24 @@ export const CommentEditor = forwardRef<
       },
       handleKeyDown: (view, event) => {
         if (event.key === "Enter" && !event.shiftKey) {
+          // When the @mention popup is open, Enter must pick the highlighted
+          // user, not submit the comment. ProseMirror runs these direct
+          // editorProps before plugin keymaps, so without this guard the
+          // suggestion plugin never saw Enter. The mention extension registers
+          // its suggestion plugin with an unnamed PluginKey, so detect it by
+          // its state shape instead of a key name.
+          const mentionOpen = view.state.plugins.some((p) => {
+            const st = (p as { getState?: (s: typeof view.state) => unknown }).getState?.(view.state)
+            return (
+              !!st &&
+              typeof st === "object" &&
+              "active" in st &&
+              "range" in st &&
+              "composing" in st &&
+              (st as { active: boolean }).active
+            )
+          })
+          if (mentionOpen) return false
           event.preventDefault()
           if (!disabled) onSubmit()
           return true

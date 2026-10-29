@@ -18,6 +18,7 @@ import {
 } from "@/actions/social"
 import { Button } from "@/components/ui/button"
 import { formatCompactNumber } from "@/lib/utils"
+import { flairClass } from "@/lib/flair"
 
 export default function AuthorClient({
   author,
@@ -31,6 +32,7 @@ export default function AuthorClient({
     display_name: string
     bio: string | null
     avatar_url: string | null
+    flair?: string | null
   }
   pieces: Piece[]
   tiers: TierItem[]
@@ -107,7 +109,7 @@ export default function AuthorClient({
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <main className="container-wide max-w-4xl flex-1 py-16">
+      <main className="container-wide max-w-4xl flex-1 pt-16 pb-16 md:pt-24">
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <Avatar className="size-20 border border-border">
@@ -122,7 +124,7 @@ export default function AuthorClient({
               <p className="text-xs tracking-[0.2em] text-muted-foreground uppercase">
                 @{author.handle}
               </p>
-              <h1 className="mt-1 font-display text-4xl text-foreground md:text-5xl">
+              <h1 className={`mt-1 font-display text-4xl md:text-5xl ${flairClass(author.flair) || "text-foreground"}`}>
                 {author.display_name}
               </h1>
               {author.bio && (
@@ -174,7 +176,7 @@ export default function AuthorClient({
                 onClick={() => {
                   if (navigator.share) {
                     navigator.share({
-                      title: `${author.display_name} on Mycelium`,
+                      title: `${author.display_name} on Nib`,
                       url: window.location.href,
                     }).catch(() => {})
                   } else {
@@ -190,24 +192,6 @@ export default function AuthorClient({
         </header>
 
         <SubscribeCard authorId={author.id} authorName={author.display_name} />
-
-        <div className="mt-8 rounded-xl border border-border bg-accent/30 p-6 flex flex-col md:flex-row items-center justify-between gap-6">
-          <div>
-            <h2 className="font-display text-xl text-foreground">Subscribe to {author.display_name}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Get notified of new pieces and join the community.
-            </p>
-          </div>
-          <div className="shrink-0 w-full md:w-auto">
-            <FollowButton
-              authorId={author.id}
-              authorHandle={author.handle}
-              onFollowChange={(_isFollowing, count) => setFollowers(count)}
-              size="default"
-              className="w-full"
-            />
-          </div>
-        </div>
 
         <Tabs defaultValue="pieces" className="mt-12">
           <TabsList>

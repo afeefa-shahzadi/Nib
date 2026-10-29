@@ -1,11 +1,11 @@
 "use server"
 
-import { createAdminClient } from "@/lib/supabase/server"
+import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { getRestriction } from "@/lib/restrictions"
 
-// restriction_appeals is service-role only (RLS, no policy), so these run on the
-// admin client. auth.getUser() still identifies the logged-in creator from the
-// request cookies — same pattern as requestPayout.
+// restriction_appeals and the restricted_* profile columns are service-role only
+// (RLS no-policy / ungranted columns). Identity comes from the cookie session;
+// the privileged reads/writes run on the service role.
 
 export type MyRestriction = {
   restricted: boolean
@@ -16,15 +16,16 @@ export type MyRestriction = {
 }
 
 export async function getMyRestriction(): Promise<MyRestriction> {
-  const admin = await createAdminClient()
-  const { data: auth } = await admin.auth.getUser()
+  const userClient = await createClient()
+  const { data: auth } = await userClient.auth.getUser()
   const userId = auth?.user?.id
   if (!userId) throw new Error("Unauthorized")
 
-  const r = await getRestriction(admin, userId)
+  const svc = await createServiceRoleClient()
+  const r = await getRestriction(svc, userId)
   let appealPending = false
   if (r.restricted) {
-    const { data: a } = await admin
+    const { data: a } = await svc
       .from("restriction_appeals")
       .select("id")
       .eq("user_id", userId)
@@ -42,20 +43,21 @@ export async function getMyRestriction(): Promise<MyRestriction> {
 }
 
 export async function submitAppeal(args: { data?: { reason?: string } } = {}) {
-  const admin = await createAdminClient()
-  const { data: auth } = await admin.auth.getUser()
+  const userClient = await createClient()
+  const { data: auth } = await userClient.auth.getUser()
   const userId = auth?.user?.id
   if (!userId) throw new Error("Unauthorized")
 
   const reason = (args.data?.reason ?? "").trim()
   if (!reason) throw new Error("Add a short explanation for your appeal.")
 
-  const r = await getRestriction(admin, userId)
+  const svc = await createServiceRoleClient()
+  const r = await getRestriction(svc, userId)
   if (!r.restricted) throw new Error("You have no active restriction to appeal.")
 
   // One open appeal per restriction. The partial unique index backstops this
   // against a race; the check gives a clean message on the common path.
-  const { data: existing } = await admin
+  const { data: existing } = await svc
     .from("restriction_appeals")
     .select("id")
     .eq("user_id", userId)
@@ -63,7 +65,7 @@ export async function submitAppeal(args: { data?: { reason?: string } } = {}) {
     .maybeSingle()
   if (existing) throw new Error("Your appeal is already under review.")
 
-  const { error } = await admin
+  const { error } = await svc
     .from("restriction_appeals")
     .insert({ user_id: userId, reason })
   if (error) {

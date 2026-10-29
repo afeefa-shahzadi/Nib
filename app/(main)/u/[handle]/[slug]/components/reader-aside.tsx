@@ -164,7 +164,7 @@ export function ReaderAside({
       )}
 
       {showBranches && (
-        <div className="surface rounded-md p-5">
+        <div id="branches" className="surface scroll-mt-24 rounded-md p-5">
           <p className="mb-3 text-xs tracking-wider text-muted-foreground uppercase">
             Branches
           </p>
@@ -259,7 +259,7 @@ export function ReaderAside({
       )}
 
       {showTipText && (
-        <p className="px-1 text-[11px] text-muted-foreground/70">
+        <p className="px-1 text-[11px] text-muted-foreground">
           Tip: press{" "}
           <kbd className="rounded bg-muted px-1 py-0.5 text-[10px]">1</kbd>–
           <kbd className="rounded bg-muted px-1 py-0.5 text-[10px]">5</kbd> to

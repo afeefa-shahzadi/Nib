@@ -2,6 +2,7 @@
 "use client"
 
 import mermaid from "mermaid"
+import { sanitizeMermaidSvg } from "./sanitize-mermaid-svg"
 import { useEffect, useRef, useState } from "react"
 import { useTheme } from "next-themes"
 
@@ -47,7 +48,9 @@ export function MermaidRenderer({ code }: { code: string }) {
               pieLegendTextColor: "#e2e8f0",
             }
           : {},
-      securityLevel: "loose",
+      // strict: escape HTML in node labels and disable click/JS directives, so a
+      // user-authored diagram can't inject markup into the rendered SVG (XSS).
+      securityLevel: "strict",
       fontFamily: "var(--font-sans)",
     })
 
@@ -85,7 +88,8 @@ export function MermaidRenderer({ code }: { code: string }) {
         const id = `mermaid-${Math.random().toString(36).substr(2, 9)}`
         const { svg: renderedSvg } = await mermaid.render(id, codeToRender)
         if (active) {
-          setSvg(renderedSvg)
+          // Defense in depth: scrub the rendered SVG before we inject it raw.
+          setSvg(sanitizeMermaidSvg(renderedSvg))
           setError(null)
         }
       } catch (e: any) {

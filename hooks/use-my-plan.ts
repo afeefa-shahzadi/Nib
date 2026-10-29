@@ -12,6 +12,7 @@ export function useMyPlan() {
     plan: q.data?.plan ?? "free",
     isStudio: q.data?.plan === "studio",
     subscription: q.data?.subscription ?? null,
+    launchFree: q.data?.launchFree ?? true,
     loading: q.isLoading,
     refetch: q.refetch,
   }

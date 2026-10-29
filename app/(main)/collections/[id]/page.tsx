@@ -48,7 +48,7 @@ export default function CollectionDetail() {
     return <div className="p-8 text-sm text-muted-foreground">Loading…</div>
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16">
+    <main className="mx-auto max-w-3xl px-6 pt-16 pb-16 md:pt-24">
       {d.collection.cover_url && (
         <div className="relative mb-6 h-56 w-full overflow-hidden rounded-lg">
           <Image
@@ -109,7 +109,7 @@ export default function CollectionDetail() {
                   className={`mt-1 font-display text-xl ${isCompleted ? "line-through" : ""}`}
                 >
                   <Link
-                    href={`/u/${d.curator?.handle ?? ""}/${p.slug}`}
+                    href={`/u/${p.author_handle ?? d.curator?.handle ?? ""}/${p.slug}`}
                     className="no-underline hover:text-primary"
                   >
                     {p.title}

@@ -1,8 +1,9 @@
+import { CONTACT_EMAIL } from "@/lib/brand"
  
 export const SECTIONS = [
   {
     h: "1. Who we are",
-    b: "Mycelium is a publishing platform for creators. This policy explains what data we collect when you visit our site, create an account as a reader or author, publish pieces, follow other creators, or send tips.",
+    b: "Nib is a publishing platform for creators. This policy explains what data we collect when you visit our site, create an account as a reader or author, publish pieces, follow other creators, or send tips.",
   },
   {
     h: "2. Data we collect",
@@ -34,11 +35,11 @@ export const SECTIONS = [
   },
   {
     h: "9. International transfers",
-    b: "Mycelium operates on global infrastructure. Your data may be processed in countries other than your own under standard contractual clauses or equivalent safeguards.",
+    b: "Nib operates on global infrastructure. Your data may be processed in countries other than your own under standard contractual clauses or equivalent safeguards.",
   },
   {
     h: "10. Children",
-    b: "Mycelium is not directed at children under 13 (or 16 in the EU). We do not knowingly collect data from them.",
+    b: "Nib is not directed at children under 13 (or 16 in the EU). We do not knowingly collect data from them.",
   },
   {
     h: "11. Changes",
@@ -46,6 +47,6 @@ export const SECTIONS = [
   },
   {
     h: "12. Contact",
-    b: "Questions or requests about your data: privacy@mycelium.app.",
+    b: `Questions or requests about your data: ${CONTACT_EMAIL}.`,
   },
 ]

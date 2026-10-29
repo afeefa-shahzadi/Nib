@@ -15,7 +15,7 @@ interface SynthesisPaneProps {
 
 export function SynthesisPane({ pieceId, blocks, scrollToBlock }: SynthesisPaneProps) {
   const [centralityData, setCentralityData] = useState<{blockId: string, centralityScore: number, keyTheme: string}[]>([])
-  const [linksData, setLinksData] = useState<{sourceText: string, targetPieceId: string, targetSlug: string, confidence: number}[]>([])
+  const [linksData, setLinksData] = useState<{sourceText: string, targetPieceId: string, targetSlug: string, targetHandle: string | null, confidence: number}[]>([])
   const [isCentralityLoading, setIsCentralityLoading] = useState(false)
   const [isLinksLoading, setIsLinksLoading] = useState(false)
   const [hasSearchedCentrality, setHasSearchedCentrality] = useState(false)
@@ -172,12 +172,12 @@ export function SynthesisPane({ pieceId, blocks, scrollToBlock }: SynthesisPaneP
                 </span>
                 <div className="mt-1 flex w-full items-center justify-between text-[10px] text-muted-foreground">
                   <a
-                    href={`/${item.targetSlug}`}
+                    href={item.targetHandle ? `/u/${item.targetHandle}/${item.targetSlug}` : `/u/${item.targetSlug}`}
                     target="_blank"
                     rel="noreferrer"
                     className="text-primary hover:underline break-all"
                   >
-                    /{item.targetSlug}
+                    /u/{item.targetHandle ?? "…"}/{item.targetSlug}
                   </a>
                   <span className="whitespace-nowrap ml-2">{(item.confidence * 100).toFixed(0)}% match</span>
                 </div>

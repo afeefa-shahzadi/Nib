@@ -140,9 +140,9 @@ export function ReaderDashboardClient({
                 <div key={hl.id} className="p-5 transition-colors hover:bg-accent/40">
                   <div className="flex items-center gap-2 mb-2">
                     {isAnnotation ? (
-                      <span className="bg-green-200/50 text-foreground px-1 rounded text-xs">Annotation</span>
+                      <span className="bg-success/50 text-foreground px-1 rounded text-xs">Annotation</span>
                     ) : (
-                      <span className="bg-amber-200/50 text-foreground px-1 rounded text-xs">Highlight</span>
+                      <span className="bg-note/50 text-foreground px-1 rounded text-xs">Highlight</span>
                     )}
                     <span className="text-xs text-muted-foreground">
                       on <Link href={`/u/${hl.piece?.author?.handle}/${hl.piece?.slug}`} className="hover:underline">{hl.piece?.title || 'Unknown Piece'}</Link>

@@ -1,9 +1,9 @@
--- Seed Data for Mycelium Creator OS
+-- Seed Data for Nib
 
 -- 1. Insert seed profiles (referenced by user accounts)
 INSERT INTO public.profiles (id, handle, display_name, bio)
 VALUES 
-    ('d2b78a9c-0e24-4fbb-88a4-0ef6be2f7e01', 'alice', 'Alice Vance', 'Fascinated by decentralized computing and visual design. Architect of Mycelium.'),
+    ('d2b78a9c-0e24-4fbb-88a4-0ef6be2f7e01', 'alice', 'Alice Vance', 'Fascinated by decentralized computing and visual design. Early writer on Nib.'),
     ('e9c8928d-1901-4ac3-b248-be22fb11a5c2', 'bob', 'Bob Miller', 'Pedagogical design researcher. Writing about complex systems and cognitive science.')
 ON CONFLICT (id) DO NOTHING;
 

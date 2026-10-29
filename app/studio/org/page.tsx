@@ -8,6 +8,7 @@ import {
   removeOrgMember,
   deleteInvite,
   deleteOrg,
+  acceptOrgInvite,
 } from "@/actions/orgs"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Button } from "@/components/ui/button"
@@ -83,6 +84,20 @@ export default function OrgPage() {
 
   useEffect(() => {
     refreshList()
+  }, [refreshList])
+
+  // Invite links ("Copy invite link") land here as ?invite=<token>.
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("invite")
+    if (!t) return
+    window.history.replaceState(null, "", "/studio/org")
+    acceptOrgInvite({ data: { token: t } })
+      .then((r) => {
+        toast.success("You joined the organization")
+        refreshList()
+        setActiveId(r.org_id)
+      })
+      .catch((e: Error) => toast.error(e.message))
   }, [refreshList])
 
   useEffect(() => {

@@ -1,16 +1,16 @@
 import { z } from "zod"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { SupabaseClient } from "@supabase/supabase-js"
+import { isLaunchFree } from "@/lib/plan"
 
 // Explicit column list excludes search_tsv (tsvector, not serializable)
 export const CO_COLS =
-  "id, author_id, title, slug, summary, canonical_thesis, status, visibility, tags, scheduled_for, published_at, created_at, updated_at, tips_enabled, sponsorship_enabled, repost_credits_required, reposted_from, is_nsfw, cover_image_url" as const
+  "id, author_id, title, slug, summary, canonical_thesis, status, visibility, tags, scheduled_for, published_at, created_at, updated_at, tips_enabled, sponsorship_enabled, repost_credits_required, reposted_from, is_nsfw, allow_inline_comments, cover_image_url, source_url" as const
 
 // Resolve viewer user id (if any) from current session, without throwing.
 export async function tryGetViewerId(): Promise<string | null> {
   try {
-    const admin = await createAdminClient()
-    const { data, error } = await admin.auth.getUser()
+    const { data, error } = await (await createClient()).auth.getUser()
     if (error || !data.user) return null
     return data.user.id
   } catch {
@@ -18,11 +18,51 @@ export async function tryGetViewerId(): Promise<string | null> {
   }
 }
 
+// A piece is viewable when it is published and public, or the viewer wrote it.
+// Published members-only pieces count for members (open to all during launch).
+// Admin-client reads bypass RLS, so every reader-facing path checks this.
+export async function isPieceViewable(
+  piece: { status: string | null; visibility: string | null; author_id: string } | null,
+  viewerId: string | null | undefined
+): Promise<boolean> {
+  if (!piece) return false
+  if (viewerId && piece.author_id === viewerId) return true
+  if (piece.status !== "published") return false
+  if (piece.visibility === "public") return true
+  return (
+    piece.visibility === "member" &&
+    (await viewerHasAuthorAccess(viewerId ?? null, piece.author_id))
+  )
+}
+
+// Loads a piece's access fields and returns it only if the viewer may see it.
+export async function getViewablePiece(
+  admin: SupabaseClient,
+  pieceId: string,
+  viewerId: string | null | undefined
+): Promise<{ id: string; status: string; visibility: string; author_id: string } | null> {
+  const { data } = await admin
+    .from("content_objects")
+    .select("id, status, visibility, author_id")
+    .eq("id", pieceId)
+    .maybeSingle()
+  return (await isPieceViewable(data, viewerId)) ? data : null
+}
+
+// Blanks monetization-gated block content when the viewer lacks access.
+export function gateBlocks<T extends { monetization_eligible?: boolean; content: unknown }>(
+  blocks: T[],
+  hasAccess: boolean
+): T[] {
+  return blocks.map((b) => (b.monetization_eligible && !hasAccess ? { ...b, content: {} } : b))
+}
+
 // Does viewer have access to monetization-gated blocks for this author?
 export async function viewerHasAuthorAccess(
   viewerId: string | null,
   authorId: string
 ): Promise<boolean> {
+  if (isLaunchFree()) return true
   if (!viewerId) return false
   if (viewerId === authorId) return true
   const admin = await createAdminClient()

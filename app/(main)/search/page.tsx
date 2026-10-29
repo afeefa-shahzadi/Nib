@@ -28,7 +28,7 @@ function SearchPageContent() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <main className="container-wide max-w-3xl flex-1 py-12">
+      <main className="container-wide max-w-3xl flex-1 pt-16 pb-12 md:pt-24">
         <h1 className="mb-6 font-display text-4xl text-foreground">Search</h1>
         <form onSubmit={onSubmit} className="relative mb-8">
           <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -89,7 +89,7 @@ function SearchPageContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<div className="min-h-screen" />}>
       <SearchPageContent />
     </Suspense>
   )

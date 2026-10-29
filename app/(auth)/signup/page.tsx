@@ -53,8 +53,7 @@ function SignupPageContent() {
     return age
   }
 
-  const planParam = searchParams?.get("plan")
-  const destination = redirect || (planParam ? `/pricing?checkout=${planParam}` : role === "reader" ? "/feed" : "/studio")
+  const destination = redirect || (role === "reader" ? "/feed" : "/studio")
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
@@ -289,7 +288,7 @@ function SignupPageContent() {
 
 export default function SignupPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<div className="min-h-screen" />}>
       <SignupPageContent />
     </Suspense>
   )

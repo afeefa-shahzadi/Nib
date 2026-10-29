@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { getViewablePiece } from "@/actions/content/helpers"
 
 export async function listBlockAnnotations(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
   const __handler = async ({
     data,
   }: {
@@ -50,7 +50,7 @@ export async function listBlockAnnotations(args: { data?: any } = {}) {
 
 export async function createBlockAnnotation(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -64,6 +64,16 @@ export async function createBlockAnnotation(args: { data?: any } = {}) {
     data: { content_object_id: string; block_id: string; body: string }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+    if (!(await getViewablePiece(supabaseAdmin, data.content_object_id, context.userId)))
+      throw new Error("Piece not found")
+    const { data: block } = await supabaseAdmin
+      .from("blocks")
+      .select("content_object_id")
+      .eq("id", data.block_id)
+      .maybeSingle()
+    if (!block || block.content_object_id !== data.content_object_id)
+      throw new Error("Block not found")
     const { data: row, error } = await context.supabase
       .from("block_annotations")
       .insert({
@@ -102,7 +112,7 @@ export async function createBlockAnnotation(args: { data?: any } = {}) {
 
 export async function deleteBlockAnnotation(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

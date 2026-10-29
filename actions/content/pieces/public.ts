@@ -2,12 +2,11 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
-import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess } from "../helpers"
+import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess, isPieceViewable, gateBlocks } from "../helpers"
 
 // ---------- PUBLIC: list latest published pieces ----------
 export async function listPublishedPieces() {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async () => {
     const { data, error } = await excludeNsfw(
@@ -43,7 +42,6 @@ export async function listPublishedPieces() {
 // ---------- PUBLIC: read a piece by slug ----------
 export async function getPieceBySlug(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { slug: string } }) => {
     const { data: piece, error: error } = await supabaseAdmin
@@ -57,7 +55,65 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
     }
-    if (!piece) return null
+    if (!piece) {
+      // A piece disabled by a copyright claim is archived. Show a transparency
+      // surface ("removed following a copyright claim") instead of a 404, and —
+      // for the author — a link to file a counter-notice. Only archived pieces
+      // with an actioned DMCA notice qualify; other archived pieces fall through
+      // to the normal owner/404 handling below. Read via service role: the
+      // surface is public, but RLS would hide another user's archived piece.
+      const svc = supabaseAdmin
+      const { data: archived } = await svc
+        .from("content_objects")
+        .select("id, author_id, status")
+        .eq("slug", data.slug)
+        .eq("status", "archived")
+        .maybeSingle()
+      if (archived) {
+        // A piece may have several actioned notices; take the most recent one
+        // for the counter-notice link (limit(1) so maybeSingle never errors).
+        const { data: notice } = await svc
+          .from("dmca_notices")
+          .select("id")
+          .eq("target_content_object_id", archived.id)
+          .eq("status", "actioned")
+          .order("actioned_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        if (notice) {
+          const viewerId = await tryGetViewerId()
+          return {
+            restricted: "dmca" as const,
+            pieceId: archived.id as string,
+            noticeId: notice.id as string,
+            isOwner: viewerId === archived.author_id,
+          }
+        }
+      }
+
+      // The public query hides private/draft/scheduled pieces. For a stranger
+      // that correctly looks like a 404 (don't reveal the piece exists). But if
+      // the viewer owns this slug, tell them why it isn't public instead of a
+      // confusing dead-end — they likely pasted their own draft URL.
+      const viewerId = await tryGetViewerId()
+      if (viewerId) {
+        const { data: owned } = await supabaseAdmin
+          .from("content_objects")
+          .select("id, author_id, status, visibility")
+          .eq("slug", data.slug)
+          .eq("author_id", viewerId)
+          .maybeSingle()
+        if (owned) {
+          return {
+            restricted: "owner" as const,
+            pieceId: owned.id,
+            status: owned.status as string,
+            visibility: owned.visibility as string,
+          }
+        }
+      }
+      return null
+    }
 
     const [
       { data: blocks },
@@ -108,14 +164,7 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
     // Gating blocks
     const viewerId = await tryGetViewerId()
     const hasAccess = await viewerHasAuthorAccess(viewerId, piece.author_id)
-    const safeBlocks = (blocks ?? []).map(
-      (b: { monetization_eligible: boolean; content: any }) => {
-        if (b.monetization_eligible && !hasAccess) {
-          return { ...b, content: {} as typeof b.content }
-        }
-        return b
-      }
-    )
+    const safeBlocks = gateBlocks(blocks ?? [], hasAccess)
 
     const list = siblings ?? []
     const idx = list.findIndex((s) => s.slug === piece.slug)
@@ -132,7 +181,9 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
         .eq("id", piece.reposted_from)
         .maybeSingle()
 
-      if (op) {
+      // The original may since have gone private, archived or draft: only
+      // show it when this viewer could open it directly.
+      if (op && (await isPieceViewable(op, viewerId))) {
         originalPiece = op
         const [{ data: oa }, { data: ob }] = await Promise.all([
           supabaseAdmin
@@ -147,7 +198,10 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
             .order("order", { ascending: true }),
         ])
         originalAuthor = oa
-        originalBlocks = ob ?? []
+        originalBlocks = gateBlocks(
+          ob ?? [],
+          await viewerHasAuthorAccess(viewerId, op.author_id)
+        )
       }
     }
 
@@ -171,12 +225,11 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
 // ---------- PUBLIC: author profile + pieces by handle ----------
 export async function getAuthorByHandle(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { handle: string } }) => {
     const { data: author, error } = await supabaseAdmin
       .from("profiles")
-      .select("id, handle, display_name, bio, avatar_url")
+      .select("id, handle, display_name, bio, avatar_url, flair")
       .eq("handle", data.handle)
       .maybeSingle()
     if (error) {
@@ -206,7 +259,6 @@ export async function getAuthorByHandle(args: { data?: any } = {}) {
 // ---------- PUBLIC: related pieces ----------
 export async function getRelatedPieces(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { piece_id: string } }) => {
     const [{ data: out }, { data: inb }] = await Promise.all([

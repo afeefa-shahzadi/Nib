@@ -1,14 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import DOMPurify from "isomorphic-dompurify"
+import { getViewablePiece } from "@/actions/content/helpers"
 
 export async function listComments(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
   const viewerId = authData?.user?.id ?? null
 
   const __handler = async ({ data }: { data: { piece_id: string } }) => {
+    if (!(await getViewablePiece(supabaseAdmin, data.piece_id, viewerId))) return []
     const { data: rows, error } = await supabaseAdmin
       .from("piece_responses")
       .select("id, body, created_at, user_id, parent_id, sources, quoted_text, serialized_range, is_pinned")
@@ -50,6 +52,7 @@ export async function listComments(args: { data?: any } = {}) {
       if (viewerId && v.user_id === viewerId) entry.user_vote = v.vote_type
     })
 
+    // Votes are aggregated above; voter ids never leave the server.
     return rows.map((r: { user_id: string; id: string; [key: string]: any }) => ({
       ...r,
       author: pMap.get(r.user_id) || null,
@@ -61,7 +64,7 @@ export async function listComments(args: { data?: any } = {}) {
 
 export async function postComment(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
 
   const __handler = async ({
     data,
@@ -70,6 +73,17 @@ export async function postComment(args: { data?: any } = {}) {
     data: { piece_id: string; body: string; parent_id?: string; quoted_text?: string; serialized_range?: any }
     userId: string
   }) => {
+    if (!(await getViewablePiece(supabaseAdmin, data.piece_id, userId)))
+      throw new Error("Piece not found")
+    if (data.parent_id) {
+      const { data: parent } = await supabaseAdmin
+        .from("piece_responses")
+        .select("piece_id")
+        .eq("id", data.parent_id)
+        .maybeSingle()
+      if (!parent || parent.piece_id !== data.piece_id)
+        throw new Error("Reply target not found")
+    }
     const sanitizedBody = DOMPurify.sanitize(data.body, {
       USE_PROFILES: { html: true },
       FORBID_TAGS: ["style", "iframe", "form", "object", "embed", "link", "meta", "script"],
@@ -102,7 +116,7 @@ export async function postComment(args: { data?: any } = {}) {
 
 export async function deleteComment(commentId: string) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
   if (!authData?.user) throw new Error("Unauthorized")
 
   // Fetch comment to verify ownership. Resolve the piece author server-side —
@@ -136,7 +150,7 @@ export async function deleteComment(commentId: string) {
 
 export async function toggleCommentVote(commentId: string, voteType: 1 | -1 | 0) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
   if (!authData?.user) throw new Error("Unauthorized")
   const userId = authData.user.id
 
@@ -159,7 +173,7 @@ export async function toggleCommentVote(commentId: string, voteType: 1 | -1 | 0)
 
 export async function togglePinComment(commentId: string, isPinned: boolean) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
   if (!authData?.user) throw new Error("Unauthorized")
 
   // Pinning is a moderation action reserved for the piece's author.

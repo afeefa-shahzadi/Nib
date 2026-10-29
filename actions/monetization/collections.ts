@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { ActionContext } from "@/lib/types/actions"
 
 // ============== ANNOTATION UPVOTES ==============
 export async function upvoteAnnotation(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -68,7 +68,7 @@ export async function upvoteAnnotation(args: { data?: any } = {}) {
 
 export async function removeUpvote(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -97,7 +97,6 @@ export async function removeUpvote(args: { data?: any } = {}) {
 
 export async function listAnnotationUpvotes(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { annotationIds: string[] } }) => {
     if (data.annotationIds.length === 0)
@@ -119,7 +118,7 @@ export async function listAnnotationUpvotes(args: { data?: any } = {}) {
 // ============== COLLECTIONS ==============
 export async function createCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -138,6 +137,7 @@ export async function createCollection(args: { data?: any } = {}) {
     }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
     const { data: row, error } = await supabaseAdmin
       .from("collections")
       .insert({
@@ -170,7 +170,7 @@ export async function createCollection(args: { data?: any } = {}) {
 
 export async function addToCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -191,7 +191,10 @@ export async function addToCollection(args: { data?: any } = {}) {
       .single()
     if (!c || c.curator_id !== context.userId)
       throw new Error("Not your collection")
-    const { error } = await supabaseAdmin.from("collection_items").insert({
+    // collection_items has no user write policy (curator is checked above);
+    // the cookie-bound client is denied, so write with the service role.
+    const svc = supabaseAdmin
+    const { error } = await svc.from("collection_items").insert({
       collection_id: data.collectionId,
       content_object_id: data.contentObjectId,
     })
@@ -209,7 +212,7 @@ export async function addToCollection(args: { data?: any } = {}) {
 
 export async function removeFromCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -245,12 +248,14 @@ export async function removeFromCollection(args: { data?: any } = {}) {
 
 export async function listPublicCollections() {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async () => {
     const { data } = await supabaseAdmin
       .from("collections")
       .select("id, title, description, curator_id, created_at")
+      // Without this, private lists (other readers' "Saved") were listed
+      // publicly and then 404'd when opened.
+      .eq("is_public", true)
       .order("created_at", { ascending: false })
       .limit(50)
     if (!data || data.length === 0) return []
@@ -281,7 +286,8 @@ export async function listPublicCollections() {
 
 export async function getCollection(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
+  const viewerId = _auth?.user?.id
 
   const __handler = async ({ data }: { data: { id: string } }) => {
     const { data: col } = await supabaseAdmin
@@ -289,12 +295,17 @@ export async function getCollection(args: { data?: any } = {}) {
       .select("*")
       .eq("id", data.id)
       .single()
-    if (!col || !col.is_public) throw new Error("Not found")
+    // Private collections (incl. the personal "Saved" list) are viewable by
+    // their curator — every link to one used to 404 for its own owner.
+    if (!col || (!col.is_public && col.curator_id !== viewerId))
+      throw new Error("Not found")
     const { data: items } = await supabaseAdmin
       .from("collection_items")
-      .select("content_object_id, position")
+      // collection_items has no `position` column — ordering by it made the
+      // query fail and every collection render empty. Insertion order it is.
+      .select("content_object_id, created_at")
       .eq("collection_id", data.id)
-      .order("position")
+      .order("created_at")
     const ids = (items ?? []).map(
       (i: { content_object_id: string }) => i.content_object_id
     )
@@ -313,7 +324,21 @@ export async function getCollection(args: { data?: any } = {}) {
       .select("id, handle, display_name, avatar_url, bio")
       .eq("id", col.curator_id)
       .single()
-    return { collection: col, pieces: pieces ?? [], curator }
+    // A collection holds other authors' pieces; the reader URL needs each
+    // piece's own author handle, not the curator's (that link 404'd).
+    const authorIds = [...new Set((pieces ?? []).map((p: { author_id: string }) => p.author_id))]
+    const { data: authors } = authorIds.length
+      ? await supabaseAdmin.from("profiles").select("id, handle").in("id", authorIds)
+      : { data: [] }
+    const handleOf = new Map((authors ?? []).map((a: { id: string; handle: string }) => [a.id, a.handle]))
+    return {
+      collection: col,
+      pieces: (pieces ?? []).map((p) => ({
+        ...p,
+        author_handle: (handleOf.get(p.author_id) as string | undefined) ?? null,
+      })),
+      curator,
+    }
   }
   return await __handler({
     data: args?.data as { id: string },
@@ -322,7 +347,7 @@ export async function getCollection(args: { data?: any } = {}) {
 
 export async function myCollections() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

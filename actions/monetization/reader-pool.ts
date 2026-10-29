@@ -3,7 +3,7 @@
 // Only client-invokable async actions may live here ("use server" modules
 // export server actions exclusively). Pool math + settleReaderPools are in
 // lib/reader-pool.ts — the cron route calls settlement there directly.
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 /**
@@ -12,7 +12,7 @@ import { ActionContext } from "@/lib/types/actions"
  */
 export async function getMyReaderImpact() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -59,7 +59,7 @@ export async function getMyReaderImpact() {
  */
 export async function getMyCreatorPoolImpact() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

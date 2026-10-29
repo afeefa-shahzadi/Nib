@@ -88,7 +88,7 @@ export function ChartBlockEditor({
           value={chartType}
           onValueChange={(v) => onChange({ chartType: v as typeof chartType })}
         >
-          <SelectTrigger className="h-7 w-28 rounded border border-input bg-background px-2 text-xs">
+          <SelectTrigger aria-label="Chart type" className="h-7 w-28 rounded border border-input bg-background px-2 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

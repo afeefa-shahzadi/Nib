@@ -8,12 +8,15 @@ import {
   redeemStudioFromEarnings,
 } from "@/actions/monetization"
 import { Button } from "@/components/ui/button"
+import { LaunchPaymentsNotice } from "@/components/launch-payments-notice"
+import { useMyPlan } from "@/hooks/use-my-plan"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
 import { Wallet, TrendingUp, Coins, Sparkles } from "lucide-react"
 import { formatCompactNumber } from "@/lib/utils"
-import { IP_PER_RUPEE } from "@/lib/currency-data"
+import { PayoutMethods, PayoutMethodPicker } from "./payout-methods"
+import type { MaskedPayoutMethod } from "@/actions/monetization/payout-methods"
 
 type Data = Awaited<ReturnType<typeof getMyEarnings>>
 
@@ -30,7 +33,10 @@ export default function EarningsPage() {
   > | null>(null)
   const [amount, setAmount] = useState(400)
   const [destination, setDestination] = useState("")
+  const [methods, setMethods] = useState<MaskedPayoutMethod[]>([])
+  const [methodId, setMethodId] = useState("")
   const [busy, setBusy] = useState(false)
+  const { launchFree } = useMyPlan()
   const [redeeming, setRedeeming] = useState(false)
 
   const reload = useCallback(
@@ -50,7 +56,11 @@ export default function EarningsPage() {
   const submit = async () => {
     setBusy(true)
     try {
-      await payoutFn({ data: { amountPaise: amount * 100, destination } })
+      await payoutFn({
+        data: methodId
+          ? { amountPaise: amount * 100, payout_method_id: methodId }
+          : { amountPaise: amount * 100, destination },
+      })
       toast.success("Payout requested. We'll process within 3 business days.")
       reload()
     } catch (e) {
@@ -59,6 +69,11 @@ export default function EarningsPage() {
       setBusy(false)
     }
   }
+
+  const onMethods = useCallback((m: MaskedPayoutMethod[]) => {
+    setMethods(m)
+    setMethodId((cur) => cur || m.find((x) => x.is_default)?.id || m[0]?.id || "")
+  }, [])
 
   const redeem = async () => {
     setRedeeming(true)
@@ -86,13 +101,13 @@ export default function EarningsPage() {
       <header>
         <h1 className="font-display text-3xl">Earnings</h1>
         <p className="text-sm text-muted-foreground">
-          Tips, boost pool shares, sponsorships, and insight points.
+          Tips, sponsorships, and insight points.
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          <strong className="text-foreground">{IP_PER_RUPEE} Insight Points = ₹1.</strong>{" "}
-          Minimum payout <strong className="text-foreground">₹400</strong>.
+          Insight Points are status points, not currency. Minimum payout <strong className="text-foreground">₹400</strong>.
         </p>
       </header>
+      <LaunchPaymentsNotice />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat
@@ -135,47 +150,67 @@ export default function EarningsPage() {
         </section>
       )}
 
-      <section className="surface rounded-md p-5">
-        <h2 className="mb-3 font-display text-lg">Request payout</h2>
-        <p className="mb-3 text-xs text-muted-foreground">
-          Minimum ₹400 to avoid fees eating your earnings.
-        </p>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="max-w-40 flex-1">
-            <Label className="text-xs">Amount (₹)</Label>
-            <Input
-              type="number"
-              min={400}
-              step={100}
-              value={amount}
-              onChange={(e) =>
-                setAmount(Math.max(400, Number(e.target.value) || 400))
-              }
-            />
-          </div>
-          <div className="min-w-50 flex-1">
-            <Label className="text-xs">UPI ID or bank account</Label>
-            <Input
-              placeholder="you@upi or A/C + IFSC"
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-            />
-          </div>
-          <Button
-            onClick={submit}
-            disabled={busy || data.available < 40000 || !destination.trim()}
-          >
-            {busy ? "Requesting…" : "Request payout"}
-          </Button>
-        </div>
-        {data.available < 40000 && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            You need ₹400 available to cash out.
-          </p>
-        )}
-      </section>
+      {!launchFree && <PayoutMethods onChange={onMethods} />}
 
-      {data.available >= 49900 && (
+      {launchFree ? (
+        <section className="surface rounded-md p-5">
+          <h2 className="mb-2 font-display text-lg">Payouts</h2>
+          <p className="text-sm text-muted-foreground">
+            Payouts open after launch. Your earnings keep accruing here until then.
+          </p>
+        </section>
+      ) : (
+        <section className="surface rounded-md p-5">
+          <h2 className="mb-3 font-display text-lg">Request payout</h2>
+          <p className="mb-3 text-xs text-muted-foreground">
+            Minimum ₹400 to avoid fees eating your earnings.
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="max-w-40 flex-1">
+              <Label htmlFor="payout-amount" className="text-xs">Amount (₹)</Label>
+              <Input
+                id="payout-amount"
+                type="number"
+                min={400}
+                step={100}
+                value={amount}
+                onChange={(e) =>
+                  setAmount(Math.max(400, Number(e.target.value) || 400))
+                }
+              />
+            </div>
+            {methods.length > 0 ? (
+              <PayoutMethodPicker methods={methods} value={methodId} onChange={setMethodId} />
+            ) : (
+              <div className="min-w-50 flex-1">
+                <Label className="text-xs">UPI ID or bank account</Label>
+                <Input
+                  placeholder="you@upi or A/C + IFSC"
+                  value={destination}
+                  onChange={(e) => setDestination(e.target.value)}
+                />
+              </div>
+            )}
+            <Button
+              onClick={submit}
+              disabled={
+                busy ||
+                data.available < 40000 ||
+                (methods.length > 0 ? !methodId : !destination.trim())
+              }
+            >
+              {busy ? "Requesting…" : "Request payout"}
+            </Button>
+          </div>
+          {data.available < 40000 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              You need ₹400 available to cash out.
+            </p>
+          )}
+        </section>
+      )}
+
+      {!launchFree && data.available >= 49900 && (
         <section className="surface rounded-md p-5">
           <h2 className="mb-1 font-display text-lg">Pay Studio from earnings</h2>
           <p className="mb-3 text-sm text-muted-foreground">

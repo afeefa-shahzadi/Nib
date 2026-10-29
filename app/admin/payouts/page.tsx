@@ -2,6 +2,7 @@ import { redirect } from "next/navigation"
 import { Banknote } from "lucide-react"
 import { getMyRole } from "@/actions/content/profile"
 import { listPendingPayouts, getTaxSummary } from "@/actions/admin/payouts"
+import { razorpayxConfigured } from "@/lib/razorpayx/client"
 import { PayoutQueue } from "./payout-queue"
 
 function rs(p: number) {
@@ -16,6 +17,7 @@ export default async function PayoutsPage() {
     listPendingPayouts(),
     getTaxSummary(),
   ])
+  const rzxConfigured = razorpayxConfigured()
 
   return (
     <div className="mx-auto w-full max-w-350 p-6 md:p-8">
@@ -25,8 +27,9 @@ export default async function PayoutsPage() {
         </p>
         <h1 className="font-display text-3xl tracking-tight">Payout queue</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Pay each creator out-of-band to their destination, then record the
-          result here. Marking failed returns the funds to their balance.
+          {rzxConfigured
+            ? "Approve a payout to disburse it via RazorpayX; the webhook marks it paid or failed. You can still settle manually if a payout needs it."
+            : "Pay each creator out-of-band to their destination, then record the result here. Marking failed returns the funds to their balance."}
         </p>
       </header>
 
@@ -52,7 +55,7 @@ export default async function PayoutsPage() {
         </p>
       </div>
 
-      <PayoutQueue payouts={payouts} />
+      <PayoutQueue payouts={payouts} rzxConfigured={rzxConfigured} />
     </div>
   )
 }

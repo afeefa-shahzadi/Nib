@@ -1,6 +1,8 @@
 "use client"
-import { useCallback, useEffect, useRef, useState, useMemo } from "react"
-import { ChevronLeft } from "lucide-react"
+import { textToParagraphHtml } from "@/lib/html"
+import { useCallback, useEffect, useRef, useState, useMemo, useSyncExternalStore } from "react"
+import { ChevronLeft, PanelLeft, PanelRight } from "lucide-react"
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import * as Y from "yjs"
 import { useQuery } from "@tanstack/react-query"
@@ -16,6 +18,8 @@ import { MetaDialog } from "./meta-dialog"
 import { ScheduleDialog } from "./schedule-dialog"
 import { MinimapDialog } from "./minimap-dialog"
 import { VoiceDictation } from "./voice-dictation"
+import { createSaveQueue } from "./save-queue"
+import { lastTextEditor } from "./rich-block-editor"
 import {
   makeBlock,
   decodeBlock,
@@ -71,6 +75,13 @@ const DEFAULT_META: PieceMeta = {
   isNsfw: false,
   allowInlineComments: true,
   coverImageUrl: null,
+}
+
+const WIDE = "(min-width: 1024px)"
+const subscribeWide = (cb: () => void) => {
+  const mql = window.matchMedia(WIDE)
+  mql.addEventListener("change", cb)
+  return () => mql.removeEventListener("change", cb)
 }
 
 export function MyceliumComposer({ pieceId }: Props) {
@@ -152,6 +163,9 @@ export function MyceliumComposer({ pieceId }: Props) {
     if (typeof window === "undefined") return false
     return window.localStorage.getItem("composer:inspector-collapsed") === "1"
   })
+  const [outlineSheet, setOutlineSheet] = useState(false)
+  const [inspectorSheet, setInspectorSheet] = useState(false)
+  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => true)
   const [inspectorTab, setInspectorTab] = useState<"inspector" | "archive" | "synthesis">(
     "inspector"
   )
@@ -165,7 +179,7 @@ export function MyceliumComposer({ pieceId }: Props) {
   useEffect(() => { activeUidRef.current = activeUid }, [activeUid])
 
   const [yDoc] = useState(() => new Y.Doc())
-  const { awareness } = useYjsSupabase(pieceId, yDoc)
+  const { awareness, hydrated } = useYjsSupabase(pieceId, yDoc)
   const yBlocks = useMemo(() => yDoc.getArray<Y.Map<unknown>>("blocks"), [yDoc])
   // The toolbar buttons promise "undo structural change". Every keystroke and
   // every automatic content rewrite (citation renumbering, AI variants) also
@@ -181,12 +195,54 @@ export function MyceliumComposer({ pieceId }: Props) {
     [yBlocks]
   )
 
-  const onUndo = useCallback(() => yUndoManager.undo(), [yUndoManager])
-  const onRedo = useCallback(() => yUndoManager.redo(), [yUndoManager])
+  // Toolbar Undo/Redo: text history of the last-focused block first (phones
+  // have no Ctrl+Z), else structural. A new structural change hands the
+  // buttons back to structural undo.
+  useEffect(() => {
+    const reset = () => { lastTextEditor.current = null }
+    yUndoManager.on("stack-item-added", reset)
+    return () => yUndoManager.off("stack-item-added", reset)
+  }, [yUndoManager])
+  const onUndo = useCallback(() => {
+    const ed = lastTextEditor.current
+    if (ed && !ed.isDestroyed && ed.can().undo()) ed.commands.undo()
+    else yUndoManager.undo()
+  }, [yUndoManager])
+  const onRedo = useCallback(() => {
+    const ed = lastTextEditor.current
+    if (ed && !ed.isDestroyed && ed.can().redo()) ed.commands.redo()
+    else yUndoManager.redo()
+  }, [yUndoManager])
+
+  // dirty tracking
+  const lastSerialized = useRef<string>("")
+  const blocksDirty = useRef(false)
+  const dirtyBlocksRef = useRef<Set<string>>(new Set())
+  const metaDirty = useRef(false)
 
   useEffect(() => {
-    const syncBlocks = () => {
+    const syncBlocks = (events?: Y.YEvent<Y.AbstractType<unknown>>[], txn?: Y.Transaction) => {
       setBlocks(yBlocks.toArray().map(m => m.toJSON() as BlockDraft))
+      // Any local change must reach autosave. Undo/redo (origin: the
+      // UndoManager) rewrote yBlocks without going through the mutation
+      // helpers that set the dirty flags, so the undone state was never sent
+      // and the blocks table kept the pre-undo rows. Remote updates are not
+      // local — their author saves them.
+      if (!txn?.local || !events) return
+      blocksDirty.current = true
+      for (const ev of events) {
+        if (ev.target instanceof Y.Map) {
+          const uid = ev.target.get("uid")
+          if (typeof uid === "string") dirtyBlocksRef.current.add(uid)
+        } else {
+          ev.changes.added.forEach((item) =>
+            item.content.getContent().forEach((m) => {
+              if (m instanceof Y.Map && typeof m.get("uid") === "string")
+                dirtyBlocksRef.current.add(m.get("uid"))
+            })
+          )
+        }
+      }
     }
     yBlocks.observeDeep(syncBlocks)
     syncBlocks()
@@ -231,17 +287,17 @@ export function MyceliumComposer({ pieceId }: Props) {
     query: string
   } | null>(null)
 
-  // dirty tracking
-  const lastSerialized = useRef<string>("")
-  const blocksDirty = useRef(false)
-  const dirtyBlocksRef = useRef<Set<string>>(new Set())
-  const metaDirty = useRef(false)
 
   // Load from server — only once per pieceId, so a refetch after autosave
   // doesn't overwrite locally edited blocks (which caused phantom duplicates).
   const loadedFor = useRef<string | null>(null)
   useEffect(() => {
     if (!q.data?.piece) return
+    // Wait for the durable snapshot to load first. Seeding DB blocks before it
+    // arrives let both populate yBlocks with the same uids → duplicate React
+    // keys. Once hydrated, yBlocks is non-empty if the snapshot had content, so
+    // the length guard below skips the DB seed; it seeds only a truly new doc.
+    if (!hydrated) return
     if (loadedFor.current === pieceId) return
     loadedFor.current = pieceId
 
@@ -257,7 +313,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       sponsorshipEnabled: piece.sponsorship_enabled ?? false,
       repostCreditsRequired: piece.repost_credits_required ?? true,
       isNsfw: piece.is_nsfw ?? false,
-      allowInlineComments: true, // defaults to true if not in db
+      allowInlineComments: piece.allow_inline_comments ?? true,
       coverImageUrl: piece.cover_image_url ?? null,
     })
     const loaded = dataBlocks.map((b: Parameters<typeof decodeBlock>[0]) =>
@@ -277,9 +333,10 @@ export function MyceliumComposer({ pieceId }: Props) {
     setActiveUid(loaded[0]?.uid ?? null)
     lastSerialized.current = JSON.stringify(loaded.map(encodeBlock))
     blocksDirty.current = false
+    dirtyBlocksRef.current.clear() // the seeding transaction above isn't an edit
     metaDirty.current = false
     setSavedAt(Date.now())
-  }, [q.data, pieceId, yDoc, yBlocks])
+  }, [q.data, pieceId, yDoc, yBlocks, hydrated])
 
   // ---------- mutations ----------
   const updateBlock = useCallback(
@@ -495,14 +552,17 @@ export function MyceliumComposer({ pieceId }: Props) {
   )
 
   // ---------- autosave ----------
-  const saveChain = useRef<Promise<void>>(Promise.resolve())
+  const [saveQueue] = useState(createSaveQueue)
 
   // Fix #4: always-current ref so flushBlocks never reads stale closure blocks
   const blocksRef = useRef(blocks)
   useEffect(() => { blocksRef.current = blocks }, [blocks])
 
   const flushBlocks = useCallback(async () => {
-    if (!blocksDirty.current) return
+    // Paused while a version restore runs; blocksDirty stays set. Nothing new
+    // to send: still wait for a save in flight, so callers (schedule, publish,
+    // unmount) never outrun it.
+    if (!blocksDirty.current || saveQueue.paused) return saveQueue.idle()
     // Fix #4: read from ref so unmount flush always has the latest blocks
     const payload = blocksRef.current.map((b) => ({
       ...encodeBlock(b),
@@ -511,7 +571,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     const ser = JSON.stringify(blocksRef.current.map(encodeBlock))
     if (ser === lastSerialized.current) {
       blocksDirty.current = false
-      return
+      return saveQueue.idle()
     }
 
     if (!navigator.onLine) {
@@ -524,7 +584,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     dirtyBlocksRef.current.clear()
 
     if (mountedRef.current) setSaving(true)
-    const run = saveChain.current.then(async () => {
+    const run = saveQueue.enqueue(async () => {
       try {
         await saveBlocks({
           data: { content_object_id: pieceId, blocks: payload },
@@ -539,9 +599,25 @@ export function MyceliumComposer({ pieceId }: Props) {
       }
     })
     // Fix #6: guard setSaving(false) with mountedRef
-    saveChain.current = run.finally(() => { if (mountedRef.current) setSaving(false) })
-    await saveChain.current
-  }, [pieceId])
+    await run.finally(() => { if (mountedRef.current) setSaving(false) })
+  }, [pieceId, saveQueue])
+
+  // Version restore fencing (see save-queue.ts): wait for the save in flight,
+  // drop queued pre-restore saves, pause autosave until the restore returns.
+  const beforeRestore = useCallback(() => saveQueue.beginRestore(), [saveQueue])
+  const afterRestore = useCallback(
+    (ok: boolean) => {
+      if (!ok) {
+        // Restore failed: a dropped queued save may have held edits — resend all.
+        blocksRef.current.forEach((b) => dirtyBlocksRef.current.add(b.uid))
+        blocksDirty.current = true
+      }
+      saveQueue.endRestore()
+      // Edits typed while the restore ran shouldn't wait for the next keystroke.
+      void flushBlocks()
+    },
+    [saveQueue, flushBlocks]
+  )
 
   // debounced server sync
   useEffect(() => {
@@ -554,16 +630,28 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const handleBlocksUpdated = useCallback(
     (snapshot: Record<string, unknown>[]) => {
+      // snapshot entries are the block rows the restore just inserted (with
+      // their new ids). They must be run back through decodeBlock before
+      // entering the Yjs array: pushing the raw rows leaves blocks with no
+      // uid/kind/modeVisibility and the next render throws. The server already
+      // holds exactly this state, so adopt it as saved — a pending dirty set
+      // from before the restore would otherwise re-send stale blocks.
+      const decoded = snapshot.map((b) =>
+        decodeBlock(b as Parameters<typeof decodeBlock>[0])
+      )
       yDoc.transact(() => {
         yBlocks.delete(0, yBlocks.length)
-        snapshot.forEach((b) => {
-          yBlocks.push([new Y.Map(Object.entries(b))])
+        decoded.forEach((b) => {
+          const m = new Y.Map()
+          Object.entries(b).forEach(([k, v]) => m.set(k, v))
+          yBlocks.push([m])
         })
       }, STRUCTURAL_ORIGIN)
-      blocksDirty.current = true
-      void flushBlocks()
+      lastSerialized.current = JSON.stringify(decoded.map(encodeBlock))
+      dirtyBlocksRef.current.clear()
+      blocksDirty.current = false
     },
-    [yDoc, yBlocks, flushBlocks]
+    [yDoc, yBlocks]
   )
 
   // auto-commit every 10 minutes
@@ -594,8 +682,8 @@ export function MyceliumComposer({ pieceId }: Props) {
   }, [pieceId, q.data?.piece])
 
   const flushMeta = useCallback(
-    async (extra: Record<string, unknown> = {}) => {
-      if (!metaDirty.current && Object.keys(extra).length === 0) return
+    async (extra: Record<string, unknown> = {}): Promise<boolean> => {
+      if (!metaDirty.current && Object.keys(extra).length === 0) return true
       setSaving(true)
       try {
         await updatePiece({
@@ -612,14 +700,17 @@ export function MyceliumComposer({ pieceId }: Props) {
             sponsorship_enabled: sponsorshipEnabled,
             repost_credits_required: repostCreditsRequired,
             is_nsfw: isNsfw,
+            allow_inline_comments: allowInlineComments,
             cover_image_url: coverImageUrl,
             ...extra,
           },
         })
         metaDirty.current = false
         if (mountedRef.current) setSavedAt(Date.now())
+        return true
       } catch (e) {
         if (mountedRef.current) toast.error((e as Error).message)
+        return false
       } finally {
         if (mountedRef.current) setSaving(false)
       }
@@ -634,6 +725,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       sponsorshipEnabled,
       repostCreditsRequired,
       isNsfw,
+      allowInlineComments,
       coverImageUrl,
     ]
   )
@@ -674,7 +766,10 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const togglePublish = useCallback(async () => {
     await flushBlocks()
-    await flushMeta({ status: status === "published" ? "draft" : "published" })
+    const ok = await flushMeta({
+      status: status === "published" ? "draft" : "published",
+    })
+    if (!ok) return
     toast.success(status === "published" ? "Unpublished" : "Published")
     await q.refetch()
   }, [flushBlocks, flushMeta, status, q])
@@ -742,10 +837,23 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const acceptDiff = useCallback(() => {
     if (!diffingUid || !diffingMode) return
+    // Actually promote the variant into the block's content — not just close the
+    // diff. Without this, "Apply" was a no-op and the generated text was lost.
+    const b = blocks.find((x) => x.uid === diffingUid)
+    const variant = b?.content.aiVariants?.[diffingMode]
+    if (b && variant) {
+      const nextVariants = { ...b.content.aiVariants }
+      delete nextVariants[diffingMode]
+      updateBlockContent(diffingUid, {
+        text: variant.text ?? b.content.text,
+        html: variant.html ?? b.content.html,
+        aiVariants: nextVariants,
+      })
+    }
     setDiffingUid(null)
     setDiffingMode(null)
     toast.success(`Variant applied`)
-  }, [diffingUid, diffingMode])
+  }, [blocks, diffingUid, diffingMode, updateBlockContent])
 
   const discardDiff = useCallback(() => {
     if (!diffingUid || !diffingMode) return
@@ -796,6 +904,9 @@ export function MyceliumComposer({ pieceId }: Props) {
   ) => {
     setSlash({ uid, anchor: { x: rect.left, y: rect.bottom }, query })
   }
+  // Only the block that opened the menu may close it.
+  const handleSlashClose = (uid: string) =>
+    setSlash((s) => (s?.uid === uid ? null : s))
   const handleSlashSelect = (kind: BlockKind) => {
     if (!slash) return
     const b = blocks.find((x) => x.uid === slash.uid)
@@ -862,18 +973,20 @@ export function MyceliumComposer({ pieceId }: Props) {
   }
 
   const handleScheduleClear = useCallback(async () => {
-    await flushMeta({ status: "draft", scheduled_for: null })
-    await q.refetch()
+    const ok = await flushMeta({ status: "draft", scheduled_for: null })
+    if (ok) await q.refetch()
+    return ok
   }, [flushMeta, q])
 
   const handleScheduleSubmit = useCallback(
     async (when: Date) => {
       await flushBlocks()
-      await flushMeta({
+      const ok = await flushMeta({
         status: "scheduled",
         scheduled_for: when.toISOString(),
       })
-      await q.refetch()
+      if (ok) await q.refetch()
+      return ok
     },
     [flushBlocks, flushMeta, q]
   )
@@ -906,6 +1019,51 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const active = blocks.find((b) => b.uid === activeUid) ?? null
 
+  // Below lg the panes are sheets (closed by default) so they never cover the
+  // editor; at lg+ they are the collapsible side columns. Crossing 1024px
+  // remounts the panes (local tab/scroll state resets) — acceptable.
+  const outlinePane = (setCollapsed: (c: boolean) => void) => (
+              <OutlinePane
+              pieceId={pieceId}
+              blocks={blocks}
+              activeUid={activeUid}
+              onJump={scrollTo}
+              onRestore={(snapshot) => handleBlocksUpdated(snapshot)}
+              beforeRestore={beforeRestore}
+              afterRestore={afterRestore}
+              onCollapse={() => setCollapsed(true)}
+              onUpdateBlock={updateBlock}
+            />
+  )
+  const inspectorPane = (setCollapsed: (c: boolean) => void) => (
+              <InspectorAside
+                pieceId={pieceId}
+                inspectorTab={inspectorTab}
+                setInspectorTab={setInspectorTab}
+                setInspectorCollapsed={setCollapsed}
+                active={active}
+                blocks={blocks}
+                scrollToBlock={(uid) => {
+                  // Cards tag themselves with data-block-uid, not id="block-…",
+                  // so getElementById always missed and the jump was a no-op.
+                  const el = document.querySelector(`[data-block-uid="${uid}"]`)
+                  if (el) {
+                    el.scrollIntoView({ behavior: "smooth", block: "center" })
+                    setActiveUid(uid)
+                  }
+                }}
+                updateBlock={updateBlock}
+                generateVariant={generateVariant}
+                aiBlockBusy={aiBlockBusy}
+                reviewVariant={reviewVariant}
+                insertReadyBlock={insertReadyBlock}
+              />
+  )
+  const openInspector = () => {
+    if (wide) setInspectorCollapsed(false)
+    else setInspectorSheet(true)
+  }
+
   return (
     <div className="flex h-screen flex-col bg-background">
       <ComposerHeader
@@ -921,7 +1079,7 @@ export function MyceliumComposer({ pieceId }: Props) {
         setHeatmapEnabled={setHeatmapEnabled}
         setShowMeta={setShowMeta}
         setShowSchedule={setShowSchedule}
-        setInspectorCollapsed={setInspectorCollapsed}
+        openInspector={openInspector}
         setInspectorTab={setInspectorTab}
         onShowMinimap={() => setShowMinimap(true)}
         onSave={() => {
@@ -940,24 +1098,13 @@ export function MyceliumComposer({ pieceId }: Props) {
 
       {/* Body: three panes */}
       <div className="flex min-h-0 flex-1 relative overflow-hidden">
-        {/* Mobile Backdrop for Sidebars */}
-        {(!outlineCollapsed || !inspectorCollapsed) && (
-          <div 
-            className="absolute inset-0 z-10 bg-background/50 backdrop-blur-sm lg:hidden"
-            onClick={() => {
-              if (!outlineCollapsed) setOutlineCollapsed(true);
-              if (!inspectorCollapsed) setInspectorCollapsed(true);
-            }}
-          />
-        )}
-
         {/* Outline */}
-        <aside 
+        {wide && <aside 
           id="tour-outline"
           className={`z-20 transition-all duration-300 ease-in-out bg-background hairline-r shrink-0 overflow-hidden ${
             outlineCollapsed 
               ? "w-8 relative"  
-              : "absolute inset-y-0 left-0 w-70 shadow-2xl lg:shadow-none lg:static lg:w-65"
+              : "w-65"
           }`}
         >
           {outlineCollapsed ? (
@@ -972,21 +1119,40 @@ export function MyceliumComposer({ pieceId }: Props) {
             </button>
           ) : (
             <div className="h-full w-full overflow-y-auto">
-              <OutlinePane
-              pieceId={pieceId}
-              blocks={blocks}
-              activeUid={activeUid}
-              onJump={scrollTo}
-              onRestore={(snapshot) => handleBlocksUpdated(snapshot)}
-              onCollapse={() => setOutlineCollapsed(true)}
-              onUpdateBlock={updateBlock}
-            />
+              {outlinePane((c) => setOutlineCollapsed(c))}
             </div>
           )}
-        </aside>
+        </aside>}
+
 
         {/* Canvas & Overlay Wrapper */}
         <div id="tour-canvas" className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          {!wide && (
+            <div className="hairline-b flex shrink-0 items-center justify-between px-2 py-1">
+              <Sheet open={outlineSheet} onOpenChange={setOutlineSheet}>
+                <SheetTrigger asChild>
+                  <Button id="tour-outline-button" size="sm" variant="ghost">
+                    <PanelLeft className="mr-1 size-4" /> Outline
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-[85vw] max-w-sm p-0 [&>button:first-child]:hidden">
+                  <SheetTitle className="sr-only">Outline & history</SheetTitle>
+                  {outlinePane((c) => setOutlineSheet(!c))}
+                </SheetContent>
+              </Sheet>
+              <Sheet open={inspectorSheet} onOpenChange={setInspectorSheet}>
+                <SheetTrigger asChild>
+                  <Button id="tour-inspector-button" size="sm" variant="ghost">
+                    Inspector <PanelRight className="ml-1 size-4" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-[85vw] max-w-sm overflow-y-auto p-0 [&>button:first-child]:hidden">
+                  <SheetTitle className="sr-only">Inspector & archive</SheetTitle>
+                  {inspectorPane((c) => setInspectorSheet(!c))}
+                </SheetContent>
+              </Sheet>
+            </div>
+          )}
           <CanvasArea
             title={title}
             setTitle={setTitle}
@@ -1011,6 +1177,7 @@ export function MyceliumComposer({ pieceId }: Props) {
             removeBlock={removeBlock}
             reorderTo={reorderTo}
             handleSlashTrigger={handleSlashTrigger}
+            handleSlashClose={handleSlashClose}
             repostFooter={
               q.data?.originalPiece && q.data?.originalBlocks ? (
                 <div className="rounded-xl border border-border/50 bg-muted/20 shadow-sm">
@@ -1029,12 +1196,12 @@ export function MyceliumComposer({ pieceId }: Props) {
         </div>
 
         {/* Inspector */}
-        <aside 
+        {wide && <aside 
           id="tour-inspector"
           className={`z-20 transition-all duration-300 ease-in-out bg-background hairline-l shrink-0 overflow-hidden ${
             inspectorCollapsed 
               ? "w-8 relative"  
-              : "absolute inset-y-0 right-0 w-[320px] shadow-2xl lg:shadow-none lg:static"
+              : "w-[320px]"
           }`}
         >
           {inspectorCollapsed ? (
@@ -1049,30 +1216,12 @@ export function MyceliumComposer({ pieceId }: Props) {
             </button>
           ) : (
             <div className="h-full w-full overflow-y-auto">
-              <InspectorAside
-                pieceId={pieceId}
-                inspectorTab={inspectorTab}
-                setInspectorTab={setInspectorTab}
-                setInspectorCollapsed={setInspectorCollapsed}
-                active={active}
-                blocks={blocks}
-                scrollToBlock={(uid) => {
-                  const el = document.getElementById(`block-${uid}`)
-                  if (el) {
-                    el.scrollIntoView({ behavior: "smooth", block: "center" })
-                    setActiveUid(uid)
-                  }
-                }}
-                updateBlock={updateBlock}
-                generateVariant={generateVariant}
-                aiBlockBusy={aiBlockBusy}
-                reviewVariant={reviewVariant}
-                insertReadyBlock={insertReadyBlock}
-              />
+              {inspectorPane(setInspectorCollapsed)}
             </div>
           )}
-        </aside>
+        </aside>}
       </div>
+
 
       {/* Slash menu */}
       {slash && (
@@ -1125,26 +1274,16 @@ export function MyceliumComposer({ pieceId }: Props) {
         blocks={blocks}
       />
       
-      <VoiceDictation 
+      <VoiceDictation
         onTranscript={(text) => {
-          setBlocks((bs) => {
-            const nb = makeBlock("paragraph")
-            nb.content.text = text
-            nb.content.html = `<p>${text}</p>`
-            const targetUid = activeUid || bs[bs.length - 1]?.uid
-            const i = bs.findIndex((b) => b.uid === targetUid)
-            const copy = [...bs]
-            if (i === -1) {
-              copy.push(nb)
-            } else {
-              copy.splice(i + 1, 0, nb)
-            }
-            setActiveUid(nb.uid)
-            dirtyBlocksRef.current.add(nb.uid)
-            blocksDirty.current = true
-            return copy
-          })
-        }} 
+          // Insert through the Yjs array, not setBlocks: `blocks` is re-synced
+          // from yBlocks on every change, so a setBlocks-only insert is wiped by
+          // the next edit and never reaches collaborators or the server.
+          const nb = makeBlock("paragraph")
+          nb.content.text = text
+          nb.content.html = textToParagraphHtml(text)
+          insertReadyBlock(nb)
+        }}
       />
     </div>
   )

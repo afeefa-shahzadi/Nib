@@ -1,61 +1,72 @@
 "use client"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { useState, useEffect } from "react"
-import { subscribeToAuthor, markNewsletterModalSeen, getNewsletterModalSeen } from "@/actions/social"
+import { subscribeToAuthor } from "@/actions/social"
 import { supabase } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import Link from "next/link"
 
+const SEEN_KEY = "subscribe_modal_shown"
+
+// sessionStorage can throw (private mode, blocked storage): treat that as "not seen".
+function seenThisSession() {
+  try {
+    return sessionStorage.getItem(SEEN_KEY) !== null
+  } catch {
+    return false
+  }
+}
+function markSeenThisSession() {
+  try {
+    sessionStorage.setItem(SEEN_KEY, "1")
+  } catch {}
+}
+
 interface SubscribeModalProps {
+  articleRef: React.RefObject<HTMLElement | null>
   authorId: string
   authorHandle: string
   authorName: string
   authorAvatar?: string | null
 }
 
-export function SubscribeModal({ authorId, authorHandle, authorName, authorAvatar }: SubscribeModalProps) {
+export function SubscribeModal({ articleRef, authorId, authorHandle, authorName, authorAvatar }: SubscribeModalProps) {
   const [open, setOpen] = useState(false)
   const [email, setEmail] = useState("")
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
+    // Guest-capture modal ("Join Nib for free / Create account"). Logged-in readers
+    // already have an account and get the inline SubscribeCard instead.
     let active = true
-
-    const checkAndShow = async () => {
-      // This is a guest-capture modal ("Join Mycelium for free / Create account").
-      // Logged-in readers already have an account and get the inline SubscribeCard,
-      // so never auto-pop it over the article for them.
-      const { data: { session } } = await supabase.auth.getSession()
-      if (session?.user) return
-
-      // 1. Check local storage (fast path for guests)
-      const key = `seen_subscribe_${authorId}`
-      if (localStorage.getItem(key)) return
-
-      // 2. Check database for authenticated users
-      const seenDb = await getNewsletterModalSeen()
-      if (seenDb) {
-        localStorage.setItem(key, "true") // sync back to local
-        return
-      }
-
-      if (active) {
-        // Trigger at 500ms (aggressive "on open", safe for hydration)
-        const timer = setTimeout(() => {
+    let onScroll: (() => void) | null = null
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!active || session?.user || seenThisSession()) return
+      // Only after the reader is clearly reading: 60% of the article scrolled into view.
+      onScroll = () => {
+        const el = articleRef.current
+        if (!el) return
+        const r = el.getBoundingClientRect()
+        if ((window.innerHeight - r.top) / r.height < 0.6) return
+        window.removeEventListener("scroll", onScroll!)
+        // Re-check: the reader may have signed in (e.g. in another tab) since the page loaded.
+        supabase.auth.getSession().then(({ data: { session: now } }) => {
+          if (!active || now?.user || seenThisSession()) return
+          markSeenThisSession()
           setOpen(true)
-          localStorage.setItem(key, "true")
-          void markNewsletterModalSeen()
-        }, 500)
-        return () => clearTimeout(timer)
+        })
       }
+      window.addEventListener("scroll", onScroll, { passive: true })
+    })
+    return () => {
+      active = false
+      if (onScroll) window.removeEventListener("scroll", onScroll)
     }
-
-    checkAndShow()
-    return () => { active = false }
-  }, [authorId])
+  }, [articleRef])
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -77,7 +88,7 @@ export function SubscribeModal({ authorId, authorHandle, authorName, authorAvata
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-106.25 p-8 bg-zinc-950 text-white border-zinc-800">
+      <DialogContent className="sm:max-w-106.25 p-8 bg-popover text-popover-foreground">
         <DialogTitle className="sr-only">Subscribe to {authorName}</DialogTitle>
         <DialogDescription className="sr-only">Get updates from {authorName} sent right to your inbox.</DialogDescription>
         <div className="flex flex-col items-center text-center space-y-6">
@@ -87,41 +98,40 @@ export function SubscribeModal({ authorId, authorHandle, authorName, authorAvata
           </Avatar>
           
           <div className="space-y-2">
-            <h2 className="text-2xl font-serif tracking-tight text-white">
+            <h2 className="font-display text-2xl tracking-tight">
               Be the first to hear about new stories from {authorHandle}
             </h2>
-            <p className="text-sm text-zinc-400">
-              Join Mycelium for free to get updates from {authorHandle} sent right to your inbox.
+            <p className="text-sm text-muted-foreground">
+              Join Nib for free to get updates from {authorHandle} sent right to your inbox.
             </p>
           </div>
 
           <form onSubmit={handleSubscribe} className="w-full space-y-4">
             <div className="space-y-2 text-left">
-              <label htmlFor="email" className="text-sm text-zinc-300">Your email</label>
+              <Label htmlFor="email">Your email</Label>
               <Input
                 id="email"
                 type="email"
                 placeholder="Enter your email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-500"
                 required
               />
             </div>
             
             <Button 
               type="submit" 
-              className="w-full rounded-full bg-white text-black hover:bg-zinc-200"
+              className="w-full"
               disabled={loading}
             >
               {loading ? "Subscribing..." : "Create account"}
             </Button>
           </form>
 
-          <div className="space-y-4 text-sm text-zinc-400">
+          <div className="space-y-4 text-sm text-muted-foreground">
             <p>
               Already have an account?{" "}
-              <Link href="/login" className="text-white hover:underline">
+              <Link href="/login" className="text-foreground hover:underline">
                 Sign in
               </Link>
             </p>

@@ -17,10 +17,10 @@ export function GatedDemo() {
         {!unlocked && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-linear-to-b from-background/0 via-background/80 to-background p-6 text-center backdrop-blur-[2px]">
             <Lock className="mb-3 size-5 text-primary" aria-hidden />
-            <p className="mb-2 font-display text-xl">Subscribe to read on</p>
+            <p className="mb-2 font-display text-xl">Members only</p>
             <p className="mb-4 max-w-xs text-sm text-muted-foreground">
-              This block is gated to the Inner Ring tier. Try unlocking the
-              demo.
+              This block unlocks for the author&apos;s members. Try unlocking
+              the demo.
             </p>
             <Button
               size="sm"
@@ -35,7 +35,7 @@ export function GatedDemo() {
         )}
         <div className="space-y-3 p-6">
           <p className="text-foreground/90">
-            Premium paragraph — only paying members see this. It contains the
+            Premium paragraph — only members see this. It contains the
             proprietary framework, internal data, or methodology that&apos;s
             worth charging for.
           </p>

@@ -12,16 +12,20 @@ import { getAuthorTelemetry } from "@/actions/telemetry"
 import { getAuthorCohorts } from "@/actions/cohorts"
 import { MODE_COLOR } from "@/lib/content/studio/data"
 import { KpiGrid } from "./components/kpi-grid"
-import {
-  ViewsAreaChart,
-  ModePieChart,
-  RevenueLineChart,
-  ReaderFunnelChart,
-  TopPiecesBarChart,
-  CompletionRadialChart,
-  CohortMatrixChart,
-} from "./components/analytics-charts"
+import dynamic from "next/dynamic"
 import { formatCompactNumber } from "@/lib/utils"
+
+// recharts is ~100KB; keep it out of the initial bundle. The skeleton reserves card height (CLS).
+const skeleton = (h: number) => function ChartSkeleton() {
+  return <div className="surface rounded-md" style={{ height: h }} aria-hidden />
+}
+const ViewsAreaChart = dynamic(() => import("./components/analytics-charts").then((m) => m.ViewsAreaChart), { ssr: false, loading: skeleton(332) })
+const ModePieChart = dynamic(() => import("./components/analytics-charts").then((m) => m.ModePieChart), { ssr: false, loading: skeleton(332) })
+const RevenueLineChart = dynamic(() => import("./components/analytics-charts").then((m) => m.RevenueLineChart), { ssr: false, loading: skeleton(312) })
+const ReaderFunnelChart = dynamic(() => import("./components/analytics-charts").then((m) => m.ReaderFunnelChart), { ssr: false, loading: skeleton(312) })
+const TopPiecesBarChart = dynamic(() => import("./components/analytics-charts").then((m) => m.TopPiecesBarChart), { ssr: false, loading: skeleton(332) })
+const CompletionRadialChart = dynamic(() => import("./components/analytics-charts").then((m) => m.CompletionRadialChart), { ssr: false, loading: skeleton(332) })
+const CohortMatrixChart = dynamic(() => import("./components/analytics-charts").then((m) => m.CohortMatrixChart), { ssr: false, loading: skeleton(192) })
 
 function rupees(paise: number) {
   return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
@@ -72,10 +76,10 @@ export default function AnalyticsPage() {
   }
   const series = useMemo(() => tel?.series ?? [], [tel])
   const completionPct = totals.views
-    ? Math.round((totals.depth100 / totals.views) * 100)
+    ? Math.min(100, Math.round((totals.depth100 / totals.views) * 100))
     : 0
   const readPct = totals.views
-    ? Math.round((totals.depth50 / totals.views) * 100)
+    ? Math.min(100, Math.round((totals.depth50 / totals.views) * 100))
     : 0
 
   // delta vs previous half-window
@@ -224,7 +228,7 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {totals.views === 0 && (
+      {tQ.isSuccess && totals.views === 0 && (
         <div className="surface mb-6 rounded-md p-5 text-sm text-muted-foreground">
           No reader events yet in this window. Publish a piece and share it —
           view, mode-switch and read-depth events will appear here in real time.

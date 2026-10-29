@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Highlight, themes } from "prism-react-renderer"
 import { Block, getText, getStr } from "../block-renderer"
-import { executeCode } from "@/actions/code"
-import { Play, Loader2, FileCode2, X, Copy, Check } from "lucide-react"
+import { executeCode, codeRunEnabled } from "@/actions/code"
+import { isRunnableLang } from "@/lib/code-languages"
+import { CodePreview, isWebBlock } from "@/components/code-preview"
+import { Play, Loader2, FileCode2, X, Copy, Check, Eye } from "lucide-react"
 
 export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: boolean }) {
   const fallbackText = getText(block.content)
@@ -21,6 +23,10 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
   const [output, setOutput] = useState<{ stdout: string; stderr: string; code?: number | null; signal?: string | null } | null>(null)
   const [outputTab, setOutputTab] = useState<"output" | "console">("output")
   const [copied, setCopied] = useState(false)
+  const [showPreview, setShowPreview] = useState(false)
+  const [runEnabled, setRunEnabled] = useState(false)
+  useEffect(() => { codeRunEnabled().then(setRunEnabled).catch(() => {}) }, [])
+  const web = isWebBlock(files)
 
   const handleCopy = () => {
     const textToCopy = files[activeTab]?.content || ""
@@ -55,7 +61,7 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
   }
 
   const executionLang = files.find(f => f.name.startsWith("main"))?.lang || files[0]?.lang || fallbackLang
-  const isRunnable = ["python", "javascript", "js", "typescript", "ts", "rust", "go", "c", "cpp", "c++", "java", "ruby", "php", "sql", "sqlite3"].includes(executionLang.toLowerCase())
+  const isRunnable = isRunnableLang(executionLang)
 
   return (
     <div className="group relative my-5 flex flex-col gap-0 rounded-md border border-border shadow-sm max-h-125 overflow-y-auto">
@@ -92,7 +98,7 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
             </button>
           )}
 
-          {!isPreview && isRunnable && (
+          {!isPreview && isRunnable && !web && runEnabled && (
             <button
               onClick={handleRun}
               disabled={isRunning || !activeFile?.content.trim()}
@@ -102,8 +108,19 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
               {isRunning ? "Running" : "Run"}
             </button>
           )}
+          {!isPreview && web && (
+            <button
+              onClick={() => setShowPreview((v) => !v)}
+              className="flex h-6 items-center gap-1.5 rounded bg-[#4fc1ff]/10 px-2 text-[10px] font-medium text-[#4fc1ff] transition-colors hover:bg-[#4fc1ff]/20"
+            >
+              <Eye className="size-3" />
+              {showPreview ? "Hide" : "Preview"}
+            </button>
+          )}
         </div>
       </div>
+
+      {!isPreview && web && showPreview && <CodePreview files={files} />}
 
       {/* Code Editor Area */}
       <div className="relative bg-[#1e1e1e] min-h-25">
@@ -165,7 +182,7 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
             {outputTab === "console" && (
               <>
                 {output.stderr && (
-                  <pre className="whitespace-pre-wrap font-mono text-[12px] text-red-400 mb-2">{output.stderr}</pre>
+                  <pre className="whitespace-pre-wrap font-mono text-[12px] text-destructive mb-2">{output.stderr}</pre>
                 )}
                 {output.code !== undefined && (
                   <div className="text-[11px] text-[#858585] mt-1">

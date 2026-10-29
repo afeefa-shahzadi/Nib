@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 export async function saveBlocks(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -25,6 +25,7 @@ export async function saveBlocks(args: { data?: any } = {}) {
         semantic_role?: string | null
         mode_visibility: any
         monetization_eligible: boolean
+        is_nsfw?: boolean | null
         is_dirty?: boolean
       }>
     }
@@ -103,6 +104,7 @@ export async function saveBlocks(args: { data?: any } = {}) {
         semantic_role: b.semantic_role ?? null,
         mode_visibility: b.mode_visibility,
         monetization_eligible: b.monetization_eligible,
+        is_nsfw: b.is_nsfw ?? false,
       })
       const existingRows = dirtyBlocks
         .filter((b) => b.id)
@@ -161,6 +163,7 @@ export async function saveBlocks(args: { data?: any } = {}) {
         semantic_role?: string | null
         mode_visibility: any
         monetization_eligible: boolean
+        is_nsfw?: boolean | null
         is_dirty?: boolean
       }>
     },

@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "test:unit": "tsx --test --experimental-test-module-mocks \"tests/unit/**/*.test.ts\" \"tests/webhook/**/*.test.ts\"",
-    "seed": "npx tsx lib/db/seed.ts"
+    "test:coverage": "tsx --test --experimental-test-module-mocks --experimental-test-coverage \"tests/unit/**/*.test.ts\" \"tests/webhook/**/*.test.ts\"",
+    "seed": "npx tsx lib/db/seed.ts",
+    "seed:blog": "tsx scripts/seed_official_blog.ts"
   },
   "overrides": {
     "node-domexception": "1.0.0"

@@ -1,10 +1,10 @@
 import type { Metadata } from "next"
 export const metadata: Metadata = {
-  title: "Feed — Mycelium",
+  title: "Feed — Nib",
   description:
-    "Latest pieces from authors you follow and the broader Mycelium network.",
+    "Latest pieces from authors you follow and the broader Nib network.",
   openGraph: {
-    title: "Feed — Mycelium",
+    title: "Feed — Nib",
     description: "Latest pieces from authors you follow.",
     url: "/feed",
   },

@@ -12,7 +12,7 @@ export function RoleStep({ onSelect, mode }: Props) {
   return (
     <div>
       <h1 className="font-display text-3xl text-foreground">
-        {mode === "signup" ? "How will you use Mycelium?" : "Welcome back"}
+        {mode === "signup" ? "How will you use Nib?" : "Welcome back"}
       </h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {mode === "signup"

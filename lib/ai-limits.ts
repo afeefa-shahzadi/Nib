@@ -15,6 +15,8 @@
 //     matching default — dial a plan down instantly when spend spikes.
 //   - AI_PLATFORM_FUNDED_OFF=1 is a hard kill switch: platform-funded AI stops
 //     for everyone (BYOK users keep working). Callers treat a 0 limit as "off".
+import { isLaunchFree } from "@/lib/plan"
+
 const DEFAULTS: Record<"free" | "studio" | "org", number> = {
   free: 50_000,
   studio: 250_000,
@@ -45,4 +47,10 @@ export function aiDailyTokenLimit(plan: string | null | undefined): number {
   const key: "free" | "studio" | "org" =
     plan === "studio" || plan === "org" ? plan : "free"
   return envNum(`AI_TOKENS_${key.toUpperCase()}`) ?? DEFAULTS[key]
+}
+
+// Free launch: platform-funded AI is capped at the studio ceiling for everyone
+// (never org's), so unlocking every plan can't unlock the 1M/day tier.
+export function aiPlanForLimit(plan: string | null | undefined): string {
+  return isLaunchFree() ? "studio" : (plan ?? "free")
 }

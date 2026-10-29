@@ -3,8 +3,14 @@
 import { useState } from "react"
 import { ZoomIn, Maximize2 } from "lucide-react"
 import { Block, getStr } from "../block-renderer"
-import { MermaidRenderer } from "./mermaid-renderer"
+import dynamic from "next/dynamic"
 import { MediaLightbox } from "./media-lightbox"
+
+// mermaid is ~1MB parsed; only fetch it when a piece has a diagram. It renders client-side anyway.
+const MermaidRenderer = dynamic(() => import("./mermaid-renderer").then((m) => m.MermaidRenderer), {
+  ssr: false,
+  loading: () => <div className="my-8 h-48 animate-pulse rounded-md bg-muted/30" aria-hidden />,
+})
 
 export function MermaidBlock({ block }: { block: Block }) {
   const code = getStr(block.content, "mermaidCode")

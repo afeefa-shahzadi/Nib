@@ -115,7 +115,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <main className="container-wide max-w-3xl flex-1 py-12">
+      <main className="container-wide max-w-3xl flex-1 pt-16 pb-12 md:pt-24">
         <header className="mb-6">
           <p className="mb-2 inline-flex items-center gap-2 text-xs tracking-[0.2em] text-muted-foreground uppercase">
             <Bell className="size-3.5" /> Activity

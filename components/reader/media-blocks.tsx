@@ -60,21 +60,28 @@ export function EmbedBlock({ block }: { block: Block }) {
   )
 }
 
+const isVideoUrl = (u: string) => /\.(mp4|webm|mov|m4v|qt|ogv)(\?|$)/i.test(u)
+
 export function AudioNoteBlock({ block }: { block: Block }) {
   const audio = getStr(block.content, "audioUrl")
   const transcript = getStr(block.content, "transcript") ?? ""
   const cap = getStr(block.content, "caption")
+  const video = audio ? isVideoUrl(audio) : false
 
   return (
-    <figure className="surface my-6 rounded-md border border-cyan-500/30 px-5 py-4">
-      <p className="mb-2 text-[10px] tracking-[0.18em] text-cyan-400 uppercase">
-        Audio note
+    <figure className="surface my-6 rounded-md border border-info/30 px-5 py-4">
+      <p className="mb-2 text-[10px] tracking-[0.18em] text-info uppercase">
+        {video ? "Video" : "Audio note"}
       </p>
       {audio ? (
-        <audio src={audio} controls preload="none" className="w-full" />
+        video ? (
+          <video src={audio} controls preload="none" className="max-h-96 w-full rounded" />
+        ) : (
+          <audio src={audio} controls preload="none" className="w-full" />
+        )
       ) : (
         <p className="text-xs text-muted-foreground italic">
-          No audio attached
+          No media attached
         </p>
       )}
       {transcript && (

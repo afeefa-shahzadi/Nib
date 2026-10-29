@@ -1,6 +1,9 @@
 import { PAYOUT_MIN_INR, formatINRMarket, type CurrencyCode } from "@/lib/currency"
 import type { Tier } from "@/lib/types/marketing"
 
+/** Platform fee on tips/sponsorships for Free accounts, in percent. Marketing copy quotes this. */
+export const TIP_PLATFORM_FEE_PCT = 10
+
 export function getTiers(): Tier[] {
   return [
     {
@@ -12,8 +15,7 @@ export function getTiers(): Tier[] {
       features: [
         "Unlimited writing",
         "Branches, debate rooms, claps, saves, reposts",
-        "Tips received (10% platform fee)",
-        "Author-paid Boosts (₹20–200)",
+        `Tips received (${TIP_PLATFORM_FEE_PCT}% platform fee)`,
         "Curated collections",
         "Sponsored Pieces (80% to author)",
         "Earn Insight Points & Daily Quests",
@@ -53,16 +55,14 @@ export function getTiers(): Tier[] {
       blurb: "For professional creators and independent studios. Sell at scale and cap your platform fees.",
       features: [
         "Everything in Free",
-        "7-day free trial, cancel anytime",
         "0% platform fee (up to ₹50k/mo GMV, then 5%)",
-        "Custom domain + SSL",
         "Advanced analytics & cohorts",
         "Block-level paid gating",
         "Full export (Markdown + JSON)",
         "Membership tiers (subscriptions)",
         "Unlimited AI usage via BYOK integration",
       ],
-      cta: "Start 7-day free trial",
+      cta: "Free during launch",
       ctaTo: "/studio/settings",
       accent: true,
     },
@@ -77,7 +77,6 @@ export function getTiers(): Tier[] {
       features: [
         "Shared org workspace + slug",
         "Org-only debate rooms (private)",
-        "Shared drafts (co-authoring coming soon)",
         "Member roles (owner / admin / member)",
         "Consolidated billing & invites",
         "SSO-ready (on request)",
@@ -145,10 +144,8 @@ export const COMPARE: Array<
   ["Monthly bonus points", false, false, "2,500 pts", false, false, false, false],
   ["Claps, saves, reposts", false, true, true, true, true, true, true],
   ["Tips received", "—", "90%", "90%", "100% (up to ₹50k)", "100%", "100%", "100%"],
-  ["Boosts (author-paid)", false, true, true, true, true, true, true],
   ["Sponsored Pieces", false, true, true, true, true, true, true],
   ["Earn Insight Points (perks)", false, true, true, true, true, true, true],
-  ["Custom domain", false, false, false, true, true, true, true],
   ["Block-level paid gating", false, false, false, true, true, true, true],
   ["Advanced analytics", false, false, false, true, true, true, true],
   ["Full export", false, false, false, true, true, true, true],
@@ -165,24 +162,20 @@ export function getFAQ(code: CurrencyCode = "INR") {
   return [
     {
     q: "Are there ads, anywhere?",
-    a: "No. Mycelium will never run display ads. We earn only through Studio subscriptions, Org seats, and a small platform fee on tips/boosts/sponsorships for Free accounts.",
+    a: "No. Nib will never run display ads. We earn only through Studio subscriptions, Org seats, and a small platform fee on tips/sponsorships for Free accounts.",
   },
   {
     q: "How does the platform make money on Free accounts?",
-    a: "10% fee on tips, boosts, and sponsored pieces. Free accounts keep 90%. Studio accounts keep 100% up to ₹50,000 in monthly GMV, after which a 5% fee applies.",
+    a: "10% fee on tips and sponsored pieces. Free accounts keep 90%. Studio accounts keep 100% up to ₹50,000 in monthly GMV, after which a 5% fee applies.",
   },
     {
       q: "What are Insight Points for?",
-      a: "Insight Points are non-cashable status points earned from quests, streaks, and engagement. They power your leaderboard rank, level, and perks — they are not currency and don't convert to cash. Real earnings (tips, sponsorships, boost-pool and reader-pool shares) are what pay out.",
+      a: "Insight Points are non-cashable status points earned from quests, streaks, and engagement. They power your leaderboard rank, level, and perks — they are not currency and don't convert to cash. Real earnings (tips, sponsorships and reader-pool shares) are what pay out.",
     },
     {
       q: "What's the payout minimum?",
       a: `${formatINRMarket(PAYOUT_MIN_INR, code)}. We set a floor so Razorpay processing fees don't eat your earnings. Balances accumulate until you cross it.`,
     },
-  {
-    q: "Why is custom domain Studio-only?",
-    a: "Custom domains carry small infra and support costs per domain. Gating them behind Studio keeps the rest of the platform free for everyone.",
-  },
   {
     q: "What's included in an Org plan?",
     a: "Every seat gets all Studio perks plus the shared workspace, private org-only debate rooms, and consolidated billing. Minimum 3 seats. The Enterprise tier adds SSO and priority limits.",

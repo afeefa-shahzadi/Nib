@@ -1,5 +1,6 @@
 import { Metadata } from "next"
 import { getPieceBySlug } from "@/actions/content"
+import { jsonLdHtml } from "@/lib/json-ld"
 
 type Props = {
   params: Promise<{ handle: string; slug: string }>
@@ -9,12 +10,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle, slug } = await params
   try {
     const data = await getPieceBySlug({ data: { slug } })
-    if (!data) return { title: "Mycelium" }
+    // null (not found) or the owner-restricted variant → no public metadata.
+    if (!data || "restricted" in data)
+      return { title: "Nib", robots: { index: false } }
     // Don't leak NSFW title/summary into OG tags scraped by embeds/crawlers.
     if (data.piece.is_nsfw)
-      return { title: "Mycelium", robots: { index: false } }
+      return { title: "Nib", robots: { index: false } }
     return {
-      title: `${data.piece.title} — Mycelium`,
+      title: `${data.piece.title} — Nib`,
       description: data.piece.summary ?? undefined,
       openGraph: {
         title: data.piece.title,
@@ -23,11 +26,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         url: `/u/${handle}/${slug}`,
       },
       alternates: {
-        canonical: `/u/${handle}/${slug}`,
+        // Imported pieces point canonical at the original source so it keeps its
+        // search credit and this copy avoids a duplicate-content penalty.
+        canonical: data.piece.source_url || `/u/${handle}/${slug}`,
       },
     }
   } catch {
-    return { title: "Mycelium" }
+    return { title: "Nib" }
   }
 }
 
@@ -43,7 +48,7 @@ export default async function Layout({
   let jsonLd = null
   try {
     const data = await getPieceBySlug({ data: { slug } })
-    if (data && !data.piece.is_nsfw) {
+    if (data && !("restricted" in data) && !data.piece.is_nsfw) {
       const pieceUrl = `${base}/u/${handle}/${slug}`
       // @graph so answer engines get the article, its author, and breadcrumbs in
       // one payload — the structured signals GEO/AEO leans on.
@@ -69,14 +74,14 @@ export default async function Layout({
               : undefined,
             publisher: {
               "@type": "Organization",
-              name: "Mycelium",
+              name: "Nib",
               url: base,
             },
           },
           {
             "@type": "BreadcrumbList",
             itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Mycelium", item: base },
+              { "@type": "ListItem", position: 1, name: "Nib", item: base },
               {
                 "@type": "ListItem",
                 position: 2,
@@ -96,7 +101,7 @@ export default async function Layout({
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }}
         />
       )}
       {children}

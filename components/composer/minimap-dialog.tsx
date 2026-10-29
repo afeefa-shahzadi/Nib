@@ -46,7 +46,7 @@ export function BlockNode({ data }: { data: Record<string, unknown> }) {
   return (
     <div className="px-4 py-2 shadow-md rounded-md bg-card border-2 border-primary/20 min-w-50 text-center relative flex items-center justify-center min-h-10">
       <Handle type="target" position={Position.Top} className="w-2 h-2" />
-      <div className="text-sm font-medium truncate max-w-45 dark:text-white text-black">
+      <div className="text-sm font-medium truncate max-w-45 text-foreground">
         {data.label as React.ReactNode}
       </div>
       <Handle type="source" position={Position.Bottom} className="w-2 h-2" />
@@ -58,11 +58,11 @@ export function BlockNode({ data }: { data: Record<string, unknown> }) {
 
 export function ModeNode({ data }: { data: Record<string, unknown> }) {
   const MODE_DOT_COLOR: Record<string, string> = {
-    skim: "#f59e0b",
+    skim: "var(--note)",
     standard: "var(--primary)",
-    expert: "#10b981",
-    teach: "#3b82f6",
-    debate: "#ef4444",
+    expert: "var(--success)",
+    teach: "var(--info)",
+    debate: "var(--destructive)",
   }
   const modeName = String(data.mode || "standard")
   const color = MODE_DOT_COLOR[modeName] || "var(--primary)"
@@ -179,11 +179,11 @@ function MinimapLegend() {
   const [open, setOpen] = useState(false)
 
   const legendItems = [
-    { mode: "skim", label: "Skim", color: "#f59e0b" },
+    { mode: "skim", label: "Skim", color: "var(--note)" },
     { mode: "standard", label: "Standard", color: "var(--primary)" },
-    { mode: "expert", label: "Expert", color: "#10b981" },
-    { mode: "teach", label: "Teach", color: "#3b82f6" },
-    { mode: "debate", label: "Debate", color: "#ef4444" },
+    { mode: "expert", label: "Expert", color: "var(--success)" },
+    { mode: "teach", label: "Teach", color: "var(--info)" },
+    { mode: "debate", label: "Debate", color: "var(--destructive)" },
   ]
 
   return (
@@ -191,7 +191,7 @@ function MinimapLegend() {
       {/* Mobile Toggle */}
       <div className="md:hidden">
         <Button variant="outline" size="icon" className="rounded-full shadow-md bg-background/90 backdrop-blur" onClick={() => setOpen(!open)}>
-          <Info className="w-4 h-4 dark:text-white text-black" />
+          <Info className="w-4 h-4 text-foreground" />
         </Button>
       </div>
 
@@ -202,7 +202,7 @@ function MinimapLegend() {
           {legendItems.map((item) => (
             <div key={item.mode} className="flex items-center gap-2">
               <div className="w-3 h-3 rounded-full border border-border/50" style={{ backgroundColor: item.color }} />
-              <span className="text-xs font-medium dark:text-white text-black">{item.label}</span>
+              <span className="text-xs font-medium text-foreground">{item.label}</span>
             </div>
           ))}
         </div>

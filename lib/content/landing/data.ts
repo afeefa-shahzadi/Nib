@@ -1,66 +1,47 @@
-import {
-  Eye,
-  GitBranch,
-  Layers,
-  Library,
-  MessagesSquare,
-  Package,
-  Shield,
-  Workflow,
-  Cpu,
-} from "lucide-react"
+import { BRAND_NAME as BRAND } from "@/lib/brand"
 
 export const FEATURE_BLOCKS = [
   {
-    icon: Layers,
     label: "Block model",
     title: "Every paragraph is a unit.",
     body: "Paragraphs, evidence, counter-arguments, citations, gates — each is a typed block with its own role, visibility, and monetization rules. Edit once. Render anywhere.",
   },
   {
-    icon: Eye,
     label: "Reading modes",
     title: "Five views of one piece.",
     body: "Skim, Standard, Expert, Teach, Debate. Each block declares which modes it appears in. Readers switch on demand — no extra writing.",
   },
   {
-    icon: GitBranch,
     label: "Branches",
     title: "Counter-arguments without dilution.",
     body: "Branches are first-class siblings of the canonical piece. Translation, audio, expansion, response — all live next to the original without polluting it.",
   },
   {
-    icon: Package,
     label: "Bundles",
     title: "Outcome-shaped products.",
     body: "Group pieces and branches into courses, dossiers, or playbooks. Sell, gift, or gate them. Bundles are nouns in the system, not folder names.",
   },
   {
-    icon: MessagesSquare,
     label: "Debates",
     title: "Structured disagreement.",
     body: "Turn a contested claim into a thread. Invite responses. Surface the strongest counter — not the loudest one. Reputation flows from rigor.",
   },
   {
-    icon: Library,
     label: "Archive",
     title: "Old ideas, alive.",
     body: "Every block is addressable, taggable, citable. The composer surfaces related past work as you write. Your archive becomes intelligence, not storage.",
   },
   {
-    icon: Workflow,
     label: "Composer",
     title: "A bespoke editor.",
     body: "Slash menu summons typed blocks. Inspector shows mode visibility, semantic role, monetization eligibility. AI variants generate alongside, never overwriting.",
   },
   {
-    icon: Shield,
     label: "Sovereignty",
     title: "Your audience is yours.",
-    body: "Direct payments. Custom domain on Studio plan. No algorithm between you and the readers you earned.",
+    body: "Direct payments. No algorithm between you and the readers you earned.",
   },
   {
-    icon: Cpu,
     label: "BYOK AI",
     title: "Bring Your Own Key.",
     body: "Plug in your API keys for OpenAI, Anthropic, Google, Mistral, OpenRouter, Ollama, or NVIDIA. Bypass platform limits, pay only for what you generate, and retain total control.",
@@ -95,31 +76,10 @@ export const STEPS = [
   },
 ]
 
-export const STATS = [
-  { v: "5", label: "Reading modes per piece" },
-  { v: "12", label: "Typed block primitives" },
-  { v: "0%", label: "Platform cut on tips" },
-]
-
-export const QUOTES = [
-  {
-    q: "I stopped writing three versions of every essay. The same draft now answers the skimmer and the seminar.",
-    a: "Essayist, public-policy",
-  },
-  {
-    q: "Branches replaced my drafts folder. Counter-arguments live next to the piece, not in my head.",
-    a: "Independent researcher",
-  },
-  {
-    q: "The first editor that respects that an article has a structure, not just paragraphs.",
-    a: "Technical writer",
-  },
-]
-
 export const FAQ = [
   {
     q: "Is this a Substack alternative?",
-    a: "It overlaps — email, payments, audience — but Mycelium treats a piece as a structured object, not a newsletter issue. If you publish ideas (not just dispatches), the model fits.",
+    a: "It overlaps — email, payments, audience — but Nib treats a piece as a structured object, not a newsletter issue. If you publish ideas (not just dispatches), the model fits.",
   },
   {
     q: "Do I need to learn a new format?",
@@ -134,3 +94,26 @@ export const FAQ = [
     a: "Bundles, membership tiers, gated blocks, and a tip jar. Direct payments. Platform fee on paid features only — free to write.",
   },
 ]
+
+// Passages from the official welcome post (scripts/seed_official_blog.ts), shown in the home hero.
+export const EXCERPT = {
+  href: "/u/nib/welcome",
+  title: `Welcome to ${BRAND}`,
+  paragraphs: [
+    `${BRAND} is a place to publish writing that can change shape for its reader. You write a piece once, as a sequence of blocks: paragraphs, claims, evidence, code, charts, exercises, diagrams.`,
+    "Readers then choose how they want to read it. Someone in a hurry can skim the headline claims. A specialist can switch to Expert for the precise detail and the evidence. A student can read the Teach version, with the scaffolding left in.",
+  ],
+  thesis: "One piece, several ways in.",
+  skim: [
+    "You write a piece once, as a sequence of blocks.",
+    "Readers pick Skim, Standard, Expert, Teach or Debate.",
+    "Writers decide which blocks appear in which mode.",
+  ],
+  expertHtml:
+    "Every piece can be read in Skim, Standard, Expert, Teach or Debate mode. Writers decide which blocks appear in which mode, and can write a separate version of a block for a mode.<sup>[1]</sup> Thesis, Evidence, Counter and Footnote are block types, not formatting.<sup>[2]</sup>",
+  notes: [
+    { title: "The complete composer guide", href: "/u/nib/composer-guide" },
+    { title: "Getting started on Nib", href: "/u/nib/getting-started" },
+  ],
+  question: "A reader has two minutes before a meeting. Which mode shows them the headline claims?",
+}

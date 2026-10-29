@@ -1,5 +1,7 @@
+import { SITE_URL } from "@/lib/brand"
 import { Metadata } from "next"
 import { getCollection } from "@/actions/monetization"
+import { jsonLdHtml } from "@/lib/json-ld"
 
 type Props = {
   params: Promise<{ id: string }>
@@ -9,9 +11,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
   try {
     const data = await getCollection({ data: { id } })
-    if (!data) return { title: "Collection — Mycelium" }
+    if (!data) return { title: "Collection — Nib" }
     return {
-      title: `${data.collection.title} — Mycelium`,
+      title: `${data.collection.title} — Nib`,
       description:
         data.collection.description ??
         `Curated collection by @${data.curator?.handle ?? "author"}.`,
@@ -27,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       },
     }
   } catch {
-    return { title: "Collection — Mycelium" }
+    return { title: "Collection — Nib" }
   }
 }
 
@@ -56,7 +58,7 @@ export default async function Layout({
               alternateName: `@${data.curator.handle}`,
             }
           : undefined,
-        url: `https://mycelium.app/collections/${id}`,
+        url: `${SITE_URL}/collections/${id}`,
       }
     }
   } catch {}
@@ -66,7 +68,7 @@ export default async function Layout({
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }}
         />
       )}
       {children}

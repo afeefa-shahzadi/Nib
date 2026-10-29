@@ -1,9 +1,9 @@
 import type { Metadata } from "next"
 export const metadata: Metadata = {
-  title: "Collections — Studio · Mycelium",
+  title: "Collections — Studio · Nib",
 
   openGraph: {
-    title: "Collections — Studio · Mycelium",
+    title: "Collections — Studio · Nib",
 
     url: "/studio/collections",
   },

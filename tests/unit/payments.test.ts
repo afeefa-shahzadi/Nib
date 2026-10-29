@@ -162,26 +162,6 @@ test("createRazorpayOrder rejects a piece purchase (unpriced hole) and creates n
   )
 })
 
-test("createRazorpayOrder rejects a bundle whose server price is 0 (not for sale)", async () => {
-  currentFake = makeFakeClient(({ table, op }: ResolveCtx): any => {
-    if (table === "bundles" && op === "select")
-      return { data: { author_id: "a1", price: 0 } }
-    return { data: [], error: null }
-  })
-  await assert.rejects(
-    () =>
-      orders.createRazorpayOrder({
-        data: { kind: "bundle", bundleId: "b1", amountPaise: 100 },
-      }),
-    /isn't for sale/
-  )
-  assert.equal(
-    currentFake.calls.filter((c) => c.table === "purchases").length,
-    0,
-    "no purchase row when a bundle carries no price"
-  )
-})
-
 test("createRazorpayOrder is rate-limited: a maxed-out window rejects and creates no order", async () => {
   currentFake = makeFakeClient(({ table, op }: ResolveCtx): any => {
     if (table === "rate_limits" && op === "select")
@@ -394,3 +374,15 @@ test("redeemStudioFromEarnings: rejects when available < ₹499 and writes nothi
     "no debit written when coverage guard fails"
   )
 })
+
+// ---------- createRazorpayOrder: unbuilt kinds are rejected ----------
+
+for (const kind of ["bundle", "piece"] as const) {
+  test(`createRazorpayOrder rejects ${kind} kind`, async () => {
+    currentFake = makeFakeClient(() => ({ data: null }), "u1")
+    await assert.rejects(
+      orders.createRazorpayOrder({ data: { kind, bundleId: "b1", amountPaise: 100 } }),
+      /isn't available for purchase/
+    )
+  })
+}

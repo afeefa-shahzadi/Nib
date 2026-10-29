@@ -66,8 +66,8 @@ export function ViewsAreaChart({
               <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
             </linearGradient>
             <linearGradient id="gReads" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity={0.4} />
-              <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+              <stop offset="0%" stopColor="var(--success)" stopOpacity={0.4} />
+              <stop offset="100%" stopColor="var(--success)" stopOpacity={0} />
             </linearGradient>
           </defs>
           <CartesianGrid
@@ -105,7 +105,7 @@ export function ViewsAreaChart({
             type="monotone"
             dataKey="depth100"
             name="finishes"
-            stroke="#10b981"
+            stroke="var(--success)"
             fill="url(#gReads)"
             strokeWidth={2}
           />
@@ -212,7 +212,7 @@ export function RevenueLineChart({
           <Line
             type="monotone"
             dataKey="cumRevenue"
-            stroke="#f59e0b"
+            stroke="var(--note)"
             strokeWidth={2}
             dot={false}
             name="Cumulative ₹"
@@ -312,7 +312,7 @@ export function TopPiecesBarChart({
             />
             <Legend wrapperStyle={{ fontSize: 12 }} />
             <Bar dataKey="views" fill="var(--primary)" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="reads" fill="#10b981" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="reads" fill="var(--success)" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       )}
@@ -391,7 +391,7 @@ export function CohortMatrixChart({ cohorts }: { cohorts: CohortItem[] }) {
   const getCellColor = (pct: number) => {
     if (pct === 0) return "transparent"
     const opacity = Math.max(0.1, pct / 100)
-    return `rgba(16, 185, 129, ${opacity})` // emerald-500 with variable opacity
+    return `color-mix(in oklab, var(--success) ${Math.round(opacity * 100)}%, transparent)`
   }
 
   return (
@@ -453,7 +453,7 @@ export function CohortMatrixChart({ cohorts }: { cohorts: CohortItem[] }) {
                       className="flex h-8 w-12 items-center justify-center rounded text-xs font-medium"
                       style={{
                         backgroundColor: getCellColor(pct),
-                        color: pct > 40 ? "#000" : "var(--foreground)",
+                        color: pct > 40 ? "var(--background)" : "var(--foreground)",
                       }}
                     >
                       {pct > 0 ? `${pct}%` : "-"}

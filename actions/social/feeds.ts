@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { ActionContext } from "@/lib/types/actions"
 
 // ---------- FEED ----------
 export async function getFollowingFeed() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -22,11 +22,16 @@ export async function getFollowingFeed() {
     const authorIds = (follows ?? []).map(
       (f: { author_id: string }) => f.author_id
     )
-    const { data: profile } = await context.supabase
+    // date_of_birth is a sensitive, service-role-only column; reading it via the
+    // cookie client runs as `authenticated` and is grant-denied, silently forcing
+    // the NSFW age-gate closed for every viewer. Read with the true service role,
+    // scoped to the verified viewer id.
+    const svc = supabaseAdmin
+    const { data: profile } = await svc
       .from("profiles")
       .select("nsfw_enabled, date_of_birth")
       .eq("id", context.userId!)
-      .single()
+      .maybeSingle()
     const nsfwEnabled = profile?.nsfw_enabled === true
     let isAdult = false
     if (profile?.date_of_birth) {
@@ -88,7 +93,6 @@ export async function getFollowingFeed() {
 
 export async function getDiscoverFeed(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data?: { tag?: string; q?: string } }) => {
     // §3.5: discover/trending is a public discovery surface — NSFW is excluded
@@ -107,13 +111,17 @@ export async function getDiscoverFeed(args: { data?: any } = {}) {
     if (data?.tag) query = query.contains("tags", [data.tag])
 
     if (data?.q) {
+      // Strip characters that are syntax in a PostgREST `.or()` filter (commas,
+      // parens, wildcards, backslash) so the query term can't inject extra
+      // conditions or alter the ilike pattern.
+      const q = data.q.replace(/[,()*\\%]/g, "")
       const { data: authors } = await supabaseAdmin
         .from("profiles")
         .select("id")
-        .or(`handle.ilike.%${data.q}%,display_name.ilike.%${data.q}%`)
-        
+        .or(`handle.ilike.%${q}%,display_name.ilike.%${q}%`)
+
       const matchedAuthorIds = (authors ?? []).map((a) => a.id)
-      const searchPattern = `%${data.q}%`
+      const searchPattern = `%${q}%`
       
       if (matchedAuthorIds.length > 0) {
         query = query.or(

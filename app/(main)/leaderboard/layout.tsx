@@ -1,13 +1,13 @@
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Leaderboard — Mycelium",
+  title: "Leaderboard — Nib",
   description:
-    "Top authors on Mycelium based on Insight Points and reading depth.",
+    "Top authors on Nib based on Insight Points and reading depth.",
   openGraph: {
-    title: "Leaderboard — Mycelium",
+    title: "Leaderboard — Nib",
     description:
-      "Top authors on Mycelium based on Insight Points and reading depth.",
+      "Top authors on Nib based on Insight Points and reading depth.",
     url: "/leaderboard",
   },
   alternates: {

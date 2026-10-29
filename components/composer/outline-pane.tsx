@@ -23,6 +23,9 @@ interface Props {
   activeUid: string | null
   onJump: (uid: string) => void
   onRestore: (blocksSnapshot: Record<string, unknown>[]) => void
+  /** Fence autosave around the restore (wait for in-flight save, pause). */
+  beforeRestore?: () => Promise<void>
+  afterRestore?: (ok: boolean) => void
   onCollapse: () => void
   onUpdateBlock?: (uid: string, patch: Partial<BlockDraft>) => void
 }
@@ -38,14 +41,14 @@ function preview(b: BlockDraft): string {
 }
 
 const MODE_DOT_COLOR: Record<ReadingMode, string> = {
-  skim: "#f59e0b",
+  skim: "var(--note)",
   standard: "var(--primary)",
-  expert: "#10b981",
-  teach: "#3b82f6",
-  debate: "#ef4444",
+  expert: "var(--success)",
+  teach: "var(--info)",
+  debate: "var(--destructive)",
 }
 
-export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, onCollapse, onUpdateBlock }: Props) {
+export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, beforeRestore, afterRestore, onCollapse, onUpdateBlock }: Props) {
   const [editingLabelUid, setEditingLabelUid] = useState<string | null>(null)
   const [labelInputValue, setLabelInputValue] = useState("")
   const [comparing, setComparing] = useState<{
@@ -78,13 +81,18 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, onC
   }
 
   const handleRestore = async (versionId: string) => {
+    await beforeRestore?.()
+    let ok = false
     try {
       const { blocks: restoredBlocks } = await restorePieceVersion({ data: { version_id: versionId } })
-      toast.success("Restored version")
       onRestore(restoredBlocks)
+      ok = true
+      toast.success("Restored version")
       refetch()
     } catch (e) {
       toast.error((e as Error).message)
+    } finally {
+      afterRestore?.(ok)
     }
   }
 
@@ -318,11 +326,11 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, onC
                 <span>Comparing {comparing.v2Name} with {comparing.v1Name}</span>
                 <button onClick={() => setComparing(null)} className="hover:underline opacity-80">Close</button>
               </div>
-              <div className="flex-1 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed p-2 border border-border rounded-md bg-zinc-950/50 font-mono">
+              <div className="flex-1 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed p-2 border border-border rounded-md bg-muted/50 font-mono">
                 {comparing.diffs.map((part, i) => {
-                  if (part.added) return <ins key={i} className="bg-green-500/20 text-green-400 no-underline px-0.5 rounded-sm">{part.value}</ins>
-                  if (part.removed) return <del key={i} className="bg-red-500/20 text-red-400 line-through px-0.5 rounded-sm">{part.value}</del>
-                  return <span key={i} className="text-zinc-400">{part.value}</span>
+                  if (part.added) return <ins key={i} className="bg-success/20 text-success no-underline px-0.5 rounded-sm">{part.value}</ins>
+                  if (part.removed) return <del key={i} className="bg-destructive/20 text-destructive line-through px-0.5 rounded-sm">{part.value}</del>
+                  return <span key={i} className="text-muted-foreground">{part.value}</span>
                 })}
               </div>
             </div>

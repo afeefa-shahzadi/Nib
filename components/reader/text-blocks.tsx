@@ -1,6 +1,7 @@
 "use client"
 
 import { ExternalLink, Asterisk } from "lucide-react"
+import { READER_PARAGRAPH } from "@/lib/reader-classes"
 import Link from "next/link"
 import {
   Block,
@@ -8,6 +9,7 @@ import {
   getHtml,
   getStr,
   sanitize,
+  safeUrl,
   slugifyId,
   RichOrText,
 } from "../block-renderer"
@@ -16,10 +18,14 @@ export function HeadingBlock({ block }: { block: Block }) {
   const text = getText(block.content)
   const html = getHtml(block.content)
   const id = slugifyId(text)
+  const level = Number((block.content as { level?: number }).level) === 3 ? 3 : 2
+  const Tag = level === 3 ? "h3" : "h2"
+  const sizing =
+    level === 3 ? "mt-8 mb-3 text-xl md:text-2xl" : "mt-12 mb-4 text-2xl md:text-3xl"
   return (
-    <h2
+    <Tag
       id={id}
-      className="group mt-12 mb-4 scroll-mt-24 font-display text-2xl text-foreground md:text-3xl"
+      className={`group scroll-mt-24 font-display text-foreground ${sizing}`}
     >
       <Link
         href={`#${id}`}
@@ -30,7 +36,7 @@ export function HeadingBlock({ block }: { block: Block }) {
             <span dangerouslySetInnerHTML={{ __html: sanitize(html) }} />
           ) : null)}
       </Link>
-    </h2>
+    </Tag>
   )
 }
 
@@ -45,10 +51,11 @@ export function ParagraphBlock({ block }: { block: Block }) {
       />
     )
   }
+  // Evidence/counter/callout boxes stay sans on purpose: they are UI-like asides, not long-form prose.
   if (role === "evidence") {
     return (
-      <div className="surface my-5 rounded-md border border-amber-500/30 px-5 py-4">
-        <p className="mb-1 flex items-center gap-1 text-[10px] tracking-[0.18em] text-amber-400 uppercase">
+      <div className="surface my-5 rounded-md border border-note/30 px-5 py-4">
+        <p className="mb-1 flex items-center gap-1 text-[10px] tracking-[0.18em] text-note uppercase">
           <Asterisk className="size-3" /> Evidence
         </p>
         <RichOrText
@@ -61,8 +68,8 @@ export function ParagraphBlock({ block }: { block: Block }) {
   }
   if (role === "counter") {
     return (
-      <div className="surface my-5 rounded-md border border-rose-500/30 px-5 py-4">
-        <p className="mb-1 text-[10px] tracking-[0.18em] text-rose-400 uppercase">
+      <div className="surface my-5 rounded-md border border-destructive/30 px-5 py-4">
+        <p className="mb-1 text-[10px] tracking-[0.18em] text-destructive uppercase">
           Counter-argument
         </p>
         <RichOrText
@@ -85,7 +92,7 @@ export function ParagraphBlock({ block }: { block: Block }) {
     <RichOrText
       content={block.content}
       as="div"
-      className="prose prose-base dark:prose-invert mb-5 max-w-none text-[1.0625rem] leading-[1.75] text-foreground/90"
+      className={READER_PARAGRAPH}
     />
   )
 }
@@ -105,13 +112,13 @@ export function QuoteBlock({ block }: { block: Block }) {
 export function CitationBlock({ block }: { block: Block }) {
   const text = getText(block.content)
   const source = getStr(block.content, "source")
-  const url = getStr(block.content, "url")
+  const url = safeUrl(getStr(block.content, "url"))
   const quote = getStr(block.content, "quote")
   const page = getStr(block.content, "page")
   const label = source ?? text ?? "Source"
   return (
-    <figure className="surface my-5 rounded-md border border-blue-500/30 px-5 py-4">
-      <p className="mb-1 text-[10px] tracking-[0.18em] text-blue-400 uppercase">
+    <figure className="surface my-5 rounded-md border border-info/30 px-5 py-4">
+      <p className="mb-1 text-[10px] tracking-[0.18em] text-info uppercase">
         Citation
       </p>
       {quote && (
@@ -141,7 +148,7 @@ export function CitationBlock({ block }: { block: Block }) {
 export function CalloutBlock({ block }: { block: Block }) {
   return (
     <aside className="surface-elevated my-6 rounded-md border-l-2 border-primary px-5 py-4">
-      <p className="mb-1 text-xs tracking-[0.18em] text-primary uppercase">
+      <p className="mb-1 text-xs tracking-[0.18em] text-success uppercase">
         Note
       </p>
       <RichOrText
@@ -153,11 +160,17 @@ export function CalloutBlock({ block }: { block: Block }) {
   )
 }
 
-export function QuestionBlock({ block }: { block: Block }) {
+export function QuestionBlock({
+  block,
+  labelClassName = "tracking-[0.18em] uppercase",
+}: {
+  block: Block
+  labelClassName?: string
+}) {
   const text = getText(block.content)
   return (
-    <div className="surface my-6 rounded-md border border-emerald-500/30 px-5 py-4">
-      <p className="mb-1 text-xs tracking-[0.18em] text-emerald-400 uppercase">
+    <div className="surface my-6 rounded-md border border-success/30 px-5 py-4">
+      <p className={`mb-1 text-xs text-success ${labelClassName}`}>
         Open question
       </p>
       <p className="font-display text-xl text-foreground">{text}</p>

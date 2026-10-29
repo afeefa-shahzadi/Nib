@@ -1,5 +1,5 @@
 "use server"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { generateText } from "ai"
 import { createMistral } from "@ai-sdk/mistral"
 import { hasStudioAccess } from "@/lib/plan"
@@ -25,15 +25,20 @@ function isOwnVerificationUrl(rawUrl: string, userId: string): boolean {
   return u.pathname.includes(`/verifications/${userId}/`)
 }
 
+// Parked (park/paid-features): AI auto-approval of medical flags is off for
+// launch. Flip to true only when the verification flow is rebuilt.
+const VERIFICATION_ENABLED = false
+
 export async function verifyDisabilityDocuments(args: {
   documentUrl: string
   photoUrl: string
   type: "visual" | "cognitive" | "hearing" | "motor"
 }) {
-  const supabaseAdmin = await createAdminClient()
+  if (!VERIFICATION_ENABLED)
+    return { error: "Verification is not available right now." }
   const {
     data: { user },
-  } = await supabaseAdmin.auth.getUser()
+  } = await (await createClient()).auth.getUser()
 
   if (!user) throw new Error("Unauthorized")
 
@@ -89,7 +94,12 @@ Return ONLY a JSON object with two keys: "valid" (boolean) and "reason" (string 
 
     if (result.valid) {
       const fieldName = `disability_${args.type}`
-      await supabaseAdmin.from("profiles").update({
+      // disability_* is a sensitive, service-role-only column under the profiles
+      // column-grant model; writing it via the cookie client runs as
+      // `authenticated` and is grant-denied, so the entitlement never persists.
+      // Identity is verified above; do the write with the true service role.
+      const db = await createServiceRoleClient()
+      await db.from("profiles").update({
         [fieldName]: true
       }).eq("id", user.id)
     }
@@ -102,8 +112,7 @@ Return ONLY a JSON object with two keys: "valid" (boolean) and "reason" (string 
 }
 
 async function getMyDisabilityFlags() {
-  const auth = await createAdminClient()
-  const { data: _auth } = await auth.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   if (!_auth?.user) return null
 
   // disability_* columns are service-role-only under the profiles

@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { settlePayout, type PendingPayout } from "@/actions/admin/payouts"
+import { Badge } from "@/components/ui/badge"
+import {
+  settlePayout,
+  disbursePayout,
+  type PendingPayout,
+} from "@/actions/admin/payouts"
 import { tdsOnPayoutPaise } from "@/lib/tax"
 import { formatRelativeTime } from "@/lib/utils"
 
@@ -13,7 +18,13 @@ function rs(p: number | null) {
   return `₹${((p ?? 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
 }
 
-export function PayoutQueue({ payouts }: { payouts: PendingPayout[] }) {
+export function PayoutQueue({
+  payouts,
+  rzxConfigured = false,
+}: {
+  payouts: PendingPayout[]
+  rzxConfigured?: boolean
+}) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -21,7 +32,7 @@ export function PayoutQueue({ payouts }: { payouts: PendingPayout[] }) {
 
   const run = (
     id: string,
-    fn: () => Promise<{ success: boolean }>,
+    fn: () => Promise<{ success: boolean; error?: string }>,
     ok: string
   ) => {
     setBusyId(id)
@@ -29,6 +40,7 @@ export function PayoutQueue({ payouts }: { payouts: PendingPayout[] }) {
       try {
         const res = await fn()
         if (res.success) toast.success(ok)
+        else toast.error(res.error || "Action failed")
       } catch (e) {
         toast.error((e as Error).message)
       } finally {
@@ -81,6 +93,20 @@ export function PayoutQueue({ payouts }: { payouts: PendingPayout[] }) {
               }
             />
             <div className="flex items-center gap-1.5">
+              {p.status === "processing" && (
+                <Badge variant="secondary">disbursing</Badge>
+              )}
+              {rzxConfigured && p.status === "requested" && (
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={() =>
+                    run(p.id, () => disbursePayout({ data: { id: p.id } }), "Disbursing via RazorpayX")
+                  }
+                >
+                  Approve &amp; disburse
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="outline"

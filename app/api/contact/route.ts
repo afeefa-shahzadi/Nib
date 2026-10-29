@@ -1,6 +1,9 @@
+import { CONTACT_EMAIL } from "@/lib/brand"
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import nodemailer from "nodemailer"
+import { queueIfRateLimited } from "@/lib/email-outbox"
+import { escapeHtml } from "@/lib/html"
 
 export async function POST(req: Request) {
   try {
@@ -33,6 +36,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Could not save lead" }, { status: 500 })
     }
 
+    // Lead fields are untrusted form input: escape before putting them in HTML.
+    const e = (v: unknown) => escapeHtml(String(v || "N/A"))
+    const htmlContent = `
+      <h2>New ${e(intent)} Lead</h2>
+      <p><strong>Name:</strong> ${e(fullName)}</p>
+      <p><strong>Email:</strong> ${e(email)}</p>
+      <p><strong>Organization:</strong> ${e(organizationName)}</p>
+      <p><strong>Phone:</strong> ${e(phoneNumber)}</p>
+      <p><strong>Expected Seats:</strong> ${e(expectedSeats)}</p>
+      <p><strong>Timeline:</strong> ${e(timeline)}</p>
+      <p><strong>Details:</strong> ${e(details)}</p>
+    `
+
     // 2. Send Email (non-blocking if it fails we still saved it)
     try {
       const transporter = nodemailer.createTransport({
@@ -45,22 +61,13 @@ export async function POST(req: Request) {
         },
       })
 
-      const htmlContent = `
-        <h2>New ${intent} Lead</h2>
-        <p><strong>Name:</strong> ${fullName}</p>
-        <p><strong>Email:</strong> ${email}</p>
-        <p><strong>Organization:</strong> ${organizationName}</p>
-        <p><strong>Phone:</strong> ${phoneNumber || "N/A"}</p>
-        <p><strong>Expected Seats:</strong> ${expectedSeats || "N/A"}</p>
-        <p><strong>Timeline:</strong> ${timeline || "N/A"}</p>
-        <p><strong>Details:</strong> ${details || "N/A"}</p>
-      `
+
 
       // If SMTP is configured, send the email
       if (process.env.SMTP_USER && process.env.SMTP_PASS) {
         await transporter.sendMail({
-          from: `"Mycelium Leads" <${process.env.SMTP_USER}>`,
-          to: "hello@mycelium.app",
+          from: `"Nib Leads" <${process.env.SMTP_USER}>`,
+          to: CONTACT_EMAIL,
           subject: `New Lead: ${organizationName} (${intent})`,
           html: htmlContent,
         })
@@ -68,7 +75,13 @@ export async function POST(req: Request) {
         console.warn("[leads] SMTP not configured. Did not send email, but saved to DB.")
       }
     } catch (emailError) {
-      console.error("[leads] Email sending failed", emailError)
+      const queued = await queueIfRateLimited(emailError, {
+        to_email: CONTACT_EMAIL,
+        from_email: `"Nib Leads" <${process.env.SMTP_USER}>`,
+        subject: `New Lead: ${organizationName} (${intent})`,
+        html: htmlContent,
+      })
+      if (!queued) console.error("[leads] Email sending failed", emailError)
       // We don't throw here because the lead is safely in the DB
     }
 

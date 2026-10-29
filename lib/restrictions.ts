@@ -1,5 +1,6 @@
+import { nibButton } from "@/lib/email-layout"
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { sendEmail } from "@/lib/email/mailer"
+import { sendEmail } from "@/lib/email"
 
 // Creator strike & reputation gate. See
 // docs/superpowers/specs/2026-07-18-creator-strike-gate-design.md
@@ -129,18 +130,22 @@ export async function applyStrike(
     const { data: u } = await admin.auth.admin.getUserById(authorId)
     const email = u?.user?.email
     if (email) {
+      const studio = `${(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/studio`
       const [subject, html] = until
         ? [
-            "Your Mycelium account has been restricted",
-            `<p>A piece was removed for a policy violation. Publishing and payouts are paused${
-              until === "infinity" ? "" : ` until ${new Date(until).toDateString()}`
-            }.</p><p>You can appeal from your Studio.</p>`,
+            "Your Nib account has been restricted",
+            `<h1>Your account is restricted</h1><p>A piece was removed for a policy violation. Publishing and payouts are paused${
+              until === "infinity" ? "" : ` until <strong>${new Date(until).toDateString()}</strong>`
+            }.</p><p>If you think this was a mistake, you can appeal from your Studio. We review every appeal.</p>${nibButton("Open Studio to appeal", studio, "warning")}`,
           ]
         : [
             "A piece was removed — warning",
-            `<p>One of your pieces was removed for a policy violation (warning ${next} of ${WARN_LIMIT}). You can revise and republish it.</p><p>Repeated violations lead to a publishing restriction.</p>`,
+            `<h1>A piece was removed</h1><p>One of your pieces was removed for a policy violation.</p><div class="nib-note">Warning <strong>${next} of ${WARN_LIMIT}</strong>. Repeated violations lead to a publishing restriction.</div><p style="margin-top:16px">You can revise the piece and publish it again.</p>${nibButton("Go to Studio", studio)}`,
           ]
-      await sendEmail(email, subject, html)
+      await sendEmail(email, subject, html, undefined, {
+        eyebrow: until ? "Account restricted" : "Policy warning",
+        tone: "warning",
+      })
     }
   } catch (e) {
     console.error("[server] strike notify failed (non-blocking):", e)

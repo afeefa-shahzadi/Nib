@@ -100,7 +100,7 @@ export function HighlightBubble({
         className="inline-flex h-8 items-center gap-1 rounded px-2 text-xs hover:bg-accent"
         title="Highlight"
       >
-        <Highlighter className="size-3.5 text-amber-400" /> Highlight
+        <Highlighter className="size-3.5 text-note" /> Highlight
       </button>
       <button
         onMouseDown={(e) => {
@@ -111,7 +111,7 @@ export function HighlightBubble({
         className="inline-flex h-8 items-center gap-1 rounded px-2 text-xs hover:bg-accent"
         title="Add an annotation"
       >
-        <PenLine className="size-3.5 text-blue-400" /> Annotate
+        <PenLine className="size-3.5 text-info" /> Annotate
       </button>
       <button
         onMouseDown={(e) => {
@@ -122,7 +122,7 @@ export function HighlightBubble({
         className="inline-flex h-8 items-center gap-1 rounded px-2 text-xs hover:bg-accent"
         title="Start a discussion"
       >
-        <MessageCircle className="size-3.5 text-purple-400" /> Comment
+        <MessageCircle className="size-3.5 text-info" /> Comment
       </button>
       <button
         onMouseDown={(e) => {

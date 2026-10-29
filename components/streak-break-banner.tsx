@@ -6,6 +6,7 @@ import { restoreStreak } from "@/actions/monetization"
 import { streakRestoreCost } from "@/lib/tier"
 import confetti from "canvas-confetti"
 import { toast } from "sonner"
+import { cssColor } from "@/lib/css-color"
 
 interface StreakBreakBannerProps {
   previousStreak: number
@@ -31,7 +32,7 @@ export function StreakBreakBanner({ previousStreak, currentCredits, onDismiss, o
           particleCount: 80,
           spread: 60,
           origin: { y: 0.1 },
-          colors: ["#f97316", "#fb923c", "#fed7aa"],
+          colors: ["--warn", "--note"].map(cssColor),
         })
         toast.success(`🔥 Streak restored to ${res.restoredStreak} days! (${res.creditsSpent} credits spent)`)
         onRestored(res.restoredStreak)
@@ -56,7 +57,7 @@ export function StreakBreakBanner({ previousStreak, currentCredits, onDismiss, o
 
   if (restored) {
     return (
-      <div className="flex items-center gap-3 border-b border-orange-500/20 bg-orange-500/10 px-4 py-2.5 text-sm font-medium text-orange-400">
+      <div className="flex items-center gap-3 border-b border-warn/20 bg-warn/10 px-4 py-2.5 text-sm font-medium text-warn">
         <Flame className="size-4 shrink-0" />
         <span>🔥 Streak restored! Keep it going!</span>
       </div>
@@ -64,7 +65,7 @@ export function StreakBreakBanner({ previousStreak, currentCredits, onDismiss, o
   }
 
   return (
-    <div className="relative flex flex-wrap items-center gap-3 border-b border-red-500/20 bg-red-500/5 px-4 py-3">
+    <div className="relative flex flex-wrap items-center gap-3 border-b border-destructive/20 bg-destructive/5 px-4 py-3">
       <button
         onClick={onDismiss}
         className="absolute right-3 top-3 rounded-md p-0.5 text-muted-foreground hover:text-foreground"
@@ -73,8 +74,8 @@ export function StreakBreakBanner({ previousStreak, currentCredits, onDismiss, o
         <X className="size-3.5" />
       </button>
 
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/10">
-        <Flame className="size-4 text-red-400" />
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-destructive/10">
+        <Flame className="size-4 text-destructive" />
       </div>
 
       <div className="flex-1 min-w-0">
@@ -94,7 +95,7 @@ export function StreakBreakBanner({ previousStreak, currentCredits, onDismiss, o
         <button
           onClick={handleRestore}
           disabled={loading}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white shadow transition-colors hover:bg-orange-600 disabled:opacity-60"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-warn px-3 py-1.5 text-xs font-semibold text-warn-foreground shadow transition-colors hover:bg-warn disabled:opacity-60"
         >
           {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
           Restore ({cost} credits)

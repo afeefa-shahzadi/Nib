@@ -1,6 +1,6 @@
 "use server"
 
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 
 export async function reportContent(
@@ -9,7 +9,7 @@ export async function reportContent(
   target?: { type: "piece" | "comment" | "profile"; id: string }
 ) {
   const supabase = await createAdminClient()
-  const { data: authData } = await supabase.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
 
   // Require a signed-in reporter. Anonymous reports let a bot flood the
   // moderation queue and pressure takedowns of a target with no accountability.

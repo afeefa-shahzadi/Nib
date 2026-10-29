@@ -4,12 +4,12 @@ import type { Metadata } from "next"
 import { PILLARS } from "@/lib/content/product/data"
 
 export const metadata: Metadata = {
-  title: "Product — Mycelium",
+  title: "Product — Nib",
   description:
-    "Modes, branches, bundles, debates: how Mycelium turns one draft into many readers.",
+    "Modes, branches, bundles, debates: how Nib turns one draft into many readers.",
   openGraph: {
-    title: "Product — Mycelium",
-    description: "How Mycelium turns one draft into many readers.",
+    title: "Product — Nib",
+    description: "How Nib turns one draft into many readers.",
     url: "/product",
   },
   alternates: {
@@ -21,10 +21,10 @@ export default function Product() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: "Mycelium",
+    name: "Nib",
     description:
-      "Modes, branches, bundles, debates: how Mycelium turns one draft into many readers.",
-    brand: { "@type": "Brand", name: "Mycelium" },
+      "Modes, branches, bundles, debates: how Nib turns one draft into many readers.",
+    brand: { "@type": "Brand", name: "Nib" },
     category: "Publishing platform",
   }
 
@@ -35,7 +35,7 @@ export default function Product() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <main className="flex-1">
-        <section className="container-wide pt-24 pb-16">
+        <section className="container-wide pt-16 md:pt-24 pb-16">
           <p className="text-xs tracking-[0.22em] text-primary uppercase">
             Product
           </p>
@@ -45,7 +45,7 @@ export default function Product() {
             an idea — not a page.
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-            Mycelium replaces the article with an adaptive knowledge object.
+            Nib replaces the article with an adaptive knowledge object.
             Same source. Many surfaces. Eight pillars, one consistent model.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -66,7 +66,7 @@ export default function Product() {
               <div className="container-wide grid items-start gap-12 py-20 md:grid-cols-12">
                 <div className={`md:col-span-5 ${reverse ? "md:order-2" : ""}`}>
                   <Icon className="mb-5 size-6 text-primary" />
-                  <p className="mb-3 text-xs tracking-[0.22em] text-primary uppercase">
+                  <p className="mb-3 text-sm font-medium text-primary">
                     {p.label}
                   </p>
                   <h2 className="font-display text-3xl leading-tight md:text-4xl">

@@ -21,8 +21,7 @@ import { flowchartNodeTypes } from "./flowchart-nodes"
 import { Button } from "@/components/ui/button"
 import { useTheme } from "next-themes"
 
-let id = 0
-const getId = () => `dndnode_${id++}`
+import { nextNodeId } from "./flowchart-ids"
 
 interface FlowchartBuilderProps {
   initialNodes: Node[]
@@ -43,6 +42,15 @@ function FlowchartEditor({
 
   // Use a ref to track if changes came from initial load or user
   const isInitialLoad = useRef(true)
+
+  // Keep the latest onChange in a ref. The parent recreates it every render, so
+  // listing it in the autosave effect's deps re-armed the debounce timer on
+  // every render — each fire wrote to Yjs, which re-rendered the parent, which
+  // made a new onChange: a self-sustaining ~500ms write loop per flowchart.
+  const onChangeRef = useRef(onChange)
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
 
   const handleNodeDataChange = useCallback(
     (nodeId: string, newData: Record<string, unknown>) => {
@@ -88,7 +96,7 @@ function FlowchartEditor({
     }
     // Only fire onChange if user interacted (reduces unnecessary updates)
     const timer = setTimeout(() => {
-      onChange({
+      onChangeRef.current({
         nodes: nodes.map(({ id, type, position, data }) => ({
           id,
           type,
@@ -103,7 +111,7 @@ function FlowchartEditor({
       })
     }, 500) // Debounce
     return () => clearTimeout(timer)
-  }, [nodes, edges, onChange])
+  }, [nodes, edges])
 
   const onConnect = useCallback(
     (params: Connection | Edge) =>
@@ -135,14 +143,13 @@ function FlowchartEditor({
         y: event.clientY,
       })
 
-      const newNode: Node = {
-        id: getId(),
+      const newNode: Omit<Node, "id"> = {
         type: parsed.type,
         position,
         data: { title: "", subtitle: "", nodeStyle: parsed.nodeStyle },
       }
 
-      setNodes((nds) => nds.concat(newNode))
+      setNodes((nds) => nds.concat({ ...newNode, id: nextNodeId(nds) }))
     },
     [screenToFlowPosition, setNodes]
   )
@@ -153,13 +160,12 @@ function FlowchartEditor({
       x: window.innerWidth / 2,
       y: window.innerHeight / 2,
     })
-    const newNode: Node = {
-      id: getId(),
+    const newNode: Omit<Node, "id"> = {
       type,
       position,
       data: { title: "", subtitle: "", nodeStyle: "secondary" },
     }
-    setNodes((nds) => nds.concat(newNode))
+    setNodes((nds) => nds.concat({ ...newNode, id: nextNodeId(nds) }))
   }
 
   return (

@@ -49,13 +49,13 @@ this audit. All `file:line` refs are real.
 | `BYOK_ENCRYPTION_KEY` | **secret** | `lib/crypto.ts:10` | BYOK secrets stored **plaintext** (dev-only fallback). Security defect in prod. |
 | `NEXT_PUBLIC_APP_URL` | public | `lib/email.ts:37`, `app/layout.tsx:29`, `app/sitemap.ts:16`, `app/feed.xml/route.ts:18`, `actions/newsletter.ts:40` | Falls back to `http://localhost:3000` → broken email/RSS/sitemap/OG links in prod. |
 | `NEXT_PUBLIC_SITE_URL` | public | `proxy.ts:47-48` | Subdomain/custom-domain routing host resolution degrades (used for rootDomain). |
-| `EMAIL_FROM` | config | `lib/email.ts:38`, `actions/newsletter.ts:76` | Falls back to `noreply@mycelium.com`. Cosmetic unless domain differs. |
+| `EMAIL_FROM` | config | `lib/email.ts:38`, `actions/newsletter.ts:76` | Falls back to `CONTACT_EMAIL` (`lib/brand.ts`). |
 | `SMTP_HOST` | config | `lib/email.ts:10,13`, `lib/email/mailer.ts:6`, `app/api/contact/route.ts:39` | Unset → dev uses Ethereal test mail; **prod sends no real email**. |
 | `SMTP_PORT` | config | `lib/email.ts:11`, `lib/email/mailer.ts:7`, `app/api/contact/route.ts:40` | Defaults 587. |
 | `SMTP_USER` | **secret** | `lib/email.ts:16`, `lib/email/mailer.ts:10`, `app/api/contact/route.ts:43` | No SMTP auth → mail send fails / contact-form leads lost. |
 | `SMTP_PASS` | **secret** | `lib/email.ts:17`, `lib/email/mailer.ts:11`, `app/api/contact/route.ts:44` | Same as above. |
 | `SMTP_SECURE` | config | `lib/email/mailer.ts:8`, `app/api/contact/route.ts:41` | Defaults false (STARTTLS on 587). Set `true` for port 465. |
-| `SMTP_FROM` | config | `lib/email/mailer.ts:24` | Falls back to `"Mycelium" <noreply@mycelium.com>`. |
+| `SMTP_FROM` | config | `lib/email/mailer.ts:24` | Stale: mailer.ts was merged into `lib/email.ts`; sender falls back to `EMAIL_FROM` then `CONTACT_EMAIL`. |
 | `SUPABASE_SERVICE_ROLE_KEY` | **secret** | `lib/db/seed.ts:4`, `scripts/check-blocks-schema.ts:7` | **Seed/maintenance scripts only.** Note: this is the *same key* as `SUPABASE_SECRET_KEY` but under a different name — see A2. |
 | `SUPABASE_ACCESS_TOKEN` | **secret** | *(none in app code)* | Supabase CLI only. In `.env.example` but not referenced by the app. |
 | `NODE_ENV` | (auto) | docs only | Set by Vercel automatically. |

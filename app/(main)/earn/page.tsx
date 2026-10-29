@@ -6,14 +6,12 @@ import { CurrencySelector } from "@/components/currency-selector"
 import {
   useCurrency,
   formatINRMarket,
-  IP_PER_RUPEE,
   PAYOUT_MIN_INR,
 } from "@/lib/currency"
 import { monthlyLeaderboard } from "@/actions/monetization"
 import {
   Coins,
   Heart,
-  Rocket,
   Layers,
   Megaphone,
   Flame,
@@ -35,7 +33,7 @@ type Stream = {
 function streams(fmt: (rupees: number) => string): Stream[] {
   return [
     {
-      icon: <Heart className="size-5 text-rose-500" />,
+      icon: <Heart className="size-5 text-destructive" />,
       title: "Tips from readers",
       who: "Author",
       payout: `${fmt(20)} – ∞ per tip`,
@@ -48,20 +46,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Rocket className="size-5 text-primary" />,
-      title: "Boosts (author-paid)",
-      who: "Annotator",
-      payout: `30% of every ${fmt(20)}–${fmt(200)} boost`,
-      blurb:
-        "Authors pay to surface a piece. 30% of the boost flows to that piece's top annotators.",
-      details: [
-        "Authors pay ₹20–200 per boost",
-        "Platform retains 70% (covers placement + IP pool)",
-        "30% split across the piece's top annotators by upvotes",
-      ],
-    },
-    {
-      icon: <Layers className="size-5 text-emerald-500" />,
+      icon: <Layers className="size-5 text-success" />,
       title: "Curator Collections",
       who: "Curator",
       payout: "15% of every sale in your collection",
@@ -74,7 +59,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Megaphone className="size-5 text-amber-500" />,
+      icon: <Megaphone className="size-5 text-note" />,
       title: "Sponsored Pieces",
       who: "Author",
       payout: "80% of the sponsor deal",
@@ -87,20 +72,20 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Sparkles className="size-5 text-emerald-500" />,
+      icon: <Sparkles className="size-5 text-success" />,
       title: "Insight Points (daily quests)",
       who: "Reader",
       payout: `Up to 58 IP/day (≈ ${fmt(5.8)})`,
       blurb:
-        "Auto-tracked as you read, clap, annotate, follow, publish, reply, or boost.",
+        "Auto-tracked as you read, clap, annotate, follow, publish, or reply.",
       details: [
-        "Reader quests cap at 25 IP/day (≈ ₹2.5)",
-        "Author quests cap at 33 IP/day (≈ ₹3.3)",
-        `${IP_PER_RUPEE} IP = ₹1; converts into your withdrawable balance`,
+        "Reader quests cap at 25 IP/day",
+        "Author quests cap at 33 IP/day",
+        "Status points that rank you on the leaderboard — not cashable",
       ],
     },
     {
-      icon: <Flame className="size-5 text-orange-500" />,
+      icon: <Flame className="size-5 text-warn" />,
       title: "Reading-streak bonuses",
       who: "Reader",
       payout: "+50 / +250 / +1000 IP",
@@ -113,20 +98,20 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       ],
     },
     {
-      icon: <Trophy className="size-5 text-amber-500" />,
+      icon: <Trophy className="size-5 text-note" />,
       title: "Monthly leaderboard",
       who: "Reader",
-      payout: "Top 10 IP earners share a bonus pool",
+      payout: "Recognition for the most engaged",
       blurb:
-        "The most engaged readers and writers each month get a share of the monthly Insight Points pool.",
+        "The most engaged readers and writers each month top the public leaderboard.",
       details: [
-        "Rank #1: +5000 IP (≈ ₹500)",
-        "Ranks #2–3: +2500 IP each",
-        "Ranks #4–10: +1000 IP each",
+        "Ranked by Insight Points earned",
+        "Resets on the 1st of each month",
+        "Public profile — build your reputation",
       ],
     },
     {
-      icon: <Coins className="size-5 text-yellow-500" />,
+      icon: <Coins className="size-5 text-note" />,
       title: "Memberships (Studio)",
       who: "Author",
       payout: "100% of subscription revenue",
@@ -156,7 +141,7 @@ export default function EarnPage() {
       <main className="flex-1">
         <section className="container-wide pt-16 pb-10 text-center md:pt-24">
           <p className="text-xs tracking-[0.22em] text-primary uppercase">
-            Earn on Mycelium
+            Earn on Nib
           </p>
           <h1 className="mt-4 font-display text-4xl leading-[1.05] sm:text-5xl md:text-6xl">
             Eight ways to get paid
@@ -165,13 +150,12 @@ export default function EarnPage() {
           </h1>
           <p className="mx-auto mt-6 max-w-2xl px-4 text-base text-muted-foreground md:text-lg">
             No ads. No surveillance. Every rupee comes from readers who chose to
-            pay, sponsors who chose to back you, or the monthly Insight Points
-            pool.
+            pay or sponsors who chose to back you.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
             <span>Showing amounts in</span>
             <CurrencySelector />
-            <span className="opacity-70">· paid out in INR via Razorpay</span>
+            <span>· paid out in INR via Razorpay</span>
           </div>
         </section>
 
@@ -217,14 +201,12 @@ export default function EarnPage() {
               </h2>
               <ul className="mt-6 space-y-3 text-sm text-foreground/90">
                 <li>
-                  ·{" "}
-                  <strong>
-                    {IP_PER_RUPEE} Insight Points = {fmt(1)}.
-                  </strong>{" "}
-                  IP converts into your withdrawable balance automatically.
+                  · <strong>Insight Points are not cash.</strong> They&apos;re
+                  status points that rank you on the leaderboard — real money
+                  comes only from the streams below.
                 </li>
                 <li>
-                  · Tips, Boost shares, Curator splits, and Sponsored deals
+                  · Tips, Curator splits, and Sponsored deals
                   settle the moment the buyer&apos;s payment clears.
                 </li>
                 <li>
@@ -240,7 +222,7 @@ export default function EarnPage() {
             </div>
             <div className="surface rounded-xl border border-border/60 p-6">
               <div className="mb-4 flex items-center gap-2">
-                <Trophy className="size-4 text-amber-500" />
+                <Trophy className="size-4 text-note" />
                 <h3 className="font-display text-lg">
                   This month&apos;s leaderboard
                 </h3>
@@ -279,7 +261,7 @@ export default function EarnPage() {
                 </ol>
               )}
               <p className="mt-4 text-xs text-muted-foreground">
-                Updates hourly. Pool pays out on the 1st of next month.
+                Updates hourly. Resets on the 1st of next month.
               </p>
             </div>
           </div>
@@ -291,8 +273,8 @@ export default function EarnPage() {
               Start earning today.
             </h2>
             <p className="mt-4 text-muted-foreground">
-              Sign up free. Your first published piece is eligible for tips,
-              Boosts, and IP from day one.
+              Sign up free. Your first published piece is eligible for tips
+              and IP from day one.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link

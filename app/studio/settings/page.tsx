@@ -1,6 +1,8 @@
 "use client"
 
+import { byokProviders } from "@/lib/ai-providers"
 import Image from "next/image"
+import { AccentPicker } from "@/components/accent-picker"
 import { useQuery } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { ShieldCheck } from "lucide-react"
@@ -29,7 +31,6 @@ import {
   getMyRole,
   toggleAuthorMode,
 } from "@/actions/content"
-import { cancelStudioSubscription, cancelReaderSubscription } from "@/actions/subscriptions"
 import { supabase } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -51,6 +52,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import { toast } from "sonner"
+import { WaitlistButton } from "@/components/waitlist-button"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Upload, Lock } from "lucide-react"
 import { useMyPlan } from "@/hooks/use-my-plan"
@@ -72,47 +74,11 @@ export default function SettingsPage() {
   const q = useQuery({ queryKey: ["my-profile"], queryFn: () => getFn() })
   const roleQ = useQuery({ queryKey: ["my-role"], queryFn: () => getRoleFn() })
 
-  const { plan, subscription, refetch: refetchPlan } = useMyPlan()
+  const { plan, launchFree } = useMyPlan()
   const hasStudio = hasStudioAccess(plan)
-
-  // current_period_end is a timestamptz string (and an ISO date for the
-  // earnings-credit pseudo-subscription) — not epoch seconds. Locale and zone
-  // are pinned so the server and client render the same string.
-  const periodEnd = subscription?.current_period_end
-    ? new Date(subscription.current_period_end)
-    : null
-  const periodEndLabel =
-    periodEnd && !Number.isNaN(periodEnd.getTime())
-      ? periodEnd.toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          timeZone: "UTC",
-        })
-      : "—"
-
-  const [cancelingPlan, setCancelingPlan] = useState(false)
-
-  const handleCancelPlan = async () => {
-    setCancelingPlan(true)
-    try {
-      if (plan === "studio") {
-        await cancelStudioSubscription()
-      } else if (plan === "reader") {
-        await cancelReaderSubscription()
-      }
-      toast.success("Subscription canceled. It will remain active until the end of the billing cycle.")
-      refetchPlan()
-    } catch (err) {
-      toast.error((err as Error).message)
-    } finally {
-      setCancelingPlan(false)
-    }
-  }
 
   const [displayName, setDisplayName] = useState("")
   const [handle, setHandle] = useState("")
-  const [customDomain, setCustomDomain] = useState("")
   const [bio, setBio] = useState("")
   const [avatar, setAvatar] = useState("")
   const [byokProvider, setByokProvider] = useState("mistral")
@@ -203,7 +169,6 @@ export default function SettingsPage() {
     requestAnimationFrame(() => {
       setDisplayName(q.data.display_name ?? "")
       setHandle(q.data.handle ?? "")
-      setCustomDomain(q.data.custom_domain ?? "")
       setBio(q.data.bio ?? "")
       setAvatar(q.data.avatar_url ?? "")
 
@@ -233,7 +198,6 @@ export default function SettingsPage() {
         data: {
           display_name: displayName,
           handle: handle.toLowerCase().replace(/[^a-z0-9_]/g, ""),
-          custom_domain: customDomain || null,
           bio: bio || null,
           avatar_url: avatar || null,
           byok_provider: byokProvider,
@@ -245,6 +209,7 @@ export default function SettingsPage() {
         },
       })
       toast.success("Profile updated")
+      setByokApiKey("") // never keep the plaintext key in the DOM after save
       q.refetch()
     } catch (err) {
       toast.error((err as Error).message)
@@ -403,16 +368,18 @@ export default function SettingsPage() {
           </div>
           <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
             <div className="min-w-0">
-              <Label>Display name</Label>
+              <Label htmlFor="set-name">Display name</Label>
               <Input
+                id="set-name"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 required
               />
             </div>
             <div className="min-w-0">
-              <Label>Handle</Label>
+              <Label htmlFor="set-handle">Handle</Label>
               <Input
+                id="set-handle"
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
                 required
@@ -422,8 +389,9 @@ export default function SettingsPage() {
               </p>
             </div>
             <div className="min-w-0 md:col-span-2">
-              <Label>Date of Birth</Label>
+              <Label htmlFor="set-dob">Date of Birth</Label>
               <Input
+                id="set-dob"
                 value={dateOfBirth || "Not provided"}
                 disabled
                 className="bg-muted/50 text-muted-foreground"
@@ -435,8 +403,9 @@ export default function SettingsPage() {
           </div>
         </div>
         <div>
-          <Label>Bio</Label>
+          <Label htmlFor="set-bio">Bio</Label>
           <Textarea
+            id="set-bio"
             rows={3}
             value={bio}
             onChange={(e) => setBio(e.target.value)}
@@ -445,7 +414,7 @@ export default function SettingsPage() {
           <p className="mt-1 text-xs text-muted-foreground">{bio.length}/500</p>
         </div>
         <div>
-          <Label>Avatar</Label>
+          <Label htmlFor="set-avatar">Avatar</Label>
           <div className="flex items-center gap-2">
             <input
               ref={fileRef}
@@ -465,6 +434,7 @@ export default function SettingsPage() {
               {uploading ? "Uploading…" : "Upload image"}
             </Button>
             <Input
+              id="set-avatar"
               type="url"
               value={avatar}
               onChange={(e) => setAvatar(e.target.value)}
@@ -505,10 +475,13 @@ export default function SettingsPage() {
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={isCreator}
+            aria-label="Author mode"
             onClick={handleToggleAuthorMode}
             disabled={toggling}
             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:outline-none ${
-              isCreator ? "bg-emerald-500" : "bg-muted"
+              isCreator ? "bg-primary" : "bg-muted"
             }`}
           >
             <span
@@ -521,29 +494,7 @@ export default function SettingsPage() {
         {isCreator && (
           <>
             <div className="border-t border-border pt-4">
-              <div className="flex items-center gap-2">
-                <Label>Custom Domain</Label>
-                {!hasStudio && (
-                  <span className="flex items-center gap-1 rounded-sm bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                    <Lock className="size-3" /> Studio
-                  </span>
-                )}
-              </div>
-              <Input
-                value={customDomain}
-                onChange={(e) => setCustomDomain(e.target.value)}
-                placeholder="e.g., words.myname.com"
-                className="mt-1"
-                disabled={!hasStudio}
-              />
-              <p className="mt-1 text-xs text-muted-foreground">
-                {hasStudio 
-                  ? "Point your domain via CNAME to Mycelium. Save your profile to apply changes."
-                  : "Upgrade to the Studio plan to connect a custom domain to your profile."}
-              </p>
-            </div>
-            <div className="mt-4 border-t border-border pt-4">
-              <Label>AI Provider (BYOK)</Label>
+              <Label htmlFor="set-byok-provider">AI Provider (BYOK)</Label>
               <Select
                 value={byokProvider}
                 onValueChange={(val) => {
@@ -552,24 +503,23 @@ export default function SettingsPage() {
                   setIsCustomModel(false)
                 }}
               >
-                <SelectTrigger className="mt-1 w-full">
+                <SelectTrigger id="set-byok-provider" className="mt-1 w-full">
                   <SelectValue placeholder="Select a provider" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="mistral">Mistral AI</SelectItem>
-                  <SelectItem value="openai">OpenAI</SelectItem>
-                  <SelectItem value="anthropic">Anthropic</SelectItem>
-                  <SelectItem value="google">Google Gemini</SelectItem>
-                  <SelectItem value="openrouter">OpenRouter</SelectItem>
-                  <SelectItem value="ollama">Ollama (Local)</SelectItem>
-                  <SelectItem value="nvidia">NVIDIA NIM</SelectItem>
+                  {byokProviders().map((p) => (
+                    <SelectItem key={p.value} value={p.value}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
 
               <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <Label>API Key</Label>
+                  <Label htmlFor="set-byok-key">API Key</Label>
                   <Input
+                    id="set-byok-key"
                     type="password"
                     value={byokApiKey}
                     onChange={(e) => setByokApiKey(e.target.value)}
@@ -594,7 +544,7 @@ export default function SettingsPage() {
                   )}
                 </div>
                 <div>
-                  <Label>Model Name</Label>
+                  <Label htmlFor="set-byok-model">Model Name</Label>
                   {!isCustomModel ? (
                     <Select
                       value={byokModel || "default"}
@@ -609,7 +559,7 @@ export default function SettingsPage() {
                         }
                       }}
                     >
-                      <SelectTrigger className="mt-1 w-full">
+                      <SelectTrigger id="set-byok-model" className="mt-1 w-full">
                         <SelectValue placeholder="Select a model" />
                       </SelectTrigger>
                       <SelectContent>
@@ -625,6 +575,7 @@ export default function SettingsPage() {
                   ) : (
                     <div className="mt-1 flex gap-2">
                       <Input
+                        id="set-byok-model"
                         value={byokModel}
                         onChange={(e) => setByokModel(e.target.value)}
                         placeholder="e.g. gpt-4o, claude-3-5-sonnet..."
@@ -714,7 +665,7 @@ export default function SettingsPage() {
           <p className="text-sm text-muted-foreground">Checking 2FA status…</p>
         ) : mfaStatus.enabled ? (
           <div className="space-y-4">
-            <p className="text-sm font-medium text-emerald-500">
+            <p className="text-sm font-medium text-success">
               Two-factor authentication is active and securing your account.
             </p>
             <ConfirmDialog
@@ -762,6 +713,7 @@ export default function SettingsPage() {
             </p>
             <div className="flex gap-2">
               <Input
+                aria-label="Authentication code"
                 value={mfaCode}
                 onChange={(e) => setMfaCode(e.target.value)}
                 placeholder="123456"
@@ -788,36 +740,28 @@ export default function SettingsPage() {
       </h2>
       <div className="surface-elevated space-y-4 rounded-md p-6">
         <div>
-          <p className="font-medium text-foreground">Current Plan: <span className="capitalize">{plan === "reader" ? "Reader Pass" : plan}</span></p>
-          {subscription?.status === "credit" ? (
-            <p className="mt-1 text-sm text-muted-foreground">
-              Studio is funded by your earnings credit until {periodEndLabel}.
-            </p>
-          ) : subscription?.status === "active" || subscription?.status === "authenticated" ? (
-            <p className="mt-1 text-sm text-muted-foreground">
-              Your subscription is active and will renew on {periodEndLabel}.
-            </p>
-          ) : plan !== "free" && subscription ? (
-            <p className="mt-1 text-sm text-muted-foreground">
-              Your subscription is canceled but remains active until {periodEndLabel}.
-            </p>
+          {launchFree ? (
+            <>
+              <p className="font-medium text-foreground">Free launch — all features unlocked</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Paid plans are on hold while we launch. Join the waitlist to hear when they open.
+              </p>
+            </>
           ) : (
-            <p className="mt-1 text-sm text-muted-foreground">
-              You are currently on the free plan.
+            <p className="font-medium text-foreground">
+              Current Plan: <span className="capitalize">{plan === "reader" ? "Reader Pass" : plan}</span>
             </p>
           )}
         </div>
-        
-        {(plan === "studio" || plan === "reader") && (subscription?.status === "active" || subscription?.status === "authenticated") && (
-          <ConfirmDialog
-            trigger={<Button variant="outline" disabled={cancelingPlan}>{cancelingPlan ? "Canceling..." : "Cancel Subscription"}</Button>}
-            title="Cancel Subscription?"
-            description="Your subscription will remain active until the end of the current billing cycle. After that, you will be downgraded to the Free plan."
-            destructive
-            confirmLabel="Yes, cancel my plan"
-            onConfirm={handleCancelPlan}
-          />
-        )}
+        {launchFree && <WaitlistButton item="studio" source="settings" signedIn />}
+      </div>
+
+      <h2 className="mt-12 mb-3 font-display text-xl text-foreground">
+        Appearance
+      </h2>
+      <div className="surface-elevated space-y-3 rounded-md p-6">
+        <p className="font-medium text-foreground">Accent colour</p>
+        <AccentPicker />
       </div>
 
       <h2 className="mt-12 mb-3 font-display text-xl text-foreground">

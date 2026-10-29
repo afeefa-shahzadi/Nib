@@ -3,10 +3,10 @@ import React from "react"
 
 // ─── Piece status display ─────────────────────────────────────────
 export const PIECE_STATUS_ICON: Record<string, React.ReactNode> = {
-  published: <Globe className="size-3 text-emerald-500" />,
+  published: <Globe className="size-3 text-success" />,
   draft: <Clock className="size-3 text-muted-foreground" />,
-  archived: <Archive className="size-3 text-amber-500" />,
-  scheduled: <Clock className="size-3 text-blue-500" />,
+  archived: <Archive className="size-3 text-note" />,
+  scheduled: <Clock className="size-3 text-info" />,
   private: <Lock className="size-3 text-muted-foreground" />,
 }
 
@@ -27,10 +27,10 @@ export type VisibilityLevel = (typeof VISIBILITY_LEVELS)[number]
 // ─── Analytics mode colors ────────────────────────────────────────
 export const MODE_COLOR: Record<string, string> = {
   standard: "var(--primary)",
-  skim: "#f59e0b",
-  expert: "#10b981",
-  teach: "#3b82f6",
-  debate: "#ef4444",
+  skim: "var(--note)",
+  expert: "var(--success)",
+  teach: "var(--info)",
+  debate: "var(--destructive)",
 }
 
 // ─── Quest display labels ─────────────────────────────────────────
@@ -41,5 +41,4 @@ export const QUEST_LABELS: Record<string, string> = {
   follow_1: "Follow a new author",
   publish_1: "Publish 1 piece",
   reply_1: "Reply to a reader's annotation",
-  boost_1: "Boost a piece",
 }

@@ -1,8 +1,9 @@
+import { CONTACT_EMAIL } from "@/lib/brand"
  
 export const SECTIONS = [
   {
     h: "1. Agreement",
-    b: "By creating an account or using Mycelium you agree to these Terms. If you don't agree, don't use the service. If you use Mycelium on behalf of an organization, you represent that you have authority to bind it.",
+    b: "By creating an account or using Nib you agree to these Terms. If you don't agree, don't use the service. If you use Nib on behalf of an organization, you represent that you have authority to bind it.",
   },
   {
     h: "2. Accounts and roles",
@@ -10,11 +11,11 @@ export const SECTIONS = [
   },
   {
     h: "3. Your content",
-    b: "You retain ownership of the pieces, drafts, outlines, and AI variants you create. You grant Mycelium a worldwide, non-exclusive, royalty-free license to host, display, transmit, format, and distribute your content as needed to operate the service and the features you enable (public publishing, AI variants, exports, embeds).",
+    b: "You retain ownership of the pieces, drafts, outlines, and AI variants you create. You grant Nib a worldwide, non-exclusive, royalty-free license to host, display, transmit, format, and distribute your content as needed to operate the service and the features you enable (public publishing, AI variants, exports, embeds).",
   },
   {
     h: "4. Acceptable use",
-    b: "Don't publish content that is illegal, infringes others' rights, harasses or threatens people, sexualizes minors, incites violence, or attempts to deceive readers about authorship. Don't probe, scrape, or attempt to break the platform. Don't use Mycelium to send spam or run high-volume automated requests without permission.",
+    b: "Don't publish content that is illegal, infringes others' rights, harasses or threatens people, sexualizes minors, incites violence, or attempts to deceive readers about authorship. Don't probe, scrape, or attempt to break the platform. Don't use Nib to send spam or run high-volume automated requests without permission.",
   },
   {
     h: "5. AI assistance",
@@ -26,7 +27,7 @@ export const SECTIONS = [
   },
   {
     h: "7. Platform fees",
-    b: "Writing on Mycelium is free. We charge fees only when you sell — tips, memberships, paid pieces. Current rates are listed on the pricing page and may be updated with notice.",
+    b: "Writing on Nib is free. We charge fees only when you sell — tips, memberships, paid pieces. Current rates are listed on the pricing page and may be updated with notice.",
   },
   {
     h: "8. Moderation and termination",
@@ -34,11 +35,11 @@ export const SECTIONS = [
   },
   {
     h: "9. Intellectual property",
-    b: "Mycelium, its name, brand, and software are owned by us and protected by IP law. These Terms don't grant you any rights to our marks beyond linking back to the service.",
+    b: "Nib, its name, brand, and software are owned by us and protected by IP law. These Terms don't grant you any rights to our marks beyond linking back to the service.",
   },
   {
     h: "10. Third-party services",
-    b: "Mycelium integrates with payment, email, AI, and hosting providers. Their terms also apply to the parts of the service they power.",
+    b: "Nib integrates with payment, email, AI, and hosting providers. Their terms also apply to the parts of the service they power.",
   },
   {
     h: "11. Disclaimers",
@@ -46,11 +47,11 @@ export const SECTIONS = [
   },
   {
     h: "12. Limitation of liability",
-    b: "To the maximum extent permitted by law, Mycelium is not liable for indirect, incidental, special, or consequential damages, or for any loss of revenue, data, or goodwill. Our total liability for any claim is capped at the greater of (a) amounts you paid us in the 12 months before the claim, or (b) US$100.",
+    b: "To the maximum extent permitted by law, Nib is not liable for indirect, incidental, special, or consequential damages, or for any loss of revenue, data, or goodwill. Our total liability for any claim is capped at the greater of (a) amounts you paid us in the 12 months before the claim, or (b) US$100.",
   },
   {
     h: "13. Indemnity",
-    b: "You agree to indemnify Mycelium against third-party claims arising from your content or your misuse of the service.",
+    b: "You agree to indemnify Nib against third-party claims arising from your content or your misuse of the service.",
   },
   {
     h: "14. Changes",
@@ -58,10 +59,10 @@ export const SECTIONS = [
   },
   {
     h: "15. Governing law",
-    b: "These Terms are governed by the laws of the jurisdiction where Mycelium is incorporated, without regard to conflict-of-laws rules. Disputes are resolved in that jurisdiction's competent courts, except where local consumer law gives you stronger rights.",
+    b: "These Terms are governed by the laws of the jurisdiction where Nib is incorporated, without regard to conflict-of-laws rules. Disputes are resolved in that jurisdiction's competent courts, except where local consumer law gives you stronger rights.",
   },
   {
     h: "16. Contact",
-    b: "Questions about these Terms: legal@mycelium.app.",
+    b: `Questions about these Terms: ${CONTACT_EMAIL}.`,
   },
 ]

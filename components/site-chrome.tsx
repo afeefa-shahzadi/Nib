@@ -4,14 +4,38 @@ import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
-import { NotificationsBell } from "@/components/notifications-bell"
+import dynamic from "next/dynamic"
 import {
   Sheet,
   SheetContent,
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet"
-import { Menu } from "lucide-react"
+import { Menu, Moon, Sun } from "lucide-react"
+import { useTheme } from "next-themes"
+import { NibLogo } from "@/components/brand/nib-mark"
+
+// Signed-in only: keep the bell (and its popover/realtime code) out of the first-load bundle.
+const NotificationsBell = dynamic(
+  () => import("@/components/notifications-bell").then((m) => m.NotificationsBell),
+  { ssr: false }
+)
+
+function ThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme()
+  return (
+    <Button
+      size="icon"
+      variant="ghost"
+      aria-label="Toggle theme"
+      className="size-11 sm:size-9"
+      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+    >
+      <Sun className="hidden size-4 dark:block" />
+      <Moon className="size-4 dark:hidden" />
+    </Button>
+  )
+}
 
 function TwitterIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -70,25 +94,21 @@ export function SiteHeader() {
   }
 
   const navLinks = [
-    { href: "/feed", label: "Feed" },
-    { href: "/product", label: "Product" },
-    { href: "/earn", label: "Earn" },
-    { href: "/leaderboard", label: "Leaderboard" },
+    { href: "/feed", label: "Read" },
+    { href: "/studio", label: "Write" },
     { href: "/pricing", label: "Pricing" },
     { href: "/docs", label: "Docs" },
-    { href: "/about", label: "About" },
   ]
 
   return (
     <header className="hairline-b sticky top-0 z-30 bg-background/80 backdrop-blur-md">
       <div className="container-wide flex h-16 items-center justify-between">
-        <Link href="/" className="group flex items-center gap-2">
-          <span className="size-2 rounded-full bg-primary shadow-[0_0_18px] shadow-primary/60" />
-          <span className="font-display text-lg tracking-tight">Mycelium</span>
+        <Link prefetch={false} href="/" aria-label="Nib home" className="group flex items-center gap-1.5">
+          <NibLogo />
         </Link>
         <nav className="hidden items-center gap-6 text-sm text-muted-foreground lg:flex">
           {navLinks.map((l) => (
-            <Link
+            <Link prefetch={false}
               key={l.href}
               href={l.href}
               className="transition-colors hover:text-foreground"
@@ -98,11 +118,12 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           <Button
             size="icon"
             variant="ghost"
             aria-label="Open menu"
-            className="lg:hidden"
+            className="size-11 lg:hidden"
             onClick={() => setMenuOpen(true)}
           >
             <Menu className="size-5" />
@@ -112,7 +133,7 @@ export function SiteHeader() {
               <>
                 <NotificationsBell />
                 <Button asChild size="sm" variant="ghost">
-                  <Link href="/studio">Studio</Link>
+                  <Link prefetch={false} href="/studio">Studio</Link>
                 </Button>
                 <Button size="sm" variant="outline" onClick={signOut}>
                   Sign out
@@ -121,10 +142,10 @@ export function SiteHeader() {
             ) : (
               <>
                 <Button asChild size="sm" variant="ghost">
-                  <Link href="/login">Sign in</Link>
+                  <Link prefetch={false} href="/login">Sign in</Link>
                 </Button>
                 <Button asChild size="sm">
-                  <Link href="/signup">Get started</Link>
+                  <Link prefetch={false} href="/signup">Get started</Link>
                 </Button>
               </>
             )}
@@ -136,11 +157,11 @@ export function SiteHeader() {
         <SheetContent side="right" className="w-72">
           <SheetTitle className="sr-only">Navigation menu</SheetTitle>
           <SheetDescription className="sr-only">
-            Browse Mycelium pages
+            Browse Nib pages
           </SheetDescription>
           <nav className="mt-8 flex flex-col gap-6">
             {navLinks.map((l) => (
-              <Link
+              <Link prefetch={false}
                 key={l.href}
                 href={l.href}
                 onClick={() => setMenuOpen(false)}
@@ -149,11 +170,11 @@ export function SiteHeader() {
                 {l.label}
               </Link>
             ))}
-            <div className="hairline-t mt-2 flex flex-col gap-3 pt-6">
+            <div className="hairline-t mt-2 flex flex-col gap-3 pt-6 sm:hidden">
               {userId ? (
                 <>
                   <Button asChild variant="ghost" className="justify-start">
-                    <Link href="/studio" onClick={() => setMenuOpen(false)}>
+                    <Link prefetch={false} href="/studio" onClick={() => setMenuOpen(false)}>
                       Studio
                     </Link>
                   </Button>
@@ -170,12 +191,12 @@ export function SiteHeader() {
               ) : (
                 <>
                   <Button asChild variant="ghost" className="justify-start">
-                    <Link href="/login" onClick={() => setMenuOpen(false)}>
+                    <Link prefetch={false} href="/login" onClick={() => setMenuOpen(false)}>
                       Sign in
                     </Link>
                   </Button>
                   <Button asChild>
-                    <Link href="/signup" onClick={() => setMenuOpen(false)}>
+                    <Link prefetch={false} href="/signup" onClick={() => setMenuOpen(false)}>
                       Get started
                     </Link>
                   </Button>
@@ -191,29 +212,14 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   const year = new Date().getFullYear()
+  // One env var per account; an icon renders only when its URL is set.
   const social = [
-    {
-      href: "https://twitter.com/mycelium",
-      label: "Twitter / X",
-      Icon: TwitterIcon,
-    },
-    { href: "https://github.com/mycelium", label: "GitHub", Icon: GithubIcon },
-    {
-      href: "https://linkedin.com/company/mycelium",
-      label: "LinkedIn",
-      Icon: LinkedinIcon,
-    },
-    {
-      href: "https://instagram.com/mycelium",
-      label: "Instagram",
-      Icon: InstagramIcon,
-    },
-    {
-      href: "https://youtube.com/@mycelium",
-      label: "YouTube",
-      Icon: YoutubeIcon,
-    },
-  ]
+    { href: process.env.NEXT_PUBLIC_SOCIAL_X, label: "X", Icon: TwitterIcon },
+    { href: process.env.NEXT_PUBLIC_SOCIAL_GITHUB, label: "GitHub", Icon: GithubIcon },
+    { href: process.env.NEXT_PUBLIC_SOCIAL_LINKEDIN, label: "LinkedIn", Icon: LinkedinIcon },
+    { href: process.env.NEXT_PUBLIC_SOCIAL_INSTAGRAM, label: "Instagram", Icon: InstagramIcon },
+    { href: process.env.NEXT_PUBLIC_SOCIAL_YOUTUBE, label: "YouTube", Icon: YoutubeIcon },
+  ].filter((s): s is typeof s & { href: string } => !!s.href)
 
   return (
     <footer className="hairline-t mt-24">
@@ -221,11 +227,8 @@ export function SiteFooter() {
         <div className="grid gap-10 md:grid-cols-12">
           {/* Brand */}
           <div className="space-y-4 md:col-span-4">
-            <Link href="/" className="group flex items-center gap-2">
-              <span className="size-2 rounded-full bg-primary shadow-[0_0_18px] shadow-primary/60" />
-              <span className="font-display text-lg tracking-tight">
-                Mycelium
-              </span>
+            <Link prefetch={false} href="/" aria-label="Nib home" className="group flex items-center gap-1.5">
+              <NibLogo />
             </Link>
             <p className="max-w-sm text-sm text-muted-foreground">
               Adaptive publishing for serious creators. Slow reading, real
@@ -233,7 +236,7 @@ export function SiteFooter() {
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-2">
               {social.map(({ href, label, Icon }) => (
-                <Link
+                <Link prefetch={false}
                   key={label}
                   href={href}
                   aria-label={label}
@@ -252,32 +255,32 @@ export function SiteFooter() {
           {/* Nav columns */}
           <div className="grid grid-cols-2 gap-14 md:col-span-8 md:grid-cols-4">
             <div className="sm:order-3 md:order-0 md:col-span-1">
-              <h4 className="mb-3 text-xs tracking-wider text-foreground/70 uppercase">
+              <p className="mb-3 text-xs tracking-wider text-foreground/70 uppercase">
                 Product
-              </h4>
+              </p>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li>
-                  <Link href="/product" className="hover:text-foreground">
+                  <Link prefetch={false} href="/product" className="hover:text-foreground">
                     Overview
                   </Link>
                 </li>
                 <li>
-                  <Link href="/feed" className="hover:text-foreground">
+                  <Link prefetch={false} href="/feed" className="hover:text-foreground">
                     Feed
                   </Link>
                 </li>
                 <li>
-                  <Link href="/collections" className="hover:text-foreground">
+                  <Link prefetch={false} href="/collections" className="hover:text-foreground">
                     Collections
                   </Link>
                 </li>
                 <li>
-                  <Link href="/search" className="hover:text-foreground">
+                  <Link prefetch={false} href="/search" className="hover:text-foreground">
                     Search
                   </Link>
                 </li>
                 <li>
-                  <Link href="/pricing" className="hover:text-foreground">
+                  <Link prefetch={false} href="/pricing" className="hover:text-foreground">
                     Pricing
                   </Link>
                 </li>
@@ -285,22 +288,22 @@ export function SiteFooter() {
             </div>
 
             <div className="sm:order-1 md:order-2 md:col-span-1">
-              <h4 className="mb-3 text-xs tracking-wider text-foreground/70 uppercase">
+              <p className="mb-3 text-xs tracking-wider text-foreground/70 uppercase">
                 Earn
-              </h4>
+              </p>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li>
-                  <Link href="/earn" className="hover:text-foreground">
+                  <Link prefetch={false} href="/earn" className="hover:text-foreground">
                     Earning guide
                   </Link>
                 </li>
                 <li>
-                  <Link href="/leaderboard" className="hover:text-foreground">
+                  <Link prefetch={false} href="/leaderboard" className="hover:text-foreground">
                     Leaderboard
                   </Link>
                 </li>
                 <li>
-                  <Link href="/docs" className="hover:text-foreground">
+                  <Link prefetch={false} href="/docs" className="hover:text-foreground">
                     Docs
                   </Link>
                 </li>
@@ -308,22 +311,22 @@ export function SiteFooter() {
             </div>
 
             <div className="sm:order-2 md:order-3 md:col-span-1">
-              <h4 className="mb-3 text-xs tracking-wider text-foreground/70 uppercase">
+              <p className="mb-3 text-xs tracking-wider text-foreground/70 uppercase">
                 Company
-              </h4>
+              </p>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li>
-                  <Link href="/about" className="hover:text-foreground">
+                  <Link prefetch={false} href="/about" className="hover:text-foreground">
                     About
                   </Link>
                 </li>
                 <li>
-                  <Link href="/contact" className="hover:text-foreground">
+                  <Link prefetch={false} href="/contact" className="hover:text-foreground">
                     Contact
                   </Link>
                 </li>
                 <li>
-                  <Link href="/feed" className="hover:text-foreground">
+                  <Link prefetch={false} href="/feed" className="hover:text-foreground">
                     Discover
                   </Link>
                 </li>
@@ -331,27 +334,27 @@ export function SiteFooter() {
             </div>
 
             <div className="sm:order-4 md:order-4 md:col-span-1">
-              <h4 className="mb-3 text-xs tracking-wider text-foreground/70 uppercase">
+              <p className="mb-3 text-xs tracking-wider text-foreground/70 uppercase">
                 Legal
-              </h4>
+              </p>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li>
-                  <Link href="/privacy" className="hover:text-foreground">
+                  <Link prefetch={false} href="/privacy" className="hover:text-foreground">
                     Privacy
                   </Link>
                 </li>
                 <li>
-                  <Link href="/terms" className="hover:text-foreground">
+                  <Link prefetch={false} href="/terms" className="hover:text-foreground">
                     Terms
                   </Link>
                 </li>
                 <li>
-                  <Link href="/sitemap.xml" className="hover:text-foreground">
+                  <Link prefetch={false} href="/sitemap.xml" className="hover:text-foreground">
                     Sitemap
                   </Link>
                 </li>
                 <li>
-                  <Link href="/feed.xml" className="hover:text-foreground">
+                  <Link prefetch={false} href="/feed.xml" className="hover:text-foreground">
                     RSS
                   </Link>
                 </li>
@@ -361,7 +364,7 @@ export function SiteFooter() {
         </div>
 
         <div className="hairline-t mt-12 flex flex-col gap-3 pt-6 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between">
-          <p>© {year} Mycelium. Built for thoughtful writing.</p>
+          <p>© {year} Nib. Built for thoughtful writing.</p>
           <p>Crafted with care · No ads, ever.</p>
         </div>
       </div>

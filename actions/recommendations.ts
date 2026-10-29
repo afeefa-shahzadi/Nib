@@ -1,10 +1,10 @@
 "use server"
 
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 
 export async function submitRecommendationFeedback(pieceId: string, isLike: boolean) {
   const supabase = await createAdminClient()
-  const { data: authData } = await supabase.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
 
   if (!authData?.user?.id) {
     return { success: false, error: "Unauthorized" }

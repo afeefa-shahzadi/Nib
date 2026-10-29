@@ -2,7 +2,6 @@
 "use client"
 import { useRef, useMemo, useEffect, useState, useDeferredValue } from "react"
 import Image from "next/image"
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { CitationContext } from "./citation-context"
@@ -48,6 +47,7 @@ interface CanvasAreaProps {
   removeBlock: (uid: string) => void
   reorderTo: (sourceUid: string, targetUid: string) => void
   handleSlashTrigger: (uid: string, rect: DOMRect, query: string) => void
+  handleSlashClose: (uid: string) => void
   repostFooter?: React.ReactNode
   ydoc?: any
   provider?: any
@@ -65,6 +65,7 @@ export function CanvasArea({
   summary,
   readerPreview,
   previewMode,
+  heatmapEnabled,
   diffingUid,
   diffingMode,
   focusModeForBlock,
@@ -82,6 +83,7 @@ export function CanvasArea({
   removeBlock,
   reorderTo,
   handleSlashTrigger,
+  handleSlashClose,
   repostFooter,
   ydoc,
   provider,
@@ -252,14 +254,17 @@ export function CanvasArea({
   return (
     <CitationContext.Provider value={citationContextValue}>
       <main className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-6xl space-y-3 px-8 pt-10 pb-96">
+      <div className="mx-auto max-w-6xl space-y-3 px-4 pt-10 sm:px-8 pb-96">
         {/* Title (always editable, large) */}
         {!readerPreview && (
-          <Input
+          <textarea
+            aria-label="Piece title"
+            rows={1}
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => setTitle(e.target.value.replace(/\s*\n\s*/g, " "))}
+            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault() }}
             placeholder="Untitled piece"
-            className="h-auto border-0 px-0 py-2 font-display text-3xl shadow-none focus-visible:ring-0 md:text-4xl"
+            className="field-sizing-content w-full resize-none overflow-hidden bg-transparent py-2 font-display text-3xl leading-tight break-words outline-none placeholder:text-muted-foreground md:text-4xl"
           />
         )}
 
@@ -322,6 +327,7 @@ export function CanvasArea({
                     index={i}
                     isActive={activeUid === b.uid}
                     previewMode={previewMode}
+                    heatmapEnabled={heatmapEnabled}
                     ydoc={ydoc}
                     provider={provider}
                     currentUser={currentUser}
@@ -338,8 +344,13 @@ export function CanvasArea({
                     onAddBelow={() => insertBlock(b.uid, "paragraph")}
                     onMove={(dir) => moveBlock(b.uid, dir)}
                     onRemove={() => removeBlock(b.uid)}
-                    onDragStart={() => {
+                    onDragStart={(e) => {
                       dragUid.current = b.uid
+                      // Firefox refuses to start a drag unless dataTransfer is
+                      // written in dragstart; without this, reorder didn't work
+                      // there at all.
+                      e.dataTransfer.effectAllowed = "move"
+                      e.dataTransfer.setData("text/plain", b.uid)
                     }}
                     onDragOver={(e) => {
                       e.preventDefault()
@@ -349,9 +360,15 @@ export function CanvasArea({
                         reorderTo(dragUid.current, b.uid)
                       dragUid.current = null
                     }}
+                    onDragEnd={() => {
+                      // Clear even when the drag is cancelled (dropped outside,
+                      // Esc) — onDrop never fires then, leaving a stale uid.
+                      dragUid.current = null
+                    }}
                     onSlashTrigger={(rect, query) =>
                       handleSlashTrigger(b.uid, rect, query)
                     }
+                    onSlashClose={() => handleSlashClose(b.uid)}
                     citationPickerOpen={citationPickerUid === b.uid}
                     onCitationPickerOpen={() => setCitationPickerUid(b.uid)}
                     onCitationPickerClose={() => setCitationPickerUid(null)}
@@ -580,6 +597,12 @@ function PreviewBlockCarousel({ b, i, previewMode }: { b: BlockDraft; i: number;
       "citation",
       "question",
       "image",
+      "chart",
+      "mermaid",
+      "flowchart",
+      "exercise",
+      "audio_note",
+      "embed",
     ].includes(b.kind)
       ? b.kind
       : "paragraph") as RBlock["type"],

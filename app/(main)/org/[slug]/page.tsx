@@ -1,5 +1,5 @@
 import { Building2, Users, FileText } from "lucide-react"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
 
@@ -7,7 +7,7 @@ export default async function OrgIntranetPage({ params }: { params: Promise<{ sl
   const { slug } = await params
   
   const supabaseAdmin = await createAdminClient()
-  const { data: { user } } = await supabaseAdmin.auth.getUser()
+  const { data: { user } } = await (await createClient()).auth.getUser()
   if (!user) redirect("/login")
   
   // Find the org by slug
@@ -29,7 +29,7 @@ export default async function OrgIntranetPage({ params }: { params: Promise<{ sl
     
   if (!membership) {
     return (
-      <div className="container mx-auto py-12 px-4 max-w-5xl text-center">
+      <div className="container-wide min-h-screen max-w-5xl pt-16 pb-12 md:pt-24 text-center">
         <h1 className="text-3xl font-display font-bold mb-4">Access Denied</h1>
         <p className="text-muted-foreground">You are not a member of this organization.</p>
       </div>
@@ -68,7 +68,7 @@ export default async function OrgIntranetPage({ params }: { params: Promise<{ sl
   }
   
   return (
-    <div className="container mx-auto py-12 px-4 max-w-5xl">
+    <div className="container-wide min-h-screen max-w-5xl pt-16 pb-12 md:pt-24">
       <div className="flex items-center gap-4 mb-8 border-b pb-8">
         <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary/10">
           <Building2 className="size-8 text-primary" />
@@ -82,8 +82,8 @@ export default async function OrgIntranetPage({ params }: { params: Promise<{ sl
       <div className="grid md:grid-cols-2 gap-8">
         <div className="surface rounded-xl p-6 border border-border/60 shadow-sm">
           <div className="flex items-center gap-3 mb-6">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/10">
-              <FileText className="size-5 text-blue-500" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-info/10">
+              <FileText className="size-5 text-info" />
             </div>
             <h2 className="text-xl font-semibold">Internal Documents</h2>
           </div>
@@ -110,8 +110,8 @@ export default async function OrgIntranetPage({ params }: { params: Promise<{ sl
 
         <div className="surface rounded-xl p-6 border border-border/60 shadow-sm">
           <div className="flex items-center gap-3 mb-6">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500/10">
-              <Users className="size-5 text-green-500" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-success/10">
+              <Users className="size-5 text-success" />
             </div>
             <h2 className="text-xl font-semibold">Directory</h2>
           </div>

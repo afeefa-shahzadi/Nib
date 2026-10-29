@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { createHmac, timingSafeEqual } from "crypto"
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
-import { createClient } from "@supabase/supabase-js"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
-import { assertBundleMonetizable, assertMonetizable } from "@/lib/nsfw"
+import { assertMonetizable } from "@/lib/nsfw"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
@@ -42,7 +41,7 @@ async function rzFetch(path: string, init: RequestInit = {}) {
 // ============== Create one-time order (bundle / piece / tip) ==============
 export async function createRazorpayOrder(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -74,24 +73,10 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
     // amount from the client; a bundle is priced from the DB. Never trust the
     // request body for a paid unlock — the old code did, letting a caller pay
     // ₹1 for a bundle and, via author-scoped access, unlock the whole catalog.
-    let resolvedAuthorId = data.authorId
+    const resolvedAuthorId = data.authorId
     let chargePaise: number
-    if (data.kind === "bundle") {
-      if (!data.bundleId) throw new Error("bundleId required")
-      const { data: b } = await supabaseAdmin
-        .from("bundles")
-        .select("author_id, price")
-        .eq("id", data.bundleId)
-        .single()
-      if (!b) throw new Error("Bundle not found")
-      if (!Number.isInteger(b.price) || b.price <= 0)
-        throw new Error("This bundle isn't for sale.")
-      if (b.author_id === userId)
-        throw new Error("You already own this bundle.")
-      resolvedAuthorId = b.author_id
-      chargePaise = b.price
-      await assertBundleMonetizable(supabaseAdmin, data.bundleId)
-    } else if (data.kind === "piece") {
+    if (data.kind === "bundle" || data.kind === "piece") {
+      // Bundle checkout is parked (park/paid-features) until paid release.
       // Single pieces were never priced (content_objects has no price column)
       // and no UI creates these orders; the path existed only as a client-priced
       // hole granting author-wide access. Reject until real per-piece pricing exists.
@@ -128,16 +113,9 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
       }),
     })) as { id: string; amount: number; currency: string }
 
-    const serviceClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SECRET_KEY!,
-      { auth: { persistSession: false, autoRefreshToken: false } }
-    )
+    const serviceClient = supabaseAdmin
 
-    const item_id =
-      data.kind === "bundle"
-        ? data.bundleId!
-        : data.contentObjectId ?? resolvedAuthorId!
+    const item_id = data.contentObjectId ?? resolvedAuthorId!
 
     const { error } = await serviceClient.from("purchases").insert({
       user_id: userId!,
@@ -179,7 +157,7 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
 // ============== Verify checkout signature & mark paid ==============
 export async function verifyRazorpayPayment(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -214,7 +192,7 @@ export async function verifyRazorpayPayment(args: { data?: any } = {}) {
     // client above can't flip the purchase or credit the author's ledger — it
     // would silently no-op, leaving settlement entirely dependent on the webhook.
     // The Razorpay signature is verified above, so elevated settlement is safe.
-    const svc = await createServiceRoleClient()
+    const svc = supabaseAdmin
     const { settlePaidPurchase } = await import(
       "@/actions/monetization/payments"
     )
@@ -273,7 +251,7 @@ export async function createRazorpaySubscription(
   args: { data?: any } = {}
 ) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -289,6 +267,7 @@ export async function createRazorpaySubscription(
     }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Sign in to continue.")
     const tier = await ensureTierPlan(data.tierId)
 
     const sub = (await rzFetch("/subscriptions", {
@@ -305,11 +284,7 @@ export async function createRazorpaySubscription(
       }),
     })) as { id: string }
 
-    const serviceClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SECRET_KEY!,
-      { auth: { persistSession: false, autoRefreshToken: false } }
-    )
+    const serviceClient = supabaseAdmin
 
     const { error } = await serviceClient.from("payment_subscriptions").insert({
       user_id: context.userId!,
@@ -335,7 +310,7 @@ export async function createRazorpaySubscription(
 // ============== My access: list purchases + active subs ==============
 export async function getMyAccess() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

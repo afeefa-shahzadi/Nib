@@ -1,15 +1,19 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { getTier, tierChanged, streakRestoreCost } from "@/lib/tier"
+import { isLaunchFree } from "@/lib/plan"
 
 // Grace window: 47 hours (same-day + next day, like Snapchat)
 const RESTORE_WINDOW_HOURS = 47
 
 export async function tickReadingStreak() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const authClient = await createClient()
+  const { data: _auth } = await authClient.auth.getUser()
+  // Identity from the cookie client; insight_points/user_stats/profiles writes
+  // are RLS-denied to `authenticated`, so reads/writes use the service role.
+  const supabaseAdmin = await createServiceRoleClient()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -59,17 +63,29 @@ export async function tickReadingStreak() {
     const yesterdayStr = yesterday.toISOString().slice(0, 10)
     const lastActive = cur.last_active_date ?? null
 
+    const month = todayStr.slice(0, 7) // YYYY-MM
+    const restoresUsed =
+      cur.streak_restores_month === month ? (cur.streak_restores_used ?? 0) : 0
+
     let streak = 1
     let broke = false
     let previousStreak = 0
+    let frozen = false
 
     if (lastActive === yesterdayStr) {
       // Continued streak
       streak = (cur.current_streak ?? 0) + 1
     } else if (lastActive) {
-      // Missed at least 1 day — streak broke
-      broke = true
-      previousStreak = cur.current_streak ?? 0
+      // Missed at least 1 day. One free freeze per month forgives the gap and
+      // keeps the streak going — turns the streak from a pay-to-restore
+      // punishment into a safety net. Only breaks once the free freeze is spent.
+      if (restoresUsed < 1) {
+        frozen = true
+        streak = (cur.current_streak ?? 0) + 1
+      } else {
+        broke = true
+        previousStreak = cur.current_streak ?? 0
+      }
     }
 
     const prevLongest = cur.longest_streak ?? 0
@@ -91,18 +107,39 @@ export async function tickReadingStreak() {
       updatePayload.streak_broken_value = 0
     }
 
+    if (frozen) {
+      updatePayload.streak_restores_used = restoresUsed + 1
+      updatePayload.streak_restores_month = month
+    }
+
     await supabaseAdmin.from("user_stats").update(updatePayload).eq("user_id", userId)
 
+    // Milestone IP bonus on the canonical (visible) streak. Values match the
+    // /earn copy: 7-day +50, 30-day +250, 100-day +1000. Only fires the day the
+    // streak reaches the milestone (streak is monotonic +1/day, so no dupes).
+    const STREAK_BONUS: Record<number, number> = { 7: 50, 30: 250, 100: 1000 }
+    const bonus = STREAK_BONUS[streak] ?? 0
+    if (bonus > 0) {
+      await supabaseAdmin.from("insight_points").insert({
+        user_id: userId,
+        points: bonus,
+        reason: `streak_bonus_${streak}`,
+      })
+    }
+
     // canRestore: broke this session. Credit check happens in restoreStreak().
-    return { streak, longest, awarded: false, bonus: 0, broke, previousStreak, canRestore: broke, isNewRecord }
+    return { streak, longest, awarded: false, bonus, broke, previousStreak, canRestore: broke, isNewRecord, frozen }
   }
 
   return await __handler({ context })
 }
 
 export async function restoreStreak() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const authClient = await createClient()
+  const { data: _auth } = await authClient.auth.getUser()
+  // Identity from the cookie client; insight_points/user_stats/profiles writes
+  // are RLS-denied to `authenticated`, so reads/writes use the service role.
+  const supabaseAdmin = await createServiceRoleClient()
   if (!_auth?.user) return { success: false, reason: "unauthorized" as const }
 
   const userId = _auth.user.id
@@ -164,8 +201,11 @@ export async function restoreStreak() {
 }
 
 export async function consumeListeningCredit() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const authClient = await createClient()
+  const { data: _auth } = await authClient.auth.getUser()
+  // Identity from the cookie client; insight_points/user_stats/profiles writes
+  // are RLS-denied to `authenticated`, so reads/writes use the service role.
+  const supabaseAdmin = await createServiceRoleClient()
   if (!_auth?.user) return { success: false, reason: "unauthorized" as const }
 
   const userId = _auth.user.id
@@ -178,7 +218,7 @@ export async function consumeListeningCredit() {
 
   const currentCredits = profile?.credits ?? 0
 
-  if (profile?.disability_visual === true) {
+  if (profile?.disability_visual === true || isLaunchFree()) {
     return {
       success: true as const,
       remainingCredits: currentCredits,
@@ -205,8 +245,11 @@ export async function consumeListeningCredit() {
 }
 
 export async function myQuestStatus() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const authClient = await createClient()
+  const { data: _auth } = await authClient.auth.getUser()
+  // Identity from the cookie client; insight_points/user_stats/profiles writes
+  // are RLS-denied to `authenticated`, so reads/writes use the service role.
+  const supabaseAdmin = await createServiceRoleClient()
   if (!_auth?.user) return null
 
   // 1. Get user_stats and profile
@@ -253,7 +296,7 @@ export async function myQuestStatus() {
     // Ensure both exist
     const toInsert = []
     if (!dailyQuests?.find(q => q.title === dailyTitle1)) {
-      toInsert.push({ title: dailyTitle1, description: "Log in to Mycelium today.", quest_type: "daily", stat_key: "daily_login", target_value: 1, reward_xp: 25, reward_credits: 5, is_active: true })
+      toInsert.push({ title: dailyTitle1, description: "Log in to Nib today.", quest_type: "daily", stat_key: "daily_login", target_value: 1, reward_xp: 25, reward_credits: 5, is_active: true })
     }
     if (!dailyQuests?.find(q => q.title === dailyTitle2)) {
       toInsert.push({ title: dailyTitle2, description: "Read at least 1 piece today.", quest_type: "daily", stat_key: "daily_read", target_value: 1, reward_xp: 50, reward_credits: 10, is_active: true })
@@ -397,9 +440,36 @@ export async function myQuestStatus() {
   }
 }
 
+// Server-side value of a quest/achievement's tracked stat for a user. Mirrors the
+// stat sources myQuestStatus displays, so claimReward can verify the reward was
+// actually earned instead of trusting the client to only call it when eligible.
+async function currentStatValue(
+  svc: Awaited<ReturnType<typeof createServiceRoleClient>>,
+  userId: string,
+  statKey: string
+): Promise<number> {
+  if (statKey === "daily_login") return 1 // authenticated caller = logged in today
+  if (statKey === "daily_read") {
+    const today = new Date().toISOString().slice(0, 10)
+    const { count } = await svc
+      .from("telemetry_events")
+      .select("*", { count: "exact", head: true })
+      .eq("viewer_id", userId)
+      .eq("event", "full_read")
+      .gte("created_at", `${today}T00:00:00Z`)
+    return count && count > 0 ? 1 : 0
+  }
+  const { data } = await svc.from("user_stats").select("*").eq("user_id", userId).maybeSingle()
+  const v = (data as Record<string, unknown> | null)?.[statKey]
+  return typeof v === "number" ? v : 0
+}
+
 export async function claimReward(itemId: string, type: "quest" | "achievement") {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const authClient = await createClient()
+  const { data: _auth } = await authClient.auth.getUser()
+  // Identity from the cookie client; insight_points/user_stats/profiles writes
+  // are RLS-denied to `authenticated`, so reads/writes use the service role.
+  const supabaseAdmin = await createServiceRoleClient()
   if (!_auth?.user) throw new Error("Unauthorized")
 
   // Check if already claimed
@@ -422,12 +492,20 @@ export async function claimReward(itemId: string, type: "quest" | "achievement")
 
   if (!item) throw new Error("Item not found")
 
-  // Insert claim
-  await supabaseAdmin.from("user_reward_claims").insert({
+  // Verify the reward was actually earned — the client-side `can_claim` gate is
+  // display only; without this a user could claim any reward id outright.
+  const current = await currentStatValue(supabaseAdmin, _auth.user.id, item.stat_key)
+  if (current < Number(item.target_value)) return { success: false, reason: "not_earned" }
+
+  // Insert claim. The unique (user_id, item_id) index is the serialization
+  // point: two concurrent claims both pass the check above, but only one insert
+  // succeeds — the loser bails here instead of double-awarding XP/credits.
+  const { error: claimErr } = await supabaseAdmin.from("user_reward_claims").insert({
     user_id: _auth.user.id,
     item_type: type,
     item_id: itemId
   })
+  if (claimErr) return { success: false, reason: "already_claimed" }
 
   // Award XP, Level, and Credits
   const { data: profile } = await supabaseAdmin

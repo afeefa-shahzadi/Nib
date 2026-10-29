@@ -1,5 +1,6 @@
 "use client"
 
+import { CONTACT_EMAIL } from "@/lib/brand"
 import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -46,7 +47,7 @@ export function ContactForm() {
       setSuccess(true)
       toast.success("Message sent! Our team will reach out to you shortly.")
     } catch {
-      toast.error("Failed to send message. Please email us directly at hello@mycelium.app")
+      toast.error(`Failed to send message. Please email us directly at ${CONTACT_EMAIL}`)
     } finally {
       setLoading(false)
     }

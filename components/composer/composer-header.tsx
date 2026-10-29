@@ -1,15 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronLeft, Eye, Save, MoreHorizontal, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,7 +31,7 @@ interface ComposerHeaderProps {
   setHeatmapEnabled: (value: boolean) => void
   setShowMeta: (value: boolean) => void
   setShowSchedule: (value: boolean) => void
-  setInspectorCollapsed: (value: boolean) => void
+  openInspector: () => void
   setInspectorTab: (tab: "inspector" | "archive") => void
   onShowMinimap: () => void
   onSave: () => void
@@ -68,7 +62,7 @@ export function ComposerHeader({
   setHeatmapEnabled,
   setShowMeta,
   setShowSchedule,
-  setInspectorCollapsed,
+  openInspector,
   setInspectorTab,
   onShowMinimap,
   onSave,
@@ -82,18 +76,35 @@ export function ComposerHeader({
   onRedo,
 }: ComposerHeaderProps) {
   const router = useRouter()
+  const [sending, setSending] = useState(false)
 
   const handleSendNewsletter = async () => {
+    if (sending) return
+    setSending(true)
     try {
-      toast.info("Sending newsletter...")
       const res = await dispatchNewsletter({ data: { pieceId } })
-      toast.success(`Newsletter sent to ${res?.recipientsCount} followers!`)
-    } catch (e: any) {
-      if (e instanceof Error) {
-        toast.error(e.message || "Failed to send newsletter")
+      if (res?.success) {
+        const n = res.recipientsCount ?? 0
+        const q = res.queuedCount ?? 0
+        const lost = res.lostCount ?? 0
+        if (lost > 0)
+          toast.error(
+            `Sent to ${n}${q ? `, ${q} queued for later` : ""}. ${lost} couldn't be sent or queued — try sending again later.`
+          )
+        else toast.success(
+          q > 0
+            ? `Sent to ${n}. ${q} more will go out automatically when the email limit resets.`
+            : `Newsletter sent to ${n} ${n === 1 ? "reader" : "readers"}.`
+        )
       } else {
-        toast.error("Failed to send newsletter")
+        // Server returns { success: false } for "no recipients" / "not
+        // published" — these used to surface as a false "sent to undefined".
+        toast.error(res?.error || "Couldn't send the newsletter.")
       }
+    } catch (e: any) {
+      toast.error(e instanceof Error ? e.message : "Failed to send newsletter")
+    } finally {
+      setSending(false)
     }
   }
 
@@ -105,61 +116,52 @@ export function ComposerHeader({
           size="sm"
           onClick={() => router.push("/studio/drafts")}
         >
-          <ChevronLeft className="mr-1 size-4" /> Drafts
+          <ChevronLeft className="size-4 sm:mr-1" /><span className="sr-only sm:not-sr-only">Drafts</span>
         </Button>
 
         <div className="flex items-center gap-1 border-l border-border pl-2">
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground"
+            className="size-11 text-muted-foreground sm:size-8"
             onClick={onUndo}
             title="Undo structural change"
+            aria-label="Undo"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground"
+            className="hidden size-8 text-muted-foreground sm:inline-flex"
             onClick={onRedo}
             title="Redo structural change"
+            aria-label="Redo"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
           </Button>
         </div>
 
-        <span className="ml-1 text-[10px] uppercase tracking-widest text-muted-foreground/50 truncate">
+        <span className="ml-1 hidden truncate text-[10px] uppercase tracking-widest text-muted-foreground sm:inline">
           {status} · /{slug}
         </span>
       </div>
       <div className="flex items-center gap-2">
-        <span className="hidden sm:inline-block text-xs text-muted-foreground truncate max-w-25 md:max-w-none">
-          {saving ? "Saving…" : `Saved · ${savedAgo}`}
+        <span
+          role="status"
+          aria-live="polite"
+          aria-label={saving ? "Saving…" : `Saved · ${savedAgo}`}
+          className="flex items-center text-xs text-muted-foreground"
+        >
+          <span
+            aria-hidden
+            className={`size-2 rounded-full sm:hidden ${saving ? "animate-pulse bg-muted-foreground" : "bg-primary"}`}
+          />
+          <span aria-hidden className="hidden max-w-25 truncate sm:inline md:max-w-none">
+            {saving ? "Saving…" : `Saved · ${savedAgo}`}
+          </span>
         </span>
         <div className="hairline-l mx-1 h-6" />
-        {/* preview mode */}
-        <div className="hidden items-center gap-1 text-xs lg:flex">
-          <Eye className="size-3.5 text-muted-foreground" />
-          <Select
-            value={previewMode ?? "all"}
-            onValueChange={(v) =>
-              setPreviewMode(v === "all" ? null : (v as ReadingMode))
-            }
-          >
-            <SelectTrigger className="h-8 w-32.5 text-xs">
-              <SelectValue placeholder="All modes" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All modes</SelectItem>
-              {MODES.map((m) => (
-                <SelectItem key={m} value={m}>
-                  {MODE_LABEL[m]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
         <Button
           size="sm"
           variant={readerPreview ? "default" : "ghost"}
@@ -169,48 +171,6 @@ export function ComposerHeader({
         >
           {readerPreview ? "Edit" : "Preview"}
         </Button>
-        <Button id="tour-meta" size="sm" variant="ghost" onClick={() => setShowMeta(true)} className="hidden lg:inline-flex">
-          Meta
-        </Button>
-        <Button
-          size="sm"
-          variant={heatmapEnabled ? "default" : "ghost"}
-          onClick={() => setHeatmapEnabled(!heatmapEnabled)}
-          title="Toggle mode visibility heatmap"
-          className="hidden lg:inline-flex"
-        >
-          Heatmap
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={onShowMinimap}
-          title="View document minimap"
-          className="hidden lg:inline-flex"
-        >
-          Minimap
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => setShowSchedule(true)}
-          title="Schedule publication"
-          className="hidden lg:inline-flex"
-        >
-          Schedule
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setInspectorCollapsed(false)
-            setInspectorTab("archive")
-          }}
-          title="Search your archive for prior writing"
-          className="hidden lg:inline-flex"
-        >
-          Archive
-        </Button>
         <Button size="sm" variant="outline" onClick={onSave}>
           <Save className="mr-1 size-4" /> Save
         </Button>
@@ -219,7 +179,7 @@ export function ComposerHeader({
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost">
+            <Button id="tour-more" size="icon" variant="ghost" aria-label="More actions">
               <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -233,20 +193,34 @@ export function ComposerHeader({
                 Open reader page
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem onSelect={handleSendNewsletter}>
-              <Mail className="mr-2 size-4" /> Send via Email
-            </DropdownMenuItem>
+            <ConfirmDialog
+              trigger={
+                <DropdownMenuItem
+                  onSelect={(e) => e.preventDefault()}
+                  disabled={status !== "published" || sending}
+                >
+                  <Mail className="mr-2 size-4" /> Send via Email
+                </DropdownMenuItem>
+              }
+              title="Email this piece to your followers?"
+              description="Sends the published piece to every follower and subscriber with an email on file. This can't be unsent."
+              confirmLabel="Send email"
+              onConfirm={handleSendNewsletter}
+            />
             {onStartTour && (
                 <DropdownMenuItem onSelect={onStartTour}>
                   <HelpCircle className="mr-2 size-4" /> Restart Tour
                 </DropdownMenuItem>
               )}
             
-            {/* Compact-toolbar actions (shown < lg, where the inline buttons are hidden) */}
-            <DropdownMenuSeparator className="lg:hidden" />
+            {/* Secondary actions: kept out of the top bar so it stays at six */}
+            <DropdownMenuItem className="sm:hidden" onSelect={onRedo}>
+              Redo
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
 
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="lg:hidden">
+              <DropdownMenuSubTrigger>
                 <Eye className="mr-2 size-4" /> Reading Mode
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
@@ -264,39 +238,39 @@ export function ComposerHeader({
             </DropdownMenuSub>
 
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={(e) => { e.preventDefault(); setReaderPreview(!readerPreview); }}
             >
               {readerPreview ? "Disable Preview" : "Preview Mode"}
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={() => setShowMeta(true)}
             >
               Meta
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={onShowMinimap}
             >
               Minimap
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={(e) => { e.preventDefault(); setHeatmapEnabled(!heatmapEnabled); }}
             >
               {heatmapEnabled ? "Disable Heatmap" : "Heatmap"}
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={() => setShowSchedule(true)}
             >
               Schedule
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="lg:hidden"
+             
               onSelect={() => {
-                setInspectorCollapsed(false)
+                openInspector()
                 setInspectorTab("archive")
               }}
             >
@@ -316,7 +290,7 @@ export function ComposerHeader({
               description="This permanently removes the piece, all of its blocks, and any branches. Cannot be undone."
               destructive
               confirmLabel="Delete piece"
-              typedConfirm={titleText.slice(0, 24)}
+              typedConfirm={titleText.trim().slice(0, 24) || "delete"}
               onConfirm={onDelete}
             />
           </DropdownMenuContent>

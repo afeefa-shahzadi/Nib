@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
-import { EditorContent, useEditor } from "@tiptap/react"
+import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import { BubbleMenu } from "@tiptap/react/menus"
 import StarterKit from "@tiptap/starter-kit"
 import Placeholder from "@tiptap/extension-placeholder"
@@ -10,7 +10,7 @@ import Highlight from "@tiptap/extension-highlight"
 import Typography from "@tiptap/extension-typography"
 import Collaboration from "@tiptap/extension-collaboration"
 import { useEffect, useRef, useState, useMemo } from "react"
-import { Bold, Italic, Strikethrough, Link2, Link2Off, Highlighter } from "lucide-react"
+import { Bold, Italic, Strikethrough, Code, Link2, Link2Off, Highlighter } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { LinkPickerDialog } from "./link-picker-dialog"
 import { CitationPickerPopover } from "./citation-picker-dialog"
@@ -19,6 +19,24 @@ import { InlineMentionMenu, type InlineHit } from "./inline-mention-menu"
 import { MentionNode } from "./extensions/mention-node"
 import { InlineCitationNode } from "./extensions/inline-citation-node"
 import { Quote } from "lucide-react"
+
+// applyLink builds raw <a> HTML and feeds it to insertContent, which bypasses
+// tiptap's own link validation. The reader sanitizes on render (DOMPurify), but
+// keep junk schemes and unescaped text out of what we store in the first place.
+const escHtml = (s: string) =>
+  s.replace(/[&<>"]/g, (c) =>
+    c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : "&quot;"
+  )
+
+const safeUrl = (u: string) => {
+  const t = u.trim()
+  // Allow http(s), mailto, tel, in-page/relative links.
+  if (/^(https?:|mailto:|tel:|\/|#|\?)/i.test(t)) return t
+  // Bare domains (example.com/x) → assume https.
+  if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(t)) return `https://${t}`
+  // Reject javascript:, data:, vbscript:, etc.
+  return "#"
+}
 
 interface Props {
   value: string
@@ -29,11 +47,17 @@ interface Props {
   onFocus?: () => void
   /** Detect "/" at start of empty block to open slash menu. */
   onSlashTrigger?: (rect: DOMRect, query: string) => void
+  /** The "/query" match ended (space typed, caret moved, text deleted): close the menu. */
+  onSlashClose?: () => void
   ydoc?: any
   provider?: any
   currentUser?: any
   blockUid?: string
 }
+
+// The text editor the user was last typing in. The composer's toolbar
+// Undo/Redo (the only undo on phones) routes here before structural undo.
+export const lastTextEditor: { current: Editor | null } = { current: null }
 
 export function RichBlockEditor({
   value,
@@ -43,6 +67,7 @@ export function RichBlockEditor({
   autoFocus,
   onFocus,
   onSlashTrigger,
+  onSlashClose,
   ydoc,
   provider,
   currentUser,
@@ -84,7 +109,7 @@ export function RichBlockEditor({
         parseHTML() {
           return [
             {
-              tag: 'a[href]:not([data-type="inline-citation"])',
+              tag: 'a[href]:not([data-type="inline-citation"]):not([data-type="mention"])',
             },
           ]
         }
@@ -111,7 +136,26 @@ export function RichBlockEditor({
     content: value,
     immediatelyRender: false,
     autofocus: autoFocus ? "end" : false,
+    onCreate: ({ editor }) => {
+      // With Collaboration enabled tiptap takes the editor's state from the
+      // shared document and ignores `content`. That document is created fresh
+      // for each composer session and nothing seeds it, so opening a saved
+      // block for editing showed an empty editor — and its first update wrote
+      // that emptiness back over the stored text. Seed the block's fragment
+      // here, before any update can fire.
+      if (!ydoc || !blockUid) return
+      const fragment = ydoc.getXmlFragment(blockUid)
+      if (fragment.length === 0 && value) {
+        editor.commands.setContent(value, { emitUpdate: false })
+      }
+    },
     onUpdate: ({ editor }) => {
+      // Mounting the view renders the (still empty) collab fragment over the
+      // block's content and tiptap reports that as an update. Passing it on
+      // overwrote the stored text with "<p></p>" before onCreate could seed the
+      // fragment — and autosave persisted the emptiness. Nothing before
+      // initialization is a user edit.
+      if (!editor.isInitialized) return
       const html = editor.getHTML()
       const text = editor.getText()
       onChange(html, text)
@@ -129,9 +173,8 @@ export function RichBlockEditor({
         const range = sel?.rangeCount ? sel.getRangeAt(0) : null
         const rect = range?.getBoundingClientRect()
         if (rect) onSlashTrigger(rect, slashMatch[1])
-      } else if (onSlashTrigger && text === "") {
-        // If they backspace completely out of the block, we might want to clear the slash menu
-        // But the composer handles clearing it on backspace via focus loss.
+      } else if (onSlashTrigger) {
+        onSlashClose?.()
       }
 
       let next: typeof mention = null
@@ -167,7 +210,13 @@ export function RichBlockEditor({
       setMention(next)
       prevText.current = text
     },
-    onFocus: () => onFocus?.(),
+    onFocus: ({ editor }) => {
+      lastTextEditor.current = editor
+      onFocus?.()
+    },
+    onDestroy: () => {
+      if (lastTextEditor.current?.isDestroyed) lastTextEditor.current = null
+    },
     editorProps: {
       attributes: {
         class: cn(
@@ -199,10 +248,11 @@ export function RichBlockEditor({
 
   const applyLink = ({ url, text }: { url: string; text?: string }) => {
     if (!editor) return
+    const href = safeUrl(url)
     const { from, to, empty } = editor.state.selection
     const chain = editor.chain().focus()
     if (empty && text) {
-      chain.insertContent(`<a href="${url}">${text}</a>`).run()
+      chain.insertContent(`<a href="${href}">${escHtml(text)}</a>`).run()
     } else if (
       !empty &&
       text &&
@@ -210,12 +260,12 @@ export function RichBlockEditor({
     ) {
       chain
         .deleteRange({ from, to })
-        .insertContent(`<a href="${url}">${text}</a>`)
+        .insertContent(`<a href="${href}">${escHtml(text)}</a>`)
         .run()
     } else if (!empty) {
-      chain.extendMarkRange("link").setLink({ href: url }).run()
+      chain.extendMarkRange("link").setLink({ href }).run()
     } else {
-      chain.insertContent(`<a href="${url}">${url}</a>`).run()
+      chain.insertContent(`<a href="${href}">${escHtml(href)}</a>`).run()
     }
     setLinkOpen(false)
   }
@@ -299,6 +349,18 @@ export function RichBlockEditor({
             aria-label="Strikethrough"
           >
             <Strikethrough className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault()
+              editor.chain().focus().toggleCode().run()
+            }}
+            className={tBtn(editor.isActive("code"))}
+            title="Inline code"
+            aria-label="Inline code"
+          >
+            <Code className="size-3.5" />
           </button>
           <button
             type="button"

@@ -1,15 +1,14 @@
 "use server"
 
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { applyStrike, clearRestriction } from "@/lib/restrictions"
 
 // Asserts the caller has the 'admin' role. Returns a service-role client + caller id.
 // Identity comes from the cookie-aware client (the verified session); the role
-// check and all downstream admin work run on a true service-role client, because
-// createAdminClient forwards the user JWT and so is bound by RLS/table grants —
-// which would hide other users' rows (empty moderation queue) and block writes.
-async function requireAdmin() {
-  const auth = await createAdminClient()
+// check and all downstream admin work run on the service-role client, because
+// RLS/table grants would hide other users' rows and block writes.
+export async function requireAdmin() {
+  const auth = await createClient()
   const { data: authData } = await auth.auth.getUser()
   const userId = authData?.user?.id
   if (!userId) throw new Error("Unauthorized")

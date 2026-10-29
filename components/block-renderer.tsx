@@ -4,6 +4,7 @@ import { Lock } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import DOMPurify from "isomorphic-dompurify"
+import { isVisibleInMode, resolveBlockForMode } from "@/lib/reader-variants"
 import {
   HeadingBlock,
   ParagraphBlock,
@@ -72,6 +73,18 @@ export function sanitize(html: string): string {
   })
 }
 
+// Only allow http(s)/mailto hrefs from user/DB content. React renders `javascript:`
+// (and `data:`) hrefs as-is, so an attacker-supplied URL would execute on click.
+export function safeUrl(u: string | null | undefined): string | undefined {
+  if (!u) return undefined
+  try {
+    const scheme = new URL(u, "https://x.invalid").protocol
+    return scheme === "http:" || scheme === "https:" || scheme === "mailto:" ? u : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Slugify a string for stable in-page anchors. */
 export function slugifyId(s: string): string {
   return (
@@ -108,7 +121,7 @@ export function RichOrText({
       const escaped = hl.text_content.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       const rgx = new RegExp(`(${escaped})`, 'gi')
       const isAnnotation = hl.annotations && hl.annotations.length > 0
-      const colorClass = isAnnotation ? 'bg-green-200/50 dark:bg-green-900/40 border-b-2 border-green-400 dark:border-green-600' : 'bg-amber-200/50 dark:bg-amber-900/40'
+      const colorClass = isAnnotation ? 'bg-success/25 border-b-2 border-success' : 'bg-note/25'
       const mark = `<mark class="${colorClass} text-foreground rounded-sm px-0.5 highlight-marker" data-highlight-id="${hl.id}">${hl.text_content}</mark>`
       
       if (html) html = html.replace(rgx, mark)
@@ -122,7 +135,7 @@ export function RichOrText({
       if (!c.quoted_text) return
       const escaped = c.quoted_text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       const rgx = new RegExp(`(${escaped})`, 'gi')
-      const mark = `<span class="inline-comment-marker bg-purple-200/50 dark:bg-purple-900/40 border-b-2 border-purple-400 dark:border-purple-600 cursor-pointer text-foreground" data-comment-id="${c.id}">${c.quoted_text}</span>`
+      const mark = `<span class="inline-comment-marker bg-info/25 border-b-2 border-info cursor-pointer text-foreground" data-comment-id="${c.id}">${c.quoted_text}</span>`
       
       if (html) html = html.replace(rgx, mark)
       else if (text) text = text.replace(rgx, mark)
@@ -203,16 +216,7 @@ export function ReaderBody({
   inlineComments?: any[]
   onUnlock?: () => void
 }) {
-  const visible = blocks.filter((b) => {
-    if (!b.mode_visibility) return true
-    if (Array.isArray(b.mode_visibility)) {
-      return (b.mode_visibility as string[]).includes(mode)
-    }
-    if (typeof b.mode_visibility === "object") {
-      return (b.mode_visibility as Record<string, boolean>)[mode] !== false
-    }
-    return true
-  })
+  const visible = blocks.filter((b) => isVisibleInMode(b, mode))
   return (
     <HighlightsContext.Provider value={highlights || []}>
       <InlineCommentsContext.Provider value={inlineComments || []}>
@@ -268,13 +272,13 @@ export function ReaderBody({
                   ? "pointer-events-none blur-xs opacity-40 select-none transition-all duration-500" 
                   : ""
             }>
-              <BlockView block={b} />
+              <BlockView block={resolveBlockForMode(b, mode)} />
               {b.sources && b.sources.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-foreground/60 select-none">
                   {b.sources.map((s, idx) => (
                     <a
                       key={idx}
-                      href={s.url}
+                      href={safeUrl(s.url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       title={s.title}
@@ -309,14 +313,7 @@ export function extractHeadings(
   return blocks
     .filter((b) => {
       if (b.type !== "heading") return false
-      if (!b.mode_visibility) return true
-      if (Array.isArray(b.mode_visibility)) {
-        return (b.mode_visibility as string[]).includes(mode)
-      }
-      if (typeof b.mode_visibility === "object") {
-        return (b.mode_visibility as Record<string, boolean>)[mode] !== false
-      }
-      return true
+      return isVisibleInMode(b, mode)
     })
     .map((b) => {
       const t = getText(b.content) || "Section"
@@ -328,16 +325,7 @@ export function estimateReadingMinutes(
   blocks: Block[],
   mode: ReadingMode
 ): number {
-  const visible = blocks.filter((b) => {
-    if (!b.mode_visibility) return true
-    if (Array.isArray(b.mode_visibility)) {
-      return (b.mode_visibility as string[]).includes(mode)
-    }
-    if (typeof b.mode_visibility === "object") {
-      return (b.mode_visibility as Record<string, boolean>)[mode] !== false
-    }
-    return true
-  })
+  const visible = blocks.filter((b) => isVisibleInMode(b, mode))
   const words = visible.reduce((acc, b) => {
     const t = (getText(b.content) || getHtml(b.content) || "").replace(
       /<[^>]+>/g,

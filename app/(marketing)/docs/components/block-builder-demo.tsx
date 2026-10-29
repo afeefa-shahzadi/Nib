@@ -34,7 +34,7 @@ export function BlockBuilderDemo() {
           <div>
             <label
               htmlFor="bb-kind"
-              className="text-xs tracking-[0.18em] text-muted-foreground uppercase"
+              className="text-xs tracking-wider text-muted-foreground uppercase"
             >
               Block type
             </label>
@@ -58,7 +58,7 @@ export function BlockBuilderDemo() {
           <div>
             <label
               htmlFor="bb-text"
-              className="text-xs tracking-[0.18em] text-muted-foreground uppercase"
+              className="text-xs tracking-wider text-muted-foreground uppercase"
             >
               Content
             </label>
@@ -70,13 +70,13 @@ export function BlockBuilderDemo() {
               className="mt-2 w-full rounded-md border border-border bg-background p-3 text-sm focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
             />
             {!text.trim() && (
-              <p className="mt-1 text-xs text-amber-400" role="status">
+              <p className="mt-1 text-xs text-note" role="status">
                 Empty content — the block will render as a placeholder.
               </p>
             )}
           </div>
           <div>
-            <span className="text-xs tracking-[0.18em] text-muted-foreground uppercase">
+            <span className="text-xs tracking-wider text-muted-foreground uppercase">
               Visible in modes
             </span>
             <div className="mt-2 grid grid-cols-5 gap-1.5">
@@ -98,7 +98,7 @@ export function BlockBuilderDemo() {
           </div>
         </div>
         <div className="surface-elevated rounded-xl border border-border/60 p-5">
-          <p className="mb-3 text-xs tracking-[0.18em] text-primary uppercase">
+          <p className="mb-3 text-xs tracking-wider text-primary uppercase">
             Live preview
           </p>
           <div className="space-y-3">
@@ -108,7 +108,7 @@ export function BlockBuilderDemo() {
                 className={`rounded-md border p-3 ${
                   modes[m.id]
                     ? "border-border bg-background/40"
-                    : "border-border/40 opacity-30"
+                    : "border-dashed border-border"
                 }`}
               >
                 <p className="mb-1 text-[10px] tracking-wider text-muted-foreground uppercase">

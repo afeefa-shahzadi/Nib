@@ -10,6 +10,7 @@ import {
   Target, Medal, ExternalLink,
 } from "lucide-react"
 import confetti from "canvas-confetti"
+import { cssColor } from "@/lib/css-color"
 
 
 export default function GamificationPage() {
@@ -32,7 +33,7 @@ export default function GamificationPage() {
       setClaiming(id)
       const res = await claimReward(id, type)
       if (res.success) {
-        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ["#10b981", "#3b82f6", "#f59e0b"] })
+        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ["--success", "--info", "--note"].map(cssColor) })
         // Invalidate so React Query fetches fresh data immediately
         await queryClient.invalidateQueries({ queryKey: ["quest-status"] })
       }
@@ -58,7 +59,7 @@ export default function GamificationPage() {
       {dailyQuests.length > 0 && (
         <section>
           <SectionHeader
-            icon={<Flame className="size-4 text-orange-500" />}
+            icon={<Flame className="size-4 text-warn" />}
             title="Daily Quests"
             subtitle="Resets at midnight UTC"
           />
@@ -90,7 +91,7 @@ export default function GamificationPage() {
   const achievementsPanel = (
     <section>
       <SectionHeader
-        icon={<Medal className="size-4 text-amber-500" />}
+        icon={<Medal className="size-4 text-note" />}
         title="Achievements"
         subtitle="Tiered milestone badges · earn 2× XP"
       />
@@ -107,7 +108,7 @@ export default function GamificationPage() {
   )
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-8">
+    <div className="mx-auto w-full max-w-4xl space-y-6 p-6 md:p-8">
       {/* Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
@@ -117,11 +118,11 @@ export default function GamificationPage() {
           </p>
         </div>
         <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0 w-full sm:w-auto">
-          <div className="flex w-full sm:w-auto items-center gap-3 rounded-xl border border-orange-500/20 bg-orange-500/5 px-4 py-3">
-            <Flame className="size-6 text-orange-500" />
+          <div className="flex w-full sm:w-auto items-center gap-3 rounded-xl border border-warn/20 bg-warn/5 px-4 py-3">
+            <Flame className="size-6 text-warn" />
             <div>
-              <div className="text-xs font-medium text-orange-600/80 uppercase tracking-wider">Streak</div>
-              <div className="font-display text-xl font-bold text-orange-500 leading-none mt-1">
+              <div className="text-xs font-medium text-warn/80 uppercase tracking-wider">Streak</div>
+              <div className="font-display text-xl font-bold text-warn leading-none mt-1">
                 {s.stats.current_streak} days
               </div>
             </div>
@@ -167,10 +168,10 @@ export default function GamificationPage() {
 
       {/* Stats row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Stat icon={<Flame className="size-4 text-orange-500" />} label="Best Streak" value={`${s.stats.longest_streak}d`} />
-        <Stat icon={<Trophy className="size-4 text-amber-500" />} label="Pieces Read" value={`${s.stats.pieces_read}`} />
-        <Stat icon={<Zap className="size-4 text-blue-500" />} label="Pieces Written" value={`${s.stats.pieces_written}`} />
-        <Stat icon={<Sparkles className="size-4 text-emerald-500" />} label="Tips Received" value={`${s.stats.tips_received}`} />
+        <Stat icon={<Flame className="size-4 text-warn" />} label="Best Streak" value={`${s.stats.longest_streak}d`} />
+        <Stat icon={<Trophy className="size-4 text-note" />} label="Pieces Read" value={`${s.stats.pieces_read}`} />
+        <Stat icon={<Zap className="size-4 text-info" />} label="Pieces Written" value={`${s.stats.pieces_written}`} />
+        <Stat icon={<Sparkles className="size-4 text-success" />} label="Tips Received" value={`${s.stats.tips_received}`} />
       </div>
 
       {/* Leaderboard link */}
@@ -264,7 +265,7 @@ function ProgressBar({ current, target, claimed }: { current: number; target: nu
   return (
     <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
       <div
-        className={`h-full transition-all duration-500 ${done ? "bg-emerald-500" : "bg-primary"}`}
+        className={`h-full transition-all duration-500 ${done ? "bg-success" : "bg-primary"}`}
         style={{ width: `${pct}%` }}
       />
     </div>
@@ -274,7 +275,7 @@ function ProgressBar({ current, target, claimed }: { current: number; target: nu
 function ClaimButton({ item, claiming, onClaim, type }: { item: RewardItem; claiming: string | null; onClaim: (id: string, type: "quest" | "achievement") => void; type: "quest" | "achievement" }) {
   if (item.is_claimed) {
     return (
-      <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-emerald-500/10 px-2.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+      <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-success/10 px-2.5 text-xs font-medium text-success">
         <Check className="size-3.5" /> Claimed
       </span>
     )
@@ -299,7 +300,7 @@ function ClaimButton({ item, claiming, onClaim, type }: { item: RewardItem; clai
 
 function QuestCard({ item, claiming, onClaim }: { item: RewardItem; claiming: string | null; onClaim: (id: string, type: "quest" | "achievement") => void }) {
   return (
-    <li className={`surface overflow-hidden rounded-xl border p-4 shadow-sm transition-all ${item.is_claimed ? "border-emerald-500/20 bg-emerald-500/5 opacity-75" : "border-border/50 hover:border-border"}`}>
+    <li className={`surface overflow-hidden rounded-xl border p-4 shadow-sm transition-all ${item.is_claimed ? "border-success/20 bg-success/5 opacity-75" : "border-border/50 hover:border-border"}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold leading-snug">{item.title}</h3>
@@ -314,17 +315,17 @@ function QuestCard({ item, claiming, onClaim }: { item: RewardItem; claiming: st
 }
 
 const TIER_STYLES: Record<string, string> = {
-  diamond: "bg-sky-500/10 text-sky-400",
-  platinum: "bg-indigo-500/10 text-indigo-400",
-  gold: "bg-amber-500/10 text-amber-500",
-  silver: "bg-slate-300/20 text-slate-400",
-  bronze: "bg-orange-700/10 text-orange-600",
+  diamond: "border border-primary/40 bg-primary/10 text-primary",
+  platinum: "border border-info/40 bg-info/10 text-info",
+  gold: "bg-note/10 text-note",
+  silver: "border border-border bg-muted text-foreground/70",
+  bronze: "bg-warn/10 text-warn",
 }
 
 function AchievementCard({ item, claiming, onClaim }: { item: RewardItem; claiming: string | null; onClaim: (id: string, type: "quest" | "achievement") => void }) {
   const tierStyle = item.tier ? (TIER_STYLES[item.tier] ?? "bg-muted text-muted-foreground") : ""
   return (
-    <li className={`surface overflow-hidden rounded-xl border p-4 shadow-sm transition-all ${item.is_claimed ? "border-amber-500/20 bg-amber-500/5 opacity-75" : "border-border/50 hover:border-border"}`}>
+    <li className={`surface overflow-hidden rounded-xl border p-4 shadow-sm transition-all ${item.is_claimed ? "border-note/20 bg-note/5 opacity-75" : "border-border/50 hover:border-border"}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
@@ -336,7 +337,7 @@ function AchievementCard({ item, claiming, onClaim }: { item: RewardItem; claimi
             )}
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{item.description}</p>
-          <p className="mt-2 text-xs font-medium text-amber-500">+{item.reward_xp} XP</p>
+          <p className="mt-2 text-xs font-medium text-note">+{item.reward_xp} XP</p>
         </div>
         <ClaimButton item={item} claiming={claiming} onClaim={onClaim} type="achievement" />
       </div>

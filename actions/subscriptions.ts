@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { CurrencyCode } from "@/lib/currency"
 import { getServerLocalAmount } from "@/lib/currency-server"
+import { isLaunchFree, type Plan } from "@/lib/plan"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
 
@@ -65,7 +66,7 @@ const STUDIO_PRICE_PAISE = 49_900
 
 export async function createStudioSubscription(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -79,8 +80,9 @@ export async function createStudioSubscription(args: { data?: any } = {}) {
     data: { currency: CurrencyCode }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
     const planId = await ensurePlan(
-      "Mycelium Studio",
+      "Nib Studio",
       STUDIO_PRICE_PAISE,
       data.currency || "INR"
     )
@@ -121,7 +123,7 @@ export async function createStudioSubscription(args: { data?: any } = {}) {
 
 export async function cancelStudioSubscription() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -147,7 +149,7 @@ export async function cancelStudioSubscription() {
 
 export async function cancelReaderSubscription() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -176,7 +178,7 @@ const READER_PRICE_PAISE = 19_900
 
 export async function createReaderPassSubscription(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -190,8 +192,9 @@ export async function createReaderPassSubscription(args: { data?: any } = {}) {
     data: { currency: CurrencyCode }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
     const planId = await ensurePlan(
-      "Mycelium Reader Pass",
+      "Nib Reader Pass",
       READER_PRICE_PAISE,
       data.currency || "INR"
     )
@@ -233,7 +236,7 @@ const ORG_SEAT_PRICE_PAISE = 39_900
 
 export async function createOrgSubscription(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -258,7 +261,7 @@ export async function createOrgSubscription(args: { data?: any } = {}) {
     }
 
     const planId = await ensurePlan(
-      "Mycelium Org Seat",
+      "Nib Org Seat",
       ORG_SEAT_PRICE_PAISE,
       data.currency || "INR"
     )
@@ -301,7 +304,7 @@ export async function createOrgSubscription(args: { data?: any } = {}) {
 // ============== Plan lookup ==============
 export async function getMyPlan() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -309,17 +312,12 @@ export async function getMyPlan() {
   }
 
   const __handler = async ({ context }: { context: ActionContext }) => {
+    if (isLaunchFree())
+      return { plan: "org" as Plan, subscription: null as any, launchFree: true }
     const { data: profile } = await supabaseAdmin
       .from("profiles")
       .select("plan, studio_credit_until")
       .eq("id", context.userId!)
-      .maybeSingle()
-    const { data: sub } = await supabaseAdmin
-      .from("studio_subscriptions")
-      .select("status, current_period_end")
-      .eq("user_id", context.userId!)
-      .order("created_at", { ascending: false })
-      .limit(1)
       .maybeSingle()
     const { data: readerSub } = await supabaseAdmin
       .from("reader_subscriptions")
@@ -329,22 +327,18 @@ export async function getMyPlan() {
       .limit(1)
       .maybeSingle()
 
-    // Studio access can come from a Razorpay sub OR earnings-funded credit
-    // (studio_credit_until). Honour live credit; lazily downgrade a stale
-    // 'studio' profile whose credit lapsed and has no active Razorpay sub —
-    // this read-time check replaces a cron.
+    // Studio access is earnings-funded: it comes from studio_credit_until.
+    // Honour live credit; lazily downgrade a stale 'studio' profile whose
+    // credit has lapsed — this read-time check replaces a cron.
     const nowIso = new Date().toISOString()
     const creditUntil = profile?.studio_credit_until as string | null
     const hasCredit = !!creditUntil && creditUntil > nowIso
-    const hasRazorpayStudio = ["active", "authenticated"].includes(
-      sub?.status ?? ""
-    )
     let plan =
       (profile?.plan as "free" | "studio" | "org" | "reader") ?? "free"
     if (plan !== "org") {
       if (hasCredit) {
         plan = "studio"
-      } else if (plan === "studio" && !hasRazorpayStudio) {
+      } else if (plan === "studio") {
         plan = "free"
         await supabaseAdmin
           .from("profiles")
@@ -354,13 +348,12 @@ export async function getMyPlan() {
     }
 
     return {
-      plan,
-      subscription:
-        sub ??
-        readerSub ??
+      plan: plan as Plan,
+      subscription: (readerSub ??
         (hasCredit
           ? { status: "credit", current_period_end: creditUntil }
-          : null),
+          : null)) as any,
+      launchFree: false,
     }
   }
   return await __handler({ context })

@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import {
   useCurrency,
   formatPaiseMarket,
-  IP_PER_RUPEE,
   PAYOUT_MIN_INR,
 } from "@/lib/currency"
 import {
@@ -19,13 +18,17 @@ import {
   TrendingUp,
 } from "lucide-react"
 import { LeaderboardRankCard } from "@/components/leaderboard-rank-card"
+import { FlairShop } from "@/components/flair-shop"
 import Link from "next/link"
+import { LaunchPaymentsNotice } from "@/components/launch-payments-notice"
+import { useMyPlan } from "@/hooks/use-my-plan"
 import { formatCompactNumber } from "@/lib/utils"
 
 type EData = Awaited<ReturnType<typeof getMyEarnings>>
 
 export default function MyEarnings() {
   const { code } = useCurrency()
+  const { launchFree } = useMyPlan()
   const fetchE = getMyEarnings
   const [data, setData] = useState<EData | null>(null)
   const [impact, setImpact] = useState<Awaited<
@@ -96,11 +99,10 @@ export default function MyEarnings() {
       </div>
     )
 
-  const pointsAsRupees = Math.floor(data.points / IP_PER_RUPEE)
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <main className="container-wide max-w-5xl flex-1 py-10 md:py-16">
+      <main className="container-wide max-w-5xl flex-1 pt-16 pb-10 md:pt-24 md:pb-16">
         <header className="mb-8">
           <p className="text-xs tracking-[0.22em] text-primary uppercase">
             My monetization
@@ -112,12 +114,10 @@ export default function MyEarnings() {
             Cash comes from tips and sales — payouts start at{" "}
             <strong className="text-foreground">₹{PAYOUT_MIN_INR}</strong>.
             Insight Points are a separate reward for reading and contributing:
-            spend them on perks, not withdrawable to cash.{" "}
-            <strong className="text-foreground">
-              {IP_PER_RUPEE} Insight Points = ₹1 in reward value.
-            </strong>
+            they are not currency and never convert to cash.
           </p>
         </header>
+        <LaunchPaymentsNotice className="mb-8" />
 
         <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat
@@ -140,7 +140,7 @@ export default function MyEarnings() {
             icon={<Sparkles className="size-4" />}
             label="Insight Points"
             value={formatCompactNumber(data.points)}
-            sub={`~${formatPaiseMarket(pointsAsRupees * 100, code)} reward · not withdrawable`}
+            sub="Status points · not currency"
           />
           <Stat
             icon={<Flame className="size-4" />}
@@ -172,26 +172,36 @@ export default function MyEarnings() {
           <LeaderboardRankCard audience="reader" />
         </section>
 
+        <FlairShop />
+
         <section className="surface mt-10 rounded-md p-5">
           <h2 className="mb-2 font-display text-lg">Payouts</h2>
-          <p className="mb-4 text-sm text-muted-foreground">
-            Cash out via Razorpay once you&apos;ve earned{" "}
-            <strong className="text-foreground">₹{PAYOUT_MIN_INR}</strong>. This
-            floor prevents processing fees from eating your earnings.
-          </p>
-          <Button
-            asChild
-            size="sm"
-            variant={
-              data.available >= PAYOUT_MIN_INR * 100 ? "default" : "outline"
-            }
-          >
-            <Link href="/studio/earnings">
-              {data.available >= PAYOUT_MIN_INR * 100
-                ? "Request payout"
-                : "Open earnings dashboard"}
-            </Link>
-          </Button>
+          {launchFree ? (
+            <p className="text-sm text-muted-foreground">
+              Payouts open after launch. Your earnings keep accruing until then.
+            </p>
+          ) : (
+            <>
+              <p className="mb-4 text-sm text-muted-foreground">
+                Cash out via Razorpay once you&apos;ve earned{" "}
+                <strong className="text-foreground">₹{PAYOUT_MIN_INR}</strong>. This
+                floor prevents processing fees from eating your earnings.
+              </p>
+              <Button
+                asChild
+                size="sm"
+                variant={
+                  data.available >= PAYOUT_MIN_INR * 100 ? "default" : "outline"
+                }
+              >
+                <Link href="/studio/earnings">
+                  {data.available >= PAYOUT_MIN_INR * 100
+                    ? "Request payout"
+                    : "Open earnings dashboard"}
+                </Link>
+              </Button>
+            </>
+          )}
         </section>
 
         {impact && impact.periodEnd && impact.splits.length > 0 && (

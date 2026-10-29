@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { generateText, embed, type ModelMessage } from "ai"
 import { createOpenAI } from "@ai-sdk/openai"
 import { createAnthropic } from "@ai-sdk/anthropic"
@@ -9,13 +9,30 @@ import { createMistral } from "@ai-sdk/mistral"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import {
   aiDailyTokenLimit,
+  aiPlanForLimit,
   AI_TOKEN_WINDOW_SECONDS,
   AI_MAX_OUTPUT_TOKENS,
   AI_MAX_INPUT_CHARS,
 } from "@/lib/ai-limits"
 import { decryptSecret } from "@/lib/crypto"
+import { ollamaAvailable, OLLAMA_LOCAL_ONLY } from "@/lib/ai-providers"
 
 const DEFAULT_MODEL = "mistral-small-latest"
+
+// byok_api_key is sensitive and service-role-only under the profiles column
+// grants; reading it via the cookie client runs as `authenticated` and is
+// grant-denied, silently disabling BYOK for everyone. The caller verifies
+// identity via the cookie session, then this reads with the true service role
+// scoped to that id.
+async function getByokProfile(userId: string) {
+  const db = await createServiceRoleClient()
+  const { data } = await db
+    .from("profiles")
+    .select("byok_api_key, byok_provider, byok_model, plan")
+    .eq("id", userId)
+    .maybeSingle()
+  return data
+}
 
 async function callAI(
   messages: { role: string; content: string }[],
@@ -27,6 +44,7 @@ async function callAI(
   }
 ) {
   const provider = options?.provider || "mistral"
+  if (provider === "ollama" && !ollamaAvailable()) throw new Error(OLLAMA_LOCAL_ONLY)
   const modelName = options?.model || ""
   const key = options?.apiKey || process.env.MISTRAL_API_KEY
 
@@ -94,20 +112,21 @@ async function callAI(
     if (typeof text !== "string") throw new Error("AI returned no content")
     return { text: text.trim(), tokens: usage.totalTokens }
   } catch (error) {
-    if (error && typeof error === "object") {
-      const status =
-        (error as Record<string, unknown>).statusCode ||
-        (error as Record<string, unknown>).status
-      if (status === 429) {
-        throw new Error("AI rate limit hit. Try again in a minute.")
-      }
-      if (status === 402) {
-        throw new Error(
-          "AI credits exhausted. Add credits in Settings → Workspace → Usage."
-        )
-      }
+    // After its retries give up the AI SDK throws a RetryError; the provider's
+    // HTTP status is on lastError. Raw SDK messages ("Failed after 3
+    // attempts…", provider URLs) reached reader toasts verbatim.
+    const e = ((error as { lastError?: unknown })?.lastError ?? error) as Record<string, unknown>
+    const status = e?.statusCode || e?.status
+    if (status === 429) {
+      throw new Error("AI rate limit hit. Try again in a minute.")
     }
-    throw error
+    if (status === 402) {
+      throw new Error(
+        "AI credits exhausted. Add credits in Settings → Workspace → Usage."
+      )
+    }
+    console.error("[server] AI request failed", error)
+    throw new Error("The AI service didn't respond. Please try again in a moment.")
   }
 }
 
@@ -131,18 +150,14 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const {
     data: { user },
-  } = await supabaseAdmin.auth.getUser()
+  } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("byok_api_key, byok_provider, byok_model, plan")
-    .eq("id", user.id)
-    .single()
+  const profile = await getByokProfile(user.id)
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
-  const aiLimit = aiDailyTokenLimit(profile?.plan)
+  const aiLimit = aiDailyTokenLimit(aiPlanForLimit(profile?.plan))
 
   if (!apiKey && provider !== "ollama") {
     if (aiLimit <= 0)
@@ -177,7 +192,7 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
         {
           role: "system",
           content:
-            "You are Mycelium's advanced editorial intelligence. Your task is to rewrite a single content block to match the specified reading mode instructions. Output ONLY the rewritten block content. Do not include introductory text, explanations, markdown code blocks, metadata, or commentary.",
+            "You are Nib's advanced editorial intelligence. Your task is to rewrite a single content block to match the specified reading mode instructions. Output ONLY the rewritten block content. Do not include introductory text, explanations, markdown code blocks, metadata, or commentary.",
         },
         {
           role: "user",
@@ -242,21 +257,16 @@ export async function generateModeVariant(_args: { data?: any } = {}) {
 }
 
 export async function suggestPieceMeta(_args: { data?: any } = {}) {
-  const supabaseAdmin = await createAdminClient()
   const {
     data: { user },
-  } = await supabaseAdmin.auth.getUser()
+  } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("byok_api_key, byok_provider, byok_model, plan")
-    .eq("id", user.id)
-    .single()
+  const profile = await getByokProfile(user.id)
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
-  const aiLimit = aiDailyTokenLimit(profile?.plan)
+  const aiLimit = aiDailyTokenLimit(aiPlanForLimit(profile?.plan))
 
   if (!apiKey && provider !== "ollama") {
     if (aiLimit <= 0)
@@ -337,21 +347,16 @@ export async function suggestPieceMeta(_args: { data?: any } = {}) {
 }
 
 export async function suggestCounterThesis(_args: { data?: any } = {}) {
-  const supabaseAdmin = await createAdminClient()
   const {
     data: { user },
-  } = await supabaseAdmin.auth.getUser()
+  } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("byok_api_key, byok_provider, byok_model, plan")
-    .eq("id", user.id)
-    .single()
+  const profile = await getByokProfile(user.id)
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
   const provider = profile?.byok_provider
   const model = profile?.byok_model
-  const aiLimit = aiDailyTokenLimit(profile?.plan)
+  const aiLimit = aiDailyTokenLimit(aiPlanForLimit(profile?.plan))
 
   if (!apiKey && provider !== "ollama") {
     if (aiLimit <= 0)
@@ -417,7 +422,7 @@ export async function suggestCounterThesis(_args: { data?: any } = {}) {
 
 export async function calculateGraphCentrality(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: { user } } = await supabaseAdmin.auth.getUser()
+  const { data: { user } } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   const __handler = async ({ data }: { data: { pieceId: string, blocksText: string } }) => {
@@ -452,7 +457,7 @@ export async function calculateGraphCentrality(_args: { data?: any } = {}) {
 
 export async function suggestAutoLinks(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: { user } } = await supabaseAdmin.auth.getUser()
+  const { data: { user } } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   const __handler = async ({ data }: { data: { pieceId: string, blocksText: string } }) => {
@@ -489,12 +494,14 @@ export async function suggestAutoLinks(_args: { data?: any } = {}) {
         for (const b of blocks) {
           // Exclude blocks from the current piece
           if (b.content_object_id !== data.pieceId) {
-            const { data: piece } = await supabaseAdmin.from("content_objects").select("slug").eq("id", b.content_object_id).eq("status", "published").eq("visibility", "public").maybeSingle()
+            const { data: piece } = await supabaseAdmin.from("content_objects").select("slug, profiles(handle)").eq("id", b.content_object_id).eq("status", "published").eq("visibility", "public").maybeSingle()
             if (piece) {
+              const prof = Array.isArray(piece.profiles) ? piece.profiles[0] : piece.profiles
               results.push({
                 sourceText: claim,
                 targetPieceId: b.content_object_id,
                 targetSlug: piece.slug,
+                targetHandle: (prof as { handle?: string } | null)?.handle ?? null,
                 confidence: b.similarity || 0.8
               })
               break
@@ -510,7 +517,7 @@ export async function suggestAutoLinks(_args: { data?: any } = {}) {
 
 export async function suggestBundleCuration(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: { user } } = await supabaseAdmin.auth.getUser()
+  const { data: { user } } = await (await createClient()).auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
   const __handler = async ({ data }: { data: { topic: string } }) => {

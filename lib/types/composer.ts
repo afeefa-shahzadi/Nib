@@ -86,6 +86,8 @@ export interface BlockDraft {
   content: {
     text: string
     html?: string
+    // heading level (2 or 3); default 2
+    level?: number
     // citation
     source?: string
     url?: string
@@ -241,6 +243,7 @@ export function decodeBlock(row: {
     content: {
       text: typeof c.text === "string" ? c.text : "",
       html: typeof c.html === "string" ? c.html : "",
+      level: typeof c.level === "number" ? c.level : undefined,
       source: typeof c.source === "string" ? c.source : undefined,
       url: typeof c.url === "string" ? c.url : undefined,
       label: typeof c.label === "string" ? c.label : undefined,
@@ -339,8 +342,8 @@ export const KIND_META: Record<
   mermaid: { label: "Mermaid", hint: "Flowchart / diagram", icon: "⎈" },
   flowchart: { label: "Flowchart", hint: "Interactive node graph", icon: "⎈" },
   exercise: { label: "Exercise", hint: "Prompt + reveal", icon: "✎" },
-  audio_note: { label: "Audio", hint: "Voice / scene note", icon: "♪" },
-  embed: { label: "Embed", hint: "URL iframe / tweet / video", icon: "⊡" },
+  audio_note: { label: "Audio / Video", hint: "Audio or video clip", icon: "♪" },
+  embed: { label: "Embed", hint: "YouTube, Loom, Vimeo, or any URL", icon: "⊡" },
   thesis: { label: "Thesis", hint: "Core claim", icon: "◆" },
   evidence: { label: "Evidence", hint: "Supporting fact", icon: "✓" },
   counter: { label: "Counter", hint: "Strongest objection", icon: "↻" },

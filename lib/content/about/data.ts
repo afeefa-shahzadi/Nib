@@ -2,7 +2,7 @@ export const PRINCIPLES = [
   {
     n: "01",
     t: "A piece of knowledge is not a page.",
-    b: "It's a structure — claims, evidence, scaffolding, counter-arguments. Every layer of Mycelium respects that structure.",
+    b: "It's a structure — claims, evidence, scaffolding, counter-arguments. Every layer of Nib respects that structure.",
   },
   {
     n: "02",

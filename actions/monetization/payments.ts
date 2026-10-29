@@ -2,7 +2,6 @@
 import { createHmac, timingSafeEqual } from "crypto"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
-import { tickQuest } from "@/lib/quests.server"
 import { assertMonetizable } from "@/lib/nsfw"
 import { assertNotRestricted } from "@/lib/restrictions"
 import { alertOps } from "@/lib/alerts"
@@ -41,140 +40,6 @@ async function rz(path: string, init: RequestInit = {}) {
   return body
 }
 
-// ============== BOOSTS ==============
-export async function createBoostOrder(args: { data?: unknown } = {}) {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
-  const context: ActionContext = {
-    user: _auth?.user,
-    userId: _auth?.user?.id,
-    supabase: supabaseAdmin,
-  }
-
-  const __handler = async ({
-    data,
-    context,
-  }: {
-    data: {
-      contentObjectId: string
-      amountPaise: number
-      durationHours: number
-    }
-    context: ActionContext
-  }) => {
-    const { userId } = context
-    const { data: piece } = await supabaseAdmin
-      .from("content_objects")
-      .select("author_id, status")
-      .eq("id", data.contentObjectId)
-      .single()
-    if (!piece) throw new Error("Piece not found")
-    if (piece.author_id !== userId) throw new Error("Only the author can boost")
-    if (piece.status !== "published") throw new Error("Publish before boosting")
-    await assertMonetizable(supabaseAdmin, data.contentObjectId)
-
-    const order = (await rz("/orders", {
-      method: "POST",
-      body: JSON.stringify({
-        amount: data.amountPaise,
-        currency: "INR",
-        notes: { kind: "boost", userId, contentObjectId: data.contentObjectId },
-      }),
-    })) as { id: string; amount: number; currency: string }
-
-    const annotatorPool = Math.floor(data.amountPaise * 0.3)
-    const { error } = await supabaseAdmin.from("boosts").insert({
-      author_id: userId,
-      content_object_id: data.contentObjectId,
-      amount_paise: data.amountPaise,
-      duration_hours: data.durationHours,
-      annotator_pool_paise: annotatorPool,
-      razorpay_order_id: order.id,
-      status: "created",
-    })
-    if (error) {
-      console.error("[boost]", error)
-      throw new Error("Could not create boost")
-    }
-
-    return {
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency,
-      keyId: process.env.RAZORPAY_KEY_ID!,
-    }
-  }
-  return await __handler({
-    data: args?.data as {
-      contentObjectId: string
-      amountPaise: number
-      durationHours: number
-    },
-    context,
-  })
-}
-
-export async function verifyBoostPayment(args: { data?: unknown } = {}) {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
-  const context: ActionContext = {
-    user: _auth?.user,
-    userId: _auth?.user?.id,
-    supabase: supabaseAdmin,
-  }
-
-  const __handler = async ({
-    data,
-    context,
-  }: {
-    data: {
-      razorpay_order_id: string
-      razorpay_payment_id: string
-      razorpay_signature: string
-    }
-    context: ActionContext
-  }) => {
-    const expected = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
-      .update(`${data.razorpay_order_id}|${data.razorpay_payment_id}`)
-      .digest("hex")
-    const a = Buffer.from(expected)
-    const b = Buffer.from(data.razorpay_signature)
-    if (a.length !== b.length || !timingSafeEqual(a, b))
-      throw new Error("Invalid signature")
-
-    const { data: boost } = await supabaseAdmin
-      .from("boosts")
-      .select("*")
-      .eq("razorpay_order_id", data.razorpay_order_id)
-      .single()
-    if (!boost || boost.author_id !== context.userId)
-      throw new Error("Boost not found")
-
-    const starts = new Date()
-    const ends = new Date(starts.getTime() + boost.duration_hours * 3600_000)
-    const { error } = await supabaseAdmin
-      .from("boosts")
-      .update({
-        razorpay_payment_id: data.razorpay_payment_id,
-        status: "active",
-        starts_at: starts.toISOString(),
-        ends_at: ends.toISOString(),
-      })
-      .eq("id", boost.id)
-    if (error) throw new Error("Activation failed")
-    await tickQuest(context.userId!, "boost_1")
-    return { success: true, endsAt: ends.toISOString() }
-  }
-  return await __handler({
-    data: args?.data as {
-      razorpay_order_id: string
-      razorpay_payment_id: string
-      razorpay_signature: string
-    },
-    context,
-  })
-}
-
 export async function listActiveBoosts() {
   const supabaseAdmin = await createAdminClient()
 
@@ -210,7 +75,7 @@ export async function listActiveBoosts() {
 // ============== SPONSORSHIPS ==============
 export async function togglePieceMonetization(args: { data?: unknown } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -258,7 +123,6 @@ export async function togglePieceMonetization(args: { data?: unknown } = {}) {
 
 export async function getActiveSponsorships(args: { data?: unknown } = {}) {
   const supabaseAdmin = await createAdminClient()
-  await supabaseAdmin.auth.getUser()
 
   const __handler = async ({ data }: { data: { contentObjectId: string } }) => {
     const now = new Date().toISOString()
@@ -459,7 +323,7 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
 
 export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -562,7 +426,7 @@ export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
 // ============== EARNINGS + PAYOUTS ==============
 export async function getMyEarnings() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -615,7 +479,7 @@ export async function getMyEarnings() {
 
 export async function requestPayout(args: { data?: unknown } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -626,25 +490,50 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     data,
     context,
   }: {
-    data: { amountPaise: number; destination?: string }
+    data: { amountPaise: number; destination?: string; payout_method_id?: string }
     context: ActionContext
   }) => {
     if (!context.userId) throw new Error("Unauthorized")
     const rl = await checkRateLimit("payout_request", context.userId, 20, 3600)
     if (!rl.ok) throw new Error("Too many payout attempts. Please wait.")
     // Reputation gate: a restricted creator can't withdraw while penalized.
-    await assertNotRestricted(supabaseAdmin, context.userId!, "payout")
+    // restricted_until is service-role-only (a user client reads null and the
+    // gate opens); supabaseAdmin is the service role.
+    await assertNotRestricted(
+      supabaseAdmin,
+      context.userId!,
+      "payout"
+    )
     const { availablePaise, hasOpenRequest } =
       await computeWithdrawableBalancePaise(supabaseAdmin, context.userId!)
     if (!Number.isInteger(data.amountPaise) || data.amountPaise < MIN_PAYOUT_PAISE)
       throw new Error(`Minimum payout is ₹${MIN_PAYOUT_PAISE / 100}`)
     if (data.amountPaise > availablePaise)
       throw new Error(`Only ₹${(availablePaise / 100).toFixed(0)} available`)
-    // Where to send the money. Payouts are settled manually (out-of-band) by an
-    // admin, so this is free text (UPI id or bank details) the admin reads — no
-    // structured beneficiary until disbursement is automated.
-    const destination =
+    // Where to send the money. A structured payout method (bank/UPI) drives
+    // automated RazorpayX disbursement; the free-text destination remains for
+    // the manual/legacy path. The derived destination string is what the admin
+    // and emails display either way.
+    let destination =
       typeof data.destination === "string" ? data.destination.trim() : ""
+    let payoutMethodId: string | null = null
+    if (data.payout_method_id) {
+      const svc = supabaseAdmin
+      const { data: method } = await svc
+        .from("payout_methods")
+        .select("id, user_id, method_type, account_name, ifsc, vpa, pan")
+        .eq("id", data.payout_method_id)
+        .maybeSingle()
+      if (!method || method.user_id !== context.userId)
+        throw new Error("Payout method not found.")
+      if (!method.pan)
+        throw new Error("Add your PAN to this payout method before withdrawing.")
+      payoutMethodId = method.id
+      destination =
+        method.method_type === "vpa"
+          ? `UPI ${method.vpa}`
+          : `${method.account_name} (${method.ifsc})`
+    }
     if (!destination)
       throw new Error("Add a UPI ID or bank account to receive the payout.")
     // One open payout at a time. This app-level check is racy on its own; the
@@ -656,6 +545,7 @@ export async function requestPayout(args: { data?: unknown } = {}) {
       user_id: context.userId!,
       amount_paise: data.amountPaise,
       destination,
+      payout_method_id: payoutMethodId,
       status: "requested",
     })
     if (error) {
@@ -667,7 +557,11 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     return { success: true }
   }
   return await __handler({
-    data: args?.data as { amountPaise: number; destination?: string },
+    data: args?.data as {
+      amountPaise: number
+      destination?: string
+      payout_method_id?: string
+    },
     context,
   })
 }
@@ -720,6 +614,12 @@ export async function settlePaidPurchase(
       kind: paid.kind ?? "purchase",
     },
   })
+  // Lifetime tips_received counter (feeds the "Valued Creator" ladder). This
+  // settlement path is gated to run exactly once per tip, so no double-count.
+  if (paid.kind === "tip") {
+    const { bumpUserStat } = await import("@/lib/quests.server")
+    await bumpUserStat(paid.author_id, "tips_received")
+  }
   return true
 }
 
@@ -912,7 +812,7 @@ export async function calculateAuthorNetPaise(
 const STUDIO_MONTH_PAISE = 49_900
 export async function redeemStudioFromEarnings() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

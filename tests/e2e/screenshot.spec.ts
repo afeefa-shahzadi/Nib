@@ -1,4 +1,5 @@
 import { test } from "@playwright/test"
+import { fillLogin } from "./helpers"
 import * as fs from "fs"
 import * as path from "path"
 
@@ -32,21 +33,7 @@ test.describe("Mycelium Studio Visual Screenshot Runner", () => {
     await page.goto("/login")
     await page.waitForTimeout(2000)
 
-    // Try clicking author tab
-    try {
-      const authorTab = page.locator('text="I\'m an author"')
-      if (await authorTab.isVisible({ timeout: 3000 })) {
-        await authorTab.click()
-      }
-    } catch {
-      // tab might not exist
-    }
-
-    await page.fill("#email", "visual_creator@example.com")
-    await page.fill("#password", "password123")
-
-    console.log("Submitting creator login form...")
-    await page.click('button[type="submit"]')
+    await fillLogin(page, "creator@demo.test", "Passw0rd!demo")
 
     // Wait for redirect to studio
     await page.waitForURL("**/studio", { timeout: 20000 })
@@ -104,24 +91,10 @@ test.describe("Mycelium Studio Visual Screenshot Runner", () => {
     await page.goto("/login")
     await page.waitForTimeout(2000)
 
-    // Try clicking reader tab
-    try {
-      const readerTab = page.locator('text="I\'m a reader"')
-      if (await readerTab.isVisible({ timeout: 3000 })) {
-        await readerTab.click()
-      }
-    } catch {
-      // tab might not exist
-    }
-
-    await page.fill("#email", "visual_reader@example.com")
-    await page.fill("#password", "password123")
-
-    console.log("Submitting reader login form...")
-    await page.click('button[type="submit"]')
+    await fillLogin(page, "reader@demo.test", "Passw0rd!demo")
 
     // Wait for redirect (reader goes to feed)
-    await page.waitForURL("**/feed", { timeout: 20000 })
+    await page.waitForURL(/\/(feed|studio)/, { timeout: 20000 }) // fillLogin picks the author tab, which lands on /studio
     await page.waitForTimeout(2000)
     console.log("Reader login successful, navigating pages...")
 

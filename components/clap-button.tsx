@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useRef, useState } from "react"
 import { Hand } from "lucide-react"
 import { getMyClaps, getPieceClapStats, setMyClaps } from "@/actions/claps"
 import { cn, formatCompactNumber } from "@/lib/utils"
@@ -9,41 +9,40 @@ interface Props {
   pieceId: string
   authed: boolean
   onSignInRequired?: () => void
+  /** Compact row button; extra button props (e.g. from a menu item's asChild) are spread onto it. */
   inline?: boolean
   disabled?: boolean
 }
 
-export function ClapButton({
-  pieceId,
-  authed,
-  onSignInRequired,
-  inline,
-  disabled,
-}: Props) {
+type ButtonProps = Omit<React.ComponentPropsWithRef<"button">, keyof Props>
+
+type ProviderProps = Pick<Props, "pieceId" | "authed" | "onSignInRequired">
+
+// One piece's clap state + persistence. Every ClapButton under a ClapProvider shares it,
+// so the bar and the aside Applause card always show the same numbers.
+function useClapState({ pieceId, authed, onSignInRequired }: ProviderProps) {
   const [total, setTotal] = useState(0)
   const [supporters, setSupporters] = useState(0)
   const [mine, setMine] = useState(0)
   const [pulse, setPulse] = useState(0)
-  const [holding, setHolding] = useState(false)
-  const getStats = getPieceClapStats
-  const getMine = getMyClaps
-  const save = setMyClaps
   const saveRef = useRef<NodeJS.Timeout | null>(null)
-  const holdRef = useRef<NodeJS.Timeout | null>(null)
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
   const lastSaved = useRef(0)
-  // Ref mirrors `mine` for synchronous reads inside interval callbacks
+  // Refs for synchronous reads in timers/cleanup (never stale)
   const mineRef = useRef(0)
+  const pieceIdRef = useRef(pieceId)
+  useEffect(() => {
+    pieceIdRef.current = pieceId
+  }, [pieceId])
 
   useEffect(() => {
-    getStats({ data: { piece_id: pieceId } })
+    getPieceClapStats({ data: { piece_id: pieceId } })
       .then((s) => {
         setTotal(s.total)
         setSupporters(s.supporters)
       })
       .catch(() => {})
     if (authed) {
-      getMine({ data: { piece_id: pieceId } })
+      getMyClaps({ data: { piece_id: pieceId } })
         .then((r) => {
           setMine(r.count)
           mineRef.current = r.count
@@ -51,27 +50,38 @@ export function ClapButton({
         })
         .catch(() => {})
     } else {
-      // setMine(0)
       mineRef.current = 0
       lastSaved.current = 0
     }
-  }, [pieceId, authed, getStats, getMine])
+  }, [pieceId, authed])
+
+  const saveNow = async (n: number) => {
+    if (n === lastSaved.current) return
+    try {
+      await setMyClaps({ data: { piece_id: pieceIdRef.current, count: n } })
+      lastSaved.current = n
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
 
   const persist = (n: number) => {
     if (saveRef.current) clearTimeout(saveRef.current)
-    saveRef.current = setTimeout(async () => {
-      if (n === lastSaved.current) return
-      try {
-        await save({ data: { piece_id: pieceId, count: n } })
-        lastSaved.current = n
-      } catch (e) {
-        toast.error((e as Error).message)
-      }
+    saveRef.current = setTimeout(() => {
+      saveRef.current = null
+      void saveNow(n)
     }, 450)
   }
 
+  // Save a debounced clap now (unmount, blur) instead of dropping it; failures toast like the normal path.
+  const flushPending = () => {
+    if (!saveRef.current) return
+    clearTimeout(saveRef.current)
+    saveRef.current = null
+    void saveNow(mineRef.current)
+  }
+
   const bump = () => {
-    if (disabled) return
     if (!authed) {
       onSignInRequired?.()
       return
@@ -87,6 +97,46 @@ export function ClapButton({
     if (current === 0) setSupporters((s) => s + 1)
     setPulse((p) => p + 1)
     persist(next)
+  }
+
+  const flushRef = useRef(flushPending)
+  useEffect(() => {
+    flushRef.current = flushPending
+  })
+  useEffect(() => () => flushRef.current(), [])
+
+  return { total, supporters, mine, pulse, authed, bump, flushPending }
+}
+
+type ClapState = ReturnType<typeof useClapState>
+const ClapContext = createContext<ClapState | null>(null)
+
+export function ClapProvider({ children, ...props }: ProviderProps & { children: React.ReactNode }) {
+  return <ClapContext.Provider value={useClapState(props)}>{children}</ClapContext.Provider>
+}
+
+export function ClapButton({ pieceId, authed, onSignInRequired, ...rest }: Props & ButtonProps) {
+  const shared = useContext(ClapContext)
+  if (shared) return <ClapView state={shared} {...rest} />
+  return (
+    <ClapProvider pieceId={pieceId} authed={authed} onSignInRequired={onSignInRequired}>
+      <ClapButton pieceId={pieceId} authed={authed} onSignInRequired={onSignInRequired} {...rest} />
+    </ClapProvider>
+  )
+}
+
+function ClapView({
+  state,
+  inline,
+  disabled,
+  ...buttonProps
+}: { state: ClapState } & Pick<Props, "inline" | "disabled"> & ButtonProps) {
+  const { total, supporters, mine, pulse, authed, flushPending } = state
+  const [holding, setHolding] = useState(false)
+  const holdRef = useRef<NodeJS.Timeout | null>(null)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const bump = () => {
+    if (!disabled) state.bump()
   }
 
   const startHold = () => {
@@ -112,7 +162,6 @@ export function ClapButton({
     () => () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current)
       if (holdRef.current) clearInterval(holdRef.current)
-      if (saveRef.current) clearTimeout(saveRef.current)
     },
     []
   )
@@ -120,6 +169,7 @@ export function ClapButton({
   if (inline) {
     return (
       <button
+        {...buttonProps}
         onMouseDown={startHold}
         onMouseUp={stopHold}
         onMouseLeave={stopHold}
@@ -128,29 +178,28 @@ export function ClapButton({
           startHold()
         }}
         onTouchEnd={stopHold}
-        aria-label={`Clap (you: ${mine}/50)`}
+        onBlur={(e) => {
+          flushPending()
+          buttonProps.onBlur?.(e)
+        }}
+        onClick={(e) => {
+          // Keyboard activation (mouse/touch already clapped on press).
+          if (e.detail === 0) bump()
+          buttonProps.onClick?.(e)
+        }}
+        aria-label={`Clap ${formatCompactNumber(total)} (you: ${mine}/50)`}
         aria-disabled={disabled}
         title={disabled ? "You cannot applaud your own piece!" : `Clap (you: ${mine}/50)`}
         className={cn(
-          "relative inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs transition-colors select-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
-          mine > 0
-            ? "text-primary"
-            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+          "relative inline-flex items-center gap-1.5 select-none",
+          buttonProps.className,
+          mine > 0 && "text-primary",
           holding && "scale-95",
           disabled && "opacity-50 cursor-not-allowed"
         )}
       >
-        <Hand className="size-3.5" />
-        {total > 0 ? formatCompactNumber(total) : "Clap"}
-        {pulse > 0 && (
-          <span
-            key={pulse}
-            aria-hidden
-            className="pointer-events-none absolute -top-2 -right-2 animate-out rounded-full bg-primary px-1 font-mono text-[10px] text-primary-foreground fade-out zoom-out"
-          >
-            +{pulse}
-          </span>
-        )}
+        <Hand className="size-4" />
+        <span className="tabular-nums">{formatCompactNumber(total)}</span>
       </button>
     )
   }

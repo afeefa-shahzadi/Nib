@@ -1,13 +1,15 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
-import { useState } from "react"
-import { Play, Loader2, Plus, X, FileCode2, Copy, Check } from "lucide-react"
-import { executeCode } from "@/actions/code"
+import { useEffect, useState } from "react"
+import { Play, Loader2, Plus, X, FileCode2, Copy, Check, Eye } from "lucide-react"
+import { executeCode, codeRunEnabled } from "@/actions/code"
+import { CodePreview, isWebBlock } from "@/components/code-preview"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import Editor from "react-simple-code-editor"
 import { Highlight, themes } from "prism-react-renderer"
+import { isRunnableLang } from "@/lib/code-languages"
 
 export interface CodeFile {
   name: string
@@ -24,12 +26,12 @@ interface CodeBlockEditorProps {
 
 const langFullNames: Record<string, string> = {
   typescript: "TypeScript", javascript: "JavaScript", python: "Python", rust: "Rust", go: "Go",
-  c: "C", cpp: "C++", java: "Java", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", bash: "Bash"
+  c: "C", cpp: "C++", java: "Java", ruby: "Ruby", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", bash: "Bash"
 }
 
 const langShortNames: Record<string, string> = {
   typescript: "TS", javascript: "JS", python: "Py", rust: "Rs", go: "Go",
-  c: "C", cpp: "C++", java: "Java", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", bash: "Bash"
+  c: "C", cpp: "C++", java: "Java", ruby: "Rb", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", bash: "Bash"
 }
 
 export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: CodeBlockEditorProps) {
@@ -37,6 +39,9 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
   const [output, setOutput] = useState<{ stdout: string; stderr: string; code?: number | null; signal?: string | null } | null>(null)
   const [outputTab, setOutputTab] = useState<"output" | "console">("output")
   const [copied, setCopied] = useState(false)
+  const [showPreview, setShowPreview] = useState(false)
+  const [runEnabled, setRunEnabled] = useState(false)
+  useEffect(() => { codeRunEnabled().then(setRunEnabled).catch(() => {}) }, [])
 
   // Manage files locally, syncing up on change. If no files prop, start with a default file.
   const [files, setFiles] = useState<CodeFile[]>(() => {
@@ -194,7 +199,8 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
 
   const activeFile = files[activeTab] || files[0]
   const executionLang = files.find(f => f.name.startsWith("main"))?.lang || files[0]?.lang || lang || "typescript"
-  const isRunnable = ["python", "javascript", "ts", "typescript", "rust", "go", "c", "cpp", "java", "ruby", "php", "sql", "sqlite3"].includes(executionLang.toLowerCase())
+  const isRunnable = isRunnableLang(executionLang)
+  const web = isWebBlock(files)
 
   const updateActiveFile = (patch: Partial<CodeFile>) => {
     const newFiles = [...files]
@@ -209,6 +215,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
       c: "c",
       cpp: "cpp", cc: "cpp", cxx: "cpp",
       java: "java",
+      rb: "ruby",
       html: "html",
       css: "css",
       json: "json",
@@ -226,7 +233,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
     if (patch.lang !== undefined && patch.name === undefined) {
       const langToExt: Record<string, string> = {
         javascript: "js", typescript: "ts", python: "py",
-        rust: "rs", go: "go", c: "c", cpp: "cpp", java: "java",
+        rust: "rs", go: "go", c: "c", cpp: "cpp", java: "java", ruby: "rb",
         html: "html", css: "css", json: "json", sql: "sql", bash: "sh"
       }
       
@@ -257,11 +264,14 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
     if (files.length <= 1) return
     const newFiles = files.filter((_, i) => i !== index)
     updateFiles(newFiles)
-    if (activeTab >= newFiles.length) {
-      setActiveTab(newFiles.length - 1)
-    } else if (activeTab === index) {
-      setActiveTab(Math.max(0, index - 1))
-    }
+    // Removing a tab *before* the active one shifts every later file down by
+    // one, so the active index has to follow it — without this, closing an
+    // earlier tab silently selected the wrong file.
+    setActiveTab((cur) => {
+      if (index === cur) return Math.max(0, index - 1)
+      if (index < cur) return cur - 1
+      return Math.min(cur, newFiles.length - 1)
+    })
   }
 
   return (
@@ -308,7 +318,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             value={activeFile?.lang || "typescript"}
             onValueChange={(val) => updateActiveFile({ lang: val })}
           >
-            <SelectTrigger className="h-6 w-14 sm:w-24 px-1.5 sm:px-3 border bg-transparent text-[11px] shadow-none focus:ring-1 overflow-hidden text-ellipsis whitespace-nowrap">
+            <SelectTrigger aria-label="Language" className="h-6 w-14 sm:w-24 px-1.5 sm:px-3 border bg-transparent text-[11px] shadow-none focus:ring-1 overflow-hidden text-ellipsis whitespace-nowrap">
               <SelectValue placeholder="Language">
                 <span className="sm:hidden">{langShortNames[(activeFile?.lang || "typescript").toLowerCase()] || activeFile?.lang || "TS"}</span>
                 <span className="hidden sm:inline">{langFullNames[(activeFile?.lang || "typescript").toLowerCase()] || activeFile?.lang || "TypeScript"}</span>
@@ -323,6 +333,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
               <SelectItem value="c">C</SelectItem>
               <SelectItem value="cpp">C++</SelectItem>
               <SelectItem value="java">Java</SelectItem>
+              <SelectItem value="ruby">Ruby</SelectItem>
               <SelectItem value="html">HTML</SelectItem>
               <SelectItem value="css">CSS</SelectItem>
               <SelectItem value="json">JSON</SelectItem>
@@ -341,7 +352,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
           </Button>
 
-          {isRunnable && (
+          {isRunnable && !web && runEnabled && (
             <Button
               size="sm"
               variant="secondary"
@@ -353,8 +364,26 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
               <span className="hidden sm:inline">{isRunning ? "Running" : "Run"}</span>
             </Button>
           )}
+          {web && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-6 px-1.5 sm:px-2 text-[10px]"
+              onClick={() => setShowPreview((v) => !v)}
+            >
+              <Eye className="sm:mr-1 size-3" />
+              <span className="hidden sm:inline">{showPreview ? "Hide" : "Preview"}</span>
+            </Button>
+          )}
         </div>
       </div>
+
+      {web && showPreview && <CodePreview files={files} />}
+      {web && files.some((f) => /(^|\.)(javascript|js|jsx)$/.test((f.lang || f.name).toLowerCase())) && (
+        <p className="px-3 py-1.5 text-[11px] text-muted-foreground">
+          JS in this block runs inside the preview page. To run Node JS, put it in its own block.
+        </p>
+      )}
 
       <div className="relative bg-[#1e1e1e] min-h-37.5 text-[#d4d4d4] font-mono text-[13px]">
         <Editor

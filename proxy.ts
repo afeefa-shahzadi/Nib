@@ -3,6 +3,12 @@ import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 
 const PROTECTED_PREFIXES = ["/studio", "/me", "/notifications"]
+// While a TOTP challenge is pending only the challenge page renders; API
+// routes answer 401 instead of a redirect.
+const MFA_PAGE = "/login/mfa"
+const API_PREFIXES = ["/api", "/auth"]
+// Whole segments only: "/api" covers /api and /api/x, not /apiary.
+const underPrefix = (path: string, p: string) => path === p || path.startsWith(p + "/")
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -33,13 +39,40 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   const pathname = request.nextUrl.pathname
-  const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p))
+  const isProtected = PROTECTED_PREFIXES.some((p) => underPrefix(pathname, p))
 
   if (isProtected && !user) {
     const loginUrl = request.nextUrl.clone()
     loginUrl.pathname = "/login"
-    loginUrl.searchParams.set("redirect", pathname)
+    loginUrl.search = ""
+    // Keep the query: an org invite link is /studio/org?invite=<token>.
+    loginUrl.searchParams.set("redirect", pathname + request.nextUrl.search)
     return NextResponse.redirect(loginUrl)
+  }
+
+  // A password sign-in only reaches AAL1. Users with a verified TOTP factor
+  // must pass the challenge before anything signed-in runs. (Reads the
+  // session JWT — no network call.) Requests without a session (webhooks,
+  // cron) never get here. RLS backs this up with public.mfa_ok().
+  if (user) {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    const pending = aal?.currentLevel === "aal1" && aal.nextLevel === "aal2"
+    // Server actions POST to any page path — /login/mfa included — and a
+    // no-JS form POST is an action even without the Next-Action header, so
+    // refuse every non-read method everywhere. The challenge page uses only
+    // client-side auth calls.
+    const isRead = request.method === "GET" || request.method === "HEAD"
+    if (pending && (!isRead || request.headers.has("next-action") || API_PREFIXES.some((p) => underPrefix(pathname, p))))
+      return NextResponse.json({ error: "Two-factor authentication required" }, { status: 401 })
+    if (pending && pathname !== MFA_PAGE) {
+      const mfaUrl = request.nextUrl.clone()
+      mfaUrl.pathname = "/login/mfa"
+      mfaUrl.search = ""
+      mfaUrl.searchParams.set("redirect", pathname + request.nextUrl.search)
+      const res = NextResponse.redirect(mfaUrl)
+      supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c))
+      return res
+    }
   }
 
   // --- CUSTOM DOMAIN LOGIC ---

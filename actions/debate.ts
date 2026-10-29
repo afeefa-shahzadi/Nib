@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { SupabaseClient } from "@supabase/supabase-js"
+import { isLaunchFree } from "@/lib/plan"
 
 type RoomAccess = {
   id: string
@@ -41,12 +42,26 @@ async function canAccessRoom(
     return !!data
   }
   if (room.access_mode === "tier" && room.required_tier_id) {
+    if (isLaunchFree()) return true
     const { data } = await supabase
       .from("memberships")
       .select("id")
       .eq("user_id", userId)
       .eq("tier_id", room.required_tier_id)
       .eq("status", "active")
+      .maybeSingle()
+    return !!data
+  }
+  if (room.access_mode === "members" && room.created_by) {
+    // Rooms are only opened by the piece's author, so created_by is the author.
+    if (isLaunchFree()) return true
+    const { data } = await supabase
+      .from("memberships")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("author_id", room.created_by)
+      .eq("status", "active")
+      .limit(1)
       .maybeSingle()
     return !!data
   }
@@ -59,7 +74,7 @@ const ROOM_ACCESS_COLS =
 // PUBLIC: list rooms accessible to the caller for a piece
 export async function listRoomsForPiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const userId = _auth?.user?.id ?? null
 
   const __handler = async ({
@@ -89,7 +104,7 @@ export async function listRoomsForPiece(args: { data?: any } = {}) {
 
 export async function listMessages(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const userId = _auth?.user?.id ?? null
 
   const __handler = async ({ data }: { data: { room_id: string } }) => {
@@ -147,7 +162,7 @@ export async function listMessages(args: { data?: any } = {}) {
 // AUTHOR: create room (only piece author per RLS)
 export async function createRoom(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -187,6 +202,23 @@ export async function createRoom(args: { data?: any } = {}) {
       .maybeSingle()
     if (!piece || piece.author_id !== context.userId) {
       throw new Error("Not authorized")
+    }
+    if (data.access_mode === "org") {
+      const { data: m } = await context.supabase
+        .from("org_members")
+        .select("user_id")
+        .eq("org_id", data.org_id!)
+        .eq("user_id", context.userId)
+        .maybeSingle()
+      if (!m) throw new Error("Not a member of that organization")
+    }
+    if (data.access_mode === "tier") {
+      const { data: t } = await context.supabase
+        .from("membership_tiers")
+        .select("author_id")
+        .eq("id", data.required_tier_id!)
+        .maybeSingle()
+      if (!t || t.author_id !== context.userId) throw new Error("Tier not found")
     }
     const { data: room, error } = await context.supabase
       .from("debate_rooms")
@@ -241,7 +273,7 @@ export async function createRoom(args: { data?: any } = {}) {
 
 export async function deleteRoom(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -275,7 +307,7 @@ export async function deleteRoom(args: { data?: any } = {}) {
 // AUTHENTICATED: post message (RLS gates this further)
 export async function postMessage(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -324,7 +356,7 @@ export async function postMessage(args: { data?: any } = {}) {
 // AUTHOR: search own followers/following to invite (handle/display_name match)
 export async function searchInvitableUsers(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -461,8 +493,7 @@ export async function getAuthorGraph(args: { data?: any } = {}) {
 }
 
 export async function getMyAuthorGraph() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   if (!_auth?.user?.id) {
     throw new Error("Unauthorized")
   }

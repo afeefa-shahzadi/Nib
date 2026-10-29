@@ -32,17 +32,28 @@ type Props = {
   /** Report something other than the piece itself (e.g. a comment). pieceId stays the containing piece. */
   targetType?: "comment" | "profile"
   targetId?: string
+  /** Controlled: the caller renders its own trigger (e.g. a menu item) and no button is rendered here. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
 const BTN =
   "text-xs px-1.5 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/60 inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 
-export function ReportButton({ pieceId, authed, className, targetType, targetId }: Props) {
+export function ReportButton({ pieceId, authed, className, targetType, targetId, open, onOpenChange }: Props) {
   const noun = targetType === "comment" ? "comment" : targetType === "profile" ? "profile" : "piece"
   const router = useRouter()
-  const [reportOpen, setReportOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
   const [reportType, setReportType] = useState("")
   const [reportReason, setReportReason] = useState("")
+  const reportOpen = open ?? ownOpen
+  const setReportOpen = (v: boolean) => {
+    if (!v) {
+      setReportType("")
+      setReportReason("")
+    }
+    ;(onOpenChange ?? setOwnOpen)(v)
+  }
   const [reporting, setReporting] = useState(false)
 
   const requireAuth = () => {
@@ -55,8 +66,6 @@ export function ReportButton({ pieceId, authed, className, targetType, targetId 
 
   const openReport = () => {
     if (!requireAuth()) return
-    setReportType("")
-    setReportReason("")
     setReportOpen(true)
   }
 
@@ -89,9 +98,9 @@ export function ReportButton({ pieceId, authed, className, targetType, targetId 
 
   return (
     <>
-      <button onClick={openReport} aria-label={`Report this ${noun}`} title={`Report this ${noun}`} className={cn(BTN, className)}>
+      {open === undefined && <button onClick={openReport} aria-label={`Report this ${noun}`} title={`Report this ${noun}`} className={cn(BTN, className)}>
         <Flag className="size-3.5" /> Report
-      </button>
+      </button>}
 
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent>

@@ -48,11 +48,11 @@ export function SubscribeCard({ authorId, authorName }: SubscribeCardProps) {
 
   return (
     <div className="my-8 py-8 border-y border-border text-center bg-background">
-      <h3 className="text-2xl font-serif text-foreground mb-2 tracking-tight">
+      <h2 className="text-2xl font-serif text-foreground mb-2 tracking-tight">
         Get {authorName}&apos;s stories in your inbox
-      </h3>
+      </h2>
       <p className="text-sm text-muted-foreground mb-6">
-        Join Mycelium for free to get updates from this writer.
+        Join Nib for free to get updates from this writer.
       </p>
 
       <form onSubmit={handleSubscribe} className="max-w-md mx-auto flex flex-col sm:flex-row gap-0 rounded-md overflow-hidden border border-border shadow-sm">

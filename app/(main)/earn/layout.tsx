@@ -1,13 +1,13 @@
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Earn — Mycelium",
+  title: "Earn — Nib",
   description:
-    "How to earn money and reputation by writing and curating on Mycelium.",
+    "How to earn money and reputation by writing and curating on Nib.",
   openGraph: {
-    title: "Earn — Mycelium",
+    title: "Earn — Nib",
     description:
-      "How to earn money and reputation by writing and curating on Mycelium.",
+      "How to earn money and reputation by writing and curating on Nib.",
     url: "/earn",
   },
   alternates: {

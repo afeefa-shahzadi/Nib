@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // PUBLIC: record one telemetry event. Anonymous OK. Cheap, non-blocking on the client side.
 export async function recordTelemetry(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: authData } = await supabaseAdmin.auth.getUser()
+  const { data: authData } = await (await createClient()).auth.getUser()
   const authUserId = authData?.user?.id ?? null
 
   const __handler = async ({
@@ -27,6 +27,7 @@ export async function recordTelemetry(args: { data?: any } = {}) {
       .from("content_objects")
       .select("id")
       .eq("id", data.piece_id)
+      .eq("status", "published")
       .maybeSingle()
     if (!piece) return { ok: false }
     const { error } = await supabaseAdmin.from("telemetry_events").insert({
@@ -51,6 +52,12 @@ export async function recordTelemetry(args: { data?: any } = {}) {
       const { checkReadThreshold } = await import("@/lib/quests.server")
       await checkReadThreshold(authUserId)
     }
+    // A genuine full read bumps the lifetime pieces_read counter (feeds the
+    // "Avid Reader" ladder). Only the authenticated reader's own event counts.
+    if (data.event === "full_read" && authUserId && data.viewer_id === authUserId) {
+      const { bumpUserStat } = await import("@/lib/quests.server")
+      await bumpUserStat(authUserId, "pieces_read")
+    }
     return { ok: true }
   }
   return await __handler({
@@ -69,7 +76,7 @@ export async function recordTelemetry(args: { data?: any } = {}) {
 // AUTHOR: aggregated telemetry across own pieces (last N days)
 export async function getAuthorTelemetry(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

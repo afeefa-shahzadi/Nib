@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // ---------- READER ACTIONS: save to collection ----------
 export async function listMyCollections() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -30,7 +30,7 @@ export async function listMyCollections() {
 
 export async function ensurePersonalCollection() {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -38,6 +38,7 @@ export async function ensurePersonalCollection() {
   }
 
   const __handler = async ({ context }: { context: ActionContext }) => {
+    if (!context.userId) throw new Error("Unauthorized")
     const { data: existing } = await supabaseAdmin
       .from("collections")
       .select("id")
@@ -67,7 +68,7 @@ export async function ensurePersonalCollection() {
 
 export async function savePiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -81,6 +82,19 @@ export async function savePiece(args: { data?: any } = {}) {
     data: { content_object_id: string; collection_id?: string | null }
     context: ActionContext
   }) => {
+    if (!context.userId) throw new Error("Unauthorized")
+    // Curator check FIRST: unsavePiece trusts saves.collection_id, so a saves
+    // row must never point at a collection the caller doesn't own.
+    if (data.collection_id) {
+      const { data: collection } = await supabaseAdmin
+        .from("collections")
+        .select("curator_id")
+        .eq("id", data.collection_id)
+        .maybeSingle()
+      if (!collection || collection.curator_id !== context.userId)
+        throw new Error("Not authorized")
+    }
+
     // de-dupe: remove existing save for the same piece in the same collection
     {
       const del = supabaseAdmin
@@ -103,17 +117,22 @@ export async function savePiece(args: { data?: any } = {}) {
       throw new Error("Request failed. Please try again.")
     }
     if (data.collection_id) {
-      const { data: collection } = await supabaseAdmin
-        .from("collections")
-        .select("curator_id")
-        .eq("id", data.collection_id)
-        .maybeSingle()
-      if (!collection || collection.curator_id !== context.userId)
-        throw new Error("Not authorized")
-      await supabaseAdmin.from("collection_items").insert({
+      // No user write policy on collection_items (curator checked above): the
+      // cookie-bound client was silently denied, so every saved list was empty.
+      const svc = supabaseAdmin
+      await svc
+        .from("collection_items")
+        .delete()
+        .eq("collection_id", data.collection_id)
+        .eq("content_object_id", data.content_object_id)
+      const { error: iErr } = await svc.from("collection_items").insert({
         collection_id: data.collection_id,
         content_object_id: data.content_object_id,
       })
+      if (iErr) {
+        console.error("[server]", iErr)
+        throw new Error("Request failed. Please try again.")
+      }
     }
     return { ok: true }
   }
@@ -128,7 +147,7 @@ export async function savePiece(args: { data?: any } = {}) {
 
 export async function unsavePiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,
@@ -142,11 +161,43 @@ export async function unsavePiece(args: { data?: any } = {}) {
     data: { content_object_id: string }
     context: ActionContext
   }) => {
-    await supabaseAdmin
+    const { data: rows } = await supabaseAdmin
+      .from("saves")
+      .select("collection_id")
+      .eq("user_id", context.userId)
+      .eq("content_object_id", data.content_object_id)
+    const { error: sErr } = await supabaseAdmin
       .from("saves")
       .delete()
       .eq("user_id", context.userId)
       .eq("content_object_id", data.content_object_id)
+    if (sErr) {
+      console.error("[server]", sErr)
+      throw new Error("Couldn't remove it from your saved list. Please try again.")
+    }
+    // Drop it from the lists it was saved into — but only lists the caller
+    // curates: this runs as the service role, so saves.collection_id alone
+    // must not be trusted.
+    const ids = (rows ?? []).map((r: { collection_id: string | null }) => r.collection_id).filter(Boolean)
+    if (ids.length > 0) {
+      const { data: owned } = await supabaseAdmin
+        .from("collections")
+        .select("id")
+        .in("id", ids)
+        .eq("curator_id", context.userId)
+      const ownedIds = (owned ?? []).map((c: { id: string }) => c.id)
+      if (ownedIds.length > 0) {
+        const { error } = await supabaseAdmin
+          .from("collection_items")
+          .delete()
+          .in("collection_id", ownedIds)
+          .eq("content_object_id", data.content_object_id)
+        if (error) {
+          console.error("[server]", error)
+          throw new Error("Couldn't remove it from your list. Please try again.")
+        }
+      }
+    }
     return { ok: true }
   }
   return await __handler({
@@ -157,7 +208,7 @@ export async function unsavePiece(args: { data?: any } = {}) {
 
 export async function isSaved(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await supabaseAdmin.auth.getUser()
+  const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
     user: _auth?.user,
     userId: _auth?.user?.id,

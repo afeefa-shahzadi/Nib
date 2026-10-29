@@ -13,8 +13,8 @@ interface ScheduleDialogProps {
   onOpenChange: (open: boolean) => void
   status: string
   scheduledFor: string | null | undefined
-  onSchedule: (when: Date) => Promise<void>
-  onClear: () => Promise<void>
+  onSchedule: (when: Date) => Promise<boolean>
+  onClear: () => Promise<boolean>
 }
 
 export function ScheduleDialog({
@@ -63,7 +63,10 @@ export function ScheduleDialog({
 
   const handleClear = async () => {
     try {
-      await onClear()
+      // onClear resolves false when the write failed (it already surfaced the
+      // error toast); only claim success when it actually saved.
+      const ok = await onClear()
+      if (!ok) return
       toast.success("Schedule cleared")
       onOpenChange(false)
     } catch (e) {
@@ -85,7 +88,8 @@ export function ScheduleDialog({
       return
     }
     try {
-      await onSchedule(when)
+      const ok = await onSchedule(when)
+      if (!ok) return
       toast.success(`Scheduled for ${format(when, "PPp")}`)
       onOpenChange(false)
     } catch (e) {
