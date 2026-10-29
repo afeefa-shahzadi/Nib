@@ -237,7 +237,7 @@ export async function actionDmcaNotice(args: {
         pieceTitle: (piece as any)?.title ?? "your piece",
         counterUrl: `${siteUrl()}/dmca/counter/${id}`,
       })
-      await sendEmail(email, mail.subject, mail.html)
+      await sendEmail(email, mail.subject, mail.html, undefined, mail.layout)
     }
   }
   return { success: true }
@@ -385,7 +385,7 @@ export async function fileCounterNotice(input: CounterNoticeInput) {
       statement: input.statement.trim(),
       contact: input.contact.trim(),
     })
-    await sendEmail(complainantEmail, mail.subject, mail.html)
+    await sendEmail(complainantEmail, mail.subject, mail.html, undefined, mail.layout)
     await svc
       .from("dmca_counter_notices")
       .update({ status: "forwarded" })

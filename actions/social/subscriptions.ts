@@ -2,6 +2,7 @@
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { signEmailToken } from "@/lib/email-tokens"
 import { sendEmail } from "@/lib/email"
+import { escapeHtml, nibButton } from "@/lib/email-layout"
 
 export async function subscribeToAuthor(args: { author_id: string; email: string }) {
   const supabase = await createClient()
@@ -53,7 +54,11 @@ export async function subscribeToAuthor(args: { author_id: string; email: string
     await sendEmail(
       email,
       `Confirm your subscription to ${name}`,
-      `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;color:#333"><h1 style="font-size:22px">Confirm your subscription</h1><p style="font-size:15px;line-height:1.5;color:#555">Tap below to confirm you'd like new pieces from <strong>${name}</strong> by email.</p><p style="margin:28px 0"><a href="${confirmUrl}" style="background:#111;color:#fff;padding:12px 24px;text-decoration:none;border-radius:6px;font-weight:600">Confirm subscription</a></p><p style="font-size:12px;color:#999">If you didn't request this, ignore this email — nothing will be sent.</p></div>`
+      `<h1>Confirm your subscription</h1><p>Tap below to confirm you'd like new pieces from <strong>${escapeHtml(name)}</strong> by email.</p>` +
+        nibButton("Confirm subscription", confirmUrl) +
+        `<p class="nib-muted">If you didn't request this, ignore this email. Nothing will be sent.</p>`,
+      undefined,
+      { eyebrow: "One more step" }
     )
   } catch (e) {
     console.error("[subscribeToAuthor] confirm email failed:", e)

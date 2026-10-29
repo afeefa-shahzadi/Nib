@@ -1,5 +1,7 @@
 "use server"
 
+import { NIB_EMAIL, escapeHtml, nibButton } from "@/lib/email-layout"
+import { SITE_URL } from "@/lib/brand"
 import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { sendEmail } from "@/lib/email"
 import { decryptSecret } from "@/lib/crypto"
@@ -89,13 +91,14 @@ async function notifyPayout(
   svc: ServiceClient,
   userId: string | null,
   subject: string,
-  html: string
+  html: string,
+  tone: "success" | "warning" = "success"
 ) {
   try {
     if (!userId) return
     const { data: u } = await svc.auth.admin.getUserById(userId)
     const email = u?.user?.email
-    if (email) await sendEmail(email, subject, html)
+    if (email) await sendEmail(email, subject, html, undefined, { eyebrow: "Payout", tone })
   } catch (e) {
     console.error("[server] payout notify failed (non-blocking):", e)
   }
@@ -151,9 +154,11 @@ export async function markPayoutPaid(
     svc,
     row.user_id as string | null,
     `Your ${inr(netToCreator)} payout is on its way`,
-    `<p>Your payout of <strong>${inr(netToCreator)}</strong> has been sent.</p>` +
-      `<p>${inr(gross)} gross, less <strong>${inr(tds)}</strong> withheld as 1% TDS (Sec 194-O) — claim it as a TDS credit in your return.</p>` +
-      `<p>Reference: ${reference.trim()}</p>`
+    `<h1>Your payout is on its way</h1>` +
+      `<p style="font-family:${NIB_EMAIL.serif};font-size:34px;line-height:1.1;margin:4px 0 18px;color:${NIB_EMAIL.success}">${inr(netToCreator)}</p>` +
+      `<div class="nib-note">${inr(gross)} gross, less <strong>${inr(tds)}</strong> withheld as 1% TDS (Sec 194-O). Claim it as a TDS credit in your return.</div>` +
+      `<p style="margin-top:16px;font-size:13px;color:${NIB_EMAIL.muted}">Reference: ${escapeHtml(reference.trim())}</p>` +
+      nibButton("View earnings", `${SITE_URL}/studio/earnings`, "success")
   )
   return { settled: true }
 }
@@ -191,9 +196,11 @@ export async function markPayoutFailed(
     svc,
     row.user_id as string | null,
     `Your ${inr(gross)} payout couldn't be processed`,
-    `<p>Your payout of <strong>${inr(gross)}</strong> was not processed; the amount is back in your available balance.</p>${
-      reason?.trim() ? `<p>Reason: ${reason.trim()}</p>` : ""
-    }`
+    `<h1>We couldn't process your payout</h1>` +
+      `<p>Your payout of <strong>${inr(gross)}</strong> didn't go through. The full amount is back in your available balance.</p>` +
+      (reason?.trim() ? `<div class="nib-note">Reason: ${escapeHtml(reason.trim())}</div>` : "") +
+      nibButton("Check payout details", `${SITE_URL}/studio/earnings`, "warning"),
+    "warning"
   )
   return { settled: true }
 }

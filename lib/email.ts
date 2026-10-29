@@ -2,6 +2,7 @@ import { CONTACT_EMAIL } from "@/lib/brand"
 import nodemailer from "nodemailer"
 import { sendBulkDispatch } from "@/lib/newsletter-send"
 import { queueIfRateLimited } from "@/lib/email-outbox"
+import { escapeHtml as esc, nibButton, nibLayout, type NibLayoutOptions } from "@/lib/email-layout"
 
 // Lazily initialized transporter: real SMTP when SMTP_HOST is set,
 // Ethereal test account in dev, null in production (callers skip + warn).
@@ -51,8 +52,10 @@ export async function sendEmail(
   to: string,
   subject: string,
   html: string,
-  from?: string
+  from?: string,
+  layout: NibLayoutOptions = {}
 ) {
+  html = nibLayout(html, { preview: subject, ...layout })
   try {
     const t = await getTransporter()
     if (!t) {
@@ -102,28 +105,17 @@ export async function sendPublishEmail({
 
   const pieceUrl = `${APP_URL}/u/${authorHandle}/${pieceSlug}`
   const UNSUB = "__NIB_UNSUB__"
-  const body = `
-        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
-          <p style="text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; color: #777;">
-            New from ${authorName}
-          </p>
-          <h1 style="font-size: 24px; margin-top: 10px;">${pieceTitle}</h1>
-          <p style="font-size: 16px; line-height: 1.5; color: #555;">
-            ${pieceSummary || "A new piece has been published."}
-          </p>
-          <div style="margin-top: 30px;">
-            <a href="${pieceUrl}" style="background-color: #000; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500;">
-              Read the full piece
-            </a>
-          </div>
-          <hr style="border: none; border-top: 1px solid #eaeaea; margin-top: 40px; margin-bottom: 20px;" />
-          <p style="font-size: 12px; color: #999;">
-            You received this because you follow @${authorHandle} on Nib.
-            <br />
-            <a href="${UNSUB}" style="color: #999;">Unsubscribe</a>
-          </p>
-        </div>
-      `
+  const body = nibLayout(
+    `<h1>${esc(pieceTitle)}</h1>` +
+      `<p>${esc(pieceSummary || "A new piece has been published.")}</p>` +
+      nibButton("Read the full piece", pieceUrl),
+    {
+      preview: `${authorName} published: ${pieceTitle}`,
+      eyebrow: `New from ${authorName}`,
+      footer: `You received this because you follow @${authorHandle} on Nib.`,
+      unsubscribeUrl: UNSUB,
+    }
+  )
 
   try {
     const t = await getTransporter()
@@ -167,24 +159,12 @@ export async function sendSubscriptionEmail({
       to: recipientEmail,
       subject: `You are now subscribed to ${authorName}`,
       text: `Hi there,\n\nYou have successfully subscribed to ${authorName} (@${authorHandle}). You will now receive their latest pieces directly in your inbox.\n\nVisit their studio: ${authorUrl}`,
-      html: `
-        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
-          <h1 style="font-size: 24px; margin-top: 10px;">Successfully Subscribed!</h1>
-          <p style="font-size: 16px; line-height: 1.5; color: #555;">
-            You have successfully subscribed to <strong>${authorName}</strong> (@${authorHandle}).
-            You will now receive their latest pieces directly in your inbox.
-          </p>
-          <div style="margin-top: 30px;">
-            <a href="${authorUrl}" style="background-color: #000; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500;">
-              Visit ${authorName}'s Studio
-            </a>
-          </div>
-          <hr style="border: none; border-top: 1px solid #eaeaea; margin-top: 40px; margin-bottom: 20px;" />
-          <p style="font-size: 12px; color: #999;">
-            This email was sent because you followed @${authorHandle} on Nib.
-          </p>
-        </div>
-      `,
+      html: nibLayout(
+        `<h1>You're subscribed</h1>` +
+          `<p>You'll now get new pieces from <strong>${esc(authorName)}</strong> (@${esc(authorHandle)}) in your inbox.</p>` +
+          nibButton(`Visit ${authorName} on Nib`, authorUrl),
+        { preview: `You are now subscribed to ${authorName}`, eyebrow: "Subscription", tone: "success", footer: `You followed @${authorHandle} on Nib.` }
+      ),
   }
 
   try {
