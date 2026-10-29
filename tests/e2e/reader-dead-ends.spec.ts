@@ -29,7 +29,7 @@ test("an org invite link (signed out) leads through sign-in into the org", async
     await fillLogin(page, email, password)
 
     await expect(page.getByText("You joined the organization")).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByText(org!.name).first()).toBeVisible()
+    await expect(page.getByRole("heading", { name: org!.name })).toBeVisible()
     const { data: member } = await db
       .from("org_members")
       .select("role")

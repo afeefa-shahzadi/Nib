@@ -24,6 +24,8 @@ async function open(page: Page, width: number, height: number) {
   await page.addInitScript(() =>
     localStorage.setItem("cookie_preferences", JSON.stringify({ essential: true, analytics: false, marketing: false }))
   )
+  // open() runs repeatedly per context; a live session would redirect /login away.
+  await page.context().clearCookies()
   await page.goto("/login")
   await fillLogin(page, EMAIL, PASSWORD)
   await page.waitForURL("**/studio**", { timeout: 20_000 })

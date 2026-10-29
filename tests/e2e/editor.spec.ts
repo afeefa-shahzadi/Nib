@@ -72,11 +72,7 @@ test("clicking into a DB-loaded text block keeps its text (no collab snapshot)",
 test("slash menu closes when the match ends", async ({ page }) => {
   test.setTimeout(90_000)
   await page.goto("/login")
-  const authorTab = page.locator('text="I\'m an author"')
-  if (await authorTab.isVisible({ timeout: 3000 }).catch(() => false)) await authorTab.click()
-  await page.fill("#email", EMAIL)
-  await page.fill("#password", PASSWORD)
-  await page.click('button[type="submit"]')
+  await fillLogin(page, EMAIL, PASSWORD)
   await page.waitForURL("**/studio**", { timeout: 20_000 })
 
   await page.goto("/studio/drafts")

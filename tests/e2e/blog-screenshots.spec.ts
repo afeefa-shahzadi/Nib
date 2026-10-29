@@ -11,7 +11,7 @@
  */
 import { test, type Page, type Locator } from "@playwright/test"
 import { createClient } from "@supabase/supabase-js"
-import { assertLocalSupabase } from "./helpers"
+import { assertLocalSupabase, fillLogin } from "./helpers"
 import * as fs from "fs"
 import * as path from "path"
 
@@ -180,11 +180,7 @@ async function ensureDemoDraft(): Promise<string> {
 
 async function login(page: Page) {
   await page.goto("/login")
-  const author = page.getByText("I'm an author")
-  if (await author.isVisible({ timeout: 5000 }).catch(() => false)) await author.click()
-  await page.fill("#email", EMAIL)
-  await page.fill("#password", PASSWORD)
-  await page.click('button[type="submit"]')
+  await fillLogin(page, EMAIL, PASSWORD)
   await page.waitForURL(/\/(studio|feed)/, { timeout: 30000 })
 }
 

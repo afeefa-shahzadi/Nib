@@ -209,6 +209,7 @@ export default function SettingsPage() {
         },
       })
       toast.success("Profile updated")
+      setByokApiKey("") // never keep the plaintext key in the DOM after save
       q.refetch()
     } catch (err) {
       toast.error((err as Error).message)
