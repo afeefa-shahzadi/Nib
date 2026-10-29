@@ -20,13 +20,15 @@ import {
 import { LeaderboardRankCard } from "@/components/leaderboard-rank-card"
 import { FlairShop } from "@/components/flair-shop"
 import Link from "next/link"
-import { isLaunchFree } from "@/lib/plan"
+import { LaunchPaymentsNotice } from "@/components/launch-payments-notice"
+import { useMyPlan } from "@/hooks/use-my-plan"
 import { formatCompactNumber } from "@/lib/utils"
 
 type EData = Awaited<ReturnType<typeof getMyEarnings>>
 
 export default function MyEarnings() {
   const { code } = useCurrency()
+  const { launchFree } = useMyPlan()
   const fetchE = getMyEarnings
   const [data, setData] = useState<EData | null>(null)
   const [impact, setImpact] = useState<Awaited<
@@ -115,6 +117,7 @@ export default function MyEarnings() {
             they are not currency and never convert to cash.
           </p>
         </header>
+        <LaunchPaymentsNotice className="mb-8" />
 
         <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat
@@ -173,7 +176,7 @@ export default function MyEarnings() {
 
         <section className="surface mt-10 rounded-md p-5">
           <h2 className="mb-2 font-display text-lg">Payouts</h2>
-          {isLaunchFree() ? (
+          {launchFree ? (
             <p className="text-sm text-muted-foreground">
               Payouts open after launch. Your earnings keep accruing until then.
             </p>

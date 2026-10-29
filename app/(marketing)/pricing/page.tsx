@@ -7,6 +7,7 @@ import { Check, X } from "lucide-react"
 import { useState, useEffect } from "react"
 import { useMyPlan } from "@/hooks/use-my-plan"
 import { WaitlistButton } from "@/components/waitlist-button"
+import { LaunchPaymentsNotice } from "@/components/launch-payments-notice"
 import { supabase } from "@/lib/supabase/client"
 import {
   useCurrency,
@@ -76,6 +77,7 @@ export default function Pricing() {
               <span className="opacity-70">· billed in {code} via Razorpay</span>
             )}
           </div>
+          <LaunchPaymentsNotice className="mx-auto mt-6 max-w-xl text-left" />
         </section>
 
         <section className="container-wide mx-auto max-w-6xl py-8 md:py-10">

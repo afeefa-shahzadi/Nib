@@ -8,10 +8,10 @@ import {
   redeemStudioFromEarnings,
 } from "@/actions/monetization"
 import { Button } from "@/components/ui/button"
-import { isLaunchFree } from "@/lib/plan"
+import { LaunchPaymentsNotice } from "@/components/launch-payments-notice"
+import { useMyPlan } from "@/hooks/use-my-plan"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useMyPlan } from "@/hooks/use-my-plan"
 import { toast } from "sonner"
 import { Wallet, TrendingUp, Coins, Sparkles } from "lucide-react"
 import { formatCompactNumber } from "@/lib/utils"
@@ -107,6 +107,7 @@ export default function EarningsPage() {
           Insight Points are status points, not currency. Minimum payout <strong className="text-foreground">₹400</strong>.
         </p>
       </header>
+      <LaunchPaymentsNotice />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat
@@ -149,10 +150,9 @@ export default function EarningsPage() {
         </section>
       )}
 
-      <PayoutMethods onChange={onMethods} />
+      {!launchFree && <PayoutMethods onChange={onMethods} />}
 
-      {/* ponytail: LAUNCH_FREE isn't NEXT_PUBLIC, so the client always sees launch mode; expose it when payouts ship. */}
-      {isLaunchFree() ? (
+      {launchFree ? (
         <section className="surface rounded-md p-5">
           <h2 className="mb-2 font-display text-lg">Payouts</h2>
           <p className="text-sm text-muted-foreground">
