@@ -20,6 +20,7 @@ import {
 import { LeaderboardRankCard } from "@/components/leaderboard-rank-card"
 import { FlairShop } from "@/components/flair-shop"
 import Link from "next/link"
+import { isLaunchFree } from "@/lib/plan"
 import { formatCompactNumber } from "@/lib/utils"
 
 type EData = Awaited<ReturnType<typeof getMyEarnings>>
@@ -172,24 +173,32 @@ export default function MyEarnings() {
 
         <section className="surface mt-10 rounded-md p-5">
           <h2 className="mb-2 font-display text-lg">Payouts</h2>
-          <p className="mb-4 text-sm text-muted-foreground">
-            Cash out via Razorpay once you&apos;ve earned{" "}
-            <strong className="text-foreground">₹{PAYOUT_MIN_INR}</strong>. This
-            floor prevents processing fees from eating your earnings.
-          </p>
-          <Button
-            asChild
-            size="sm"
-            variant={
-              data.available >= PAYOUT_MIN_INR * 100 ? "default" : "outline"
-            }
-          >
-            <Link href="/studio/earnings">
-              {data.available >= PAYOUT_MIN_INR * 100
-                ? "Request payout"
-                : "Open earnings dashboard"}
-            </Link>
-          </Button>
+          {isLaunchFree() ? (
+            <p className="text-sm text-muted-foreground">
+              Payouts open after launch. Your earnings keep accruing until then.
+            </p>
+          ) : (
+            <>
+              <p className="mb-4 text-sm text-muted-foreground">
+                Cash out via Razorpay once you&apos;ve earned{" "}
+                <strong className="text-foreground">₹{PAYOUT_MIN_INR}</strong>. This
+                floor prevents processing fees from eating your earnings.
+              </p>
+              <Button
+                asChild
+                size="sm"
+                variant={
+                  data.available >= PAYOUT_MIN_INR * 100 ? "default" : "outline"
+                }
+              >
+                <Link href="/studio/earnings">
+                  {data.available >= PAYOUT_MIN_INR * 100
+                    ? "Request payout"
+                    : "Open earnings dashboard"}
+                </Link>
+              </Button>
+            </>
+          )}
         </section>
 
         {impact && impact.periodEnd && impact.splits.length > 0 && (

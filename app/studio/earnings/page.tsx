@@ -8,6 +8,7 @@ import {
   redeemStudioFromEarnings,
 } from "@/actions/monetization"
 import { Button } from "@/components/ui/button"
+import { isLaunchFree } from "@/lib/plan"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useMyPlan } from "@/hooks/use-my-plan"
@@ -150,54 +151,64 @@ export default function EarningsPage() {
 
       <PayoutMethods onChange={onMethods} />
 
-      <section className="surface rounded-md p-5">
-        <h2 className="mb-3 font-display text-lg">Request payout</h2>
-        <p className="mb-3 text-xs text-muted-foreground">
-          Minimum ₹400 to avoid fees eating your earnings.
-        </p>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="max-w-40 flex-1">
-            <Label htmlFor="payout-amount" className="text-xs">Amount (₹)</Label>
-            <Input
-              id="payout-amount"
-              type="number"
-              min={400}
-              step={100}
-              value={amount}
-              onChange={(e) =>
-                setAmount(Math.max(400, Number(e.target.value) || 400))
-              }
-            />
-          </div>
-          {methods.length > 0 ? (
-            <PayoutMethodPicker methods={methods} value={methodId} onChange={setMethodId} />
-          ) : (
-            <div className="min-w-50 flex-1">
-              <Label className="text-xs">UPI ID or bank account</Label>
+      {/* ponytail: LAUNCH_FREE isn't NEXT_PUBLIC, so the client always sees launch mode; expose it when payouts ship. */}
+      {isLaunchFree() ? (
+        <section className="surface rounded-md p-5">
+          <h2 className="mb-2 font-display text-lg">Payouts</h2>
+          <p className="text-sm text-muted-foreground">
+            Payouts open after launch. Your earnings keep accruing here until then.
+          </p>
+        </section>
+      ) : (
+        <section className="surface rounded-md p-5">
+          <h2 className="mb-3 font-display text-lg">Request payout</h2>
+          <p className="mb-3 text-xs text-muted-foreground">
+            Minimum ₹400 to avoid fees eating your earnings.
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="max-w-40 flex-1">
+              <Label htmlFor="payout-amount" className="text-xs">Amount (₹)</Label>
               <Input
-                placeholder="you@upi or A/C + IFSC"
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
+                id="payout-amount"
+                type="number"
+                min={400}
+                step={100}
+                value={amount}
+                onChange={(e) =>
+                  setAmount(Math.max(400, Number(e.target.value) || 400))
+                }
               />
             </div>
+            {methods.length > 0 ? (
+              <PayoutMethodPicker methods={methods} value={methodId} onChange={setMethodId} />
+            ) : (
+              <div className="min-w-50 flex-1">
+                <Label className="text-xs">UPI ID or bank account</Label>
+                <Input
+                  placeholder="you@upi or A/C + IFSC"
+                  value={destination}
+                  onChange={(e) => setDestination(e.target.value)}
+                />
+              </div>
+            )}
+            <Button
+              onClick={submit}
+              disabled={
+                busy ||
+                data.available < 40000 ||
+                (methods.length > 0 ? !methodId : !destination.trim())
+              }
+            >
+              {busy ? "Requesting…" : "Request payout"}
+            </Button>
+          </div>
+          {data.available < 40000 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              You need ₹400 available to cash out.
+            </p>
           )}
-          <Button
-            onClick={submit}
-            disabled={
-              busy ||
-              data.available < 40000 ||
-              (methods.length > 0 ? !methodId : !destination.trim())
-            }
-          >
-            {busy ? "Requesting…" : "Request payout"}
-          </Button>
-        </div>
-        {data.available < 40000 && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            You need ₹400 available to cash out.
-          </p>
-        )}
-      </section>
+        </section>
+      )}
 
       {!launchFree && data.available >= 49900 && (
         <section className="surface rounded-md p-5">
