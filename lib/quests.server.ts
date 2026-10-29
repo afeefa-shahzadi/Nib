@@ -142,23 +142,10 @@ export async function bumpUserStat(
   stat: "pieces_read" | "tips_received",
   delta = 1
 ) {
-  // ponytail: read-modify-write, not atomic. Fine for a per-user counter bumped
-  // by that user's own low-concurrency actions (own full-reads; tip settlement
-  // is already gated to run once). Upgrade to a SQL increment RPC if it contends.
+  // Atomic upsert + increment in SQL (migration 20261029040000).
   const supabase = await createServiceRoleClient()
-  await supabase
-    .from("user_stats")
-    .upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true })
-  const { data } = await supabase
-    .from("user_stats")
-    .select("pieces_read, tips_received")
-    .eq("user_id", userId)
-    .maybeSingle()
-  const cur = (data?.[stat] as number | null) ?? 0
-  await supabase
-    .from("user_stats")
-    .update({ [stat]: cur + delta, updated_at: new Date().toISOString() })
-    .eq("user_id", userId)
+  const { error } = await supabase.rpc("bump_user_stat", { p_user_id: userId, p_stat: stat, p_delta: delta })
+  if (error) console.error("[server] bump_user_stat failed:", error)
 }
 
 export async function checkReadThreshold(viewerId: string) {
