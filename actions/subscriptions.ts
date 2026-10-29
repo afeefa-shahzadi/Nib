@@ -4,7 +4,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { CurrencyCode } from "@/lib/currency"
 import { getServerLocalAmount } from "@/lib/currency-server"
-import { isLaunchFree, type Plan } from "@/lib/plan"
+import { isLaunchFree, type Plan, assertPaymentsOpen } from "@/lib/plan"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
 
@@ -65,6 +65,7 @@ async function ensurePlan(name: string, amountPaise: number, currency: CurrencyC
 const STUDIO_PRICE_PAISE = 49_900
 
 export async function createStudioSubscription(args: { data?: any } = {}) {
+  assertPaymentsOpen()
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
@@ -177,6 +178,7 @@ export async function cancelReaderSubscription() {
 const READER_PRICE_PAISE = 19_900
 
 export async function createReaderPassSubscription(args: { data?: any } = {}) {
+  assertPaymentsOpen()
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
@@ -235,6 +237,7 @@ export async function createReaderPassSubscription(args: { data?: any } = {}) {
 const ORG_SEAT_PRICE_PAISE = 39_900
 
 export async function createOrgSubscription(args: { data?: any } = {}) {
+  assertPaymentsOpen()
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {

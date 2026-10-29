@@ -1,4 +1,5 @@
 "use server"
+import { assertPaymentsOpen } from "@/lib/plan"
 import { createHmac, timingSafeEqual } from "crypto"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
@@ -251,6 +252,7 @@ export async function removeCreatorSponsorship(args: { data?: unknown } = {}) {
 }
 
 export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
+  assertPaymentsOpen()
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const context: ActionContext = {
@@ -322,6 +324,7 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
 }
 
 export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
+  assertPaymentsOpen()
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
@@ -478,6 +481,7 @@ export async function getMyEarnings() {
 }
 
 export async function requestPayout(args: { data?: unknown } = {}) {
+  assertPaymentsOpen()
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
@@ -811,6 +815,7 @@ export async function calculateAuthorNetPaise(
 // honoured by getMyPlan, which lazily downgrades when it lapses (no cron).
 const STUDIO_MONTH_PAISE = 49_900
 export async function redeemStudioFromEarnings() {
+  assertPaymentsOpen()
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {

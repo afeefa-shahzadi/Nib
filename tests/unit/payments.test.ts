@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, before, mock } from "node:test"
 import assert from "node:assert/strict"
+// These tests cover paid-mode behaviour; the free-launch guard has its own test (launch-guard.test.ts).
+process.env.LAUNCH_FREE = "0"
 import { makeFakeClient, ResolveCtx } from "./fake-supabase"
 
 // requestPayout and redeemStudioFromEarnings build their own admin client via

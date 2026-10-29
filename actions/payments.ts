@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
+import { assertPaymentsOpen } from "@/lib/plan"
 import { createHmac, timingSafeEqual } from "crypto"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
@@ -40,6 +41,7 @@ async function rzFetch(path: string, init: RequestInit = {}) {
 
 // ============== Create one-time order (bundle / piece / tip) ==============
 export async function createRazorpayOrder(args: { data?: any } = {}) {
+  assertPaymentsOpen()
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
@@ -156,6 +158,7 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
 
 // ============== Verify checkout signature & mark paid ==============
 export async function verifyRazorpayPayment(args: { data?: any } = {}) {
+  assertPaymentsOpen()
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
@@ -250,6 +253,7 @@ async function ensureTierPlan(tierId: string) {
 export async function createRazorpaySubscription(
   args: { data?: any } = {}
 ) {
+  assertPaymentsOpen()
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {

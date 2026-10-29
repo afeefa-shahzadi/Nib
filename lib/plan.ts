@@ -21,3 +21,8 @@ export function hasStudioAccess(plan: string | null | undefined): boolean {
 export function hasOrgAccess(plan: string | null | undefined): boolean {
   return isLaunchFree() || plan === "org"
 }
+
+/** Server-side gate for anything that moves real money. Throws while the free launch is on. */
+export function assertPaymentsOpen(): void {
+  if (isLaunchFree()) throw new Error("Payments are paused during the free launch.")
+}
