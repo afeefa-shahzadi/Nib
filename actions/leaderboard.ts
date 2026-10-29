@@ -3,6 +3,7 @@
 import { createAdminClient } from "@/lib/supabase/server"
 import { SupabaseClient } from "@supabase/supabase-js"
 import { ipToPaise } from "@/lib/tier"
+import { utcMonthStart } from "@/lib/streak"
 
 type ProfileLite = {
   id: string
@@ -34,10 +35,7 @@ async function loadProfiles(
 
 function rangeStart(timeframe: "month" | "all"): string | null {
   if (timeframe === "all") return null
-  const d = new Date()
-  d.setDate(1)
-  d.setHours(0, 0, 0, 0)
-  return d.toISOString()
+  return utcMonthStart()
 }
 
 // ============ READER LEADERBOARD ============

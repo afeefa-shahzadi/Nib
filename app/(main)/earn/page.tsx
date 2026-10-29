@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from "lucide-react"
 import Link from "next/link"
+import { useMyPlan } from "@/hooks/use-my-plan"
 import { formatCompactNumber } from "@/lib/utils"
 
 type Stream = {
@@ -30,7 +31,7 @@ type Stream = {
   details: string[]
 }
 
-function streams(fmt: (rupees: number) => string): Stream[] {
+function streams(fmt: (rupees: number) => string, launchFree: boolean): Stream[] {
   return [
     {
       icon: <Heart className="size-5 text-destructive" />,
@@ -92,9 +93,9 @@ function streams(fmt: (rupees: number) => string): Stream[] {
       blurb:
         "Show up daily. Every milestone drops a bonus into your IP balance.",
       details: [
-        "7-day streak: +50 IP (≈ ₹5)",
-        "30-day streak: +250 IP (≈ ₹25)",
-        "100-day streak: +1000 IP (≈ ₹100)",
+        `7-day streak: +50 IP${launchFree ? "" : " (≈ ₹5)"}`,
+        `30-day streak: +250 IP${launchFree ? "" : " (≈ ₹25)"}`,
+        `100-day streak: +1000 IP${launchFree ? "" : " (≈ ₹100)"}`,
       ],
     },
     {
@@ -128,6 +129,7 @@ function streams(fmt: (rupees: number) => string): Stream[] {
 
 export default function EarnPage() {
   const { code } = useCurrency()
+  const { launchFree } = useMyPlan()
   const fmt = (r: number) => formatINRMarket(r, code)
   const leaderboardFn = monthlyLeaderboard
   const { data: lb } = useQuery({
@@ -160,7 +162,7 @@ export default function EarnPage() {
         </section>
 
         <section className="container-wide grid gap-4 pb-10 sm:grid-cols-2 md:gap-5 lg:grid-cols-3">
-          {streams(fmt).map((s) => (
+          {streams(fmt, launchFree).map((s) => (
             <article
               key={s.title}
               className="surface flex flex-col rounded-xl border border-border/60 p-6"

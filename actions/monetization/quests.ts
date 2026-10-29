@@ -301,7 +301,9 @@ export async function myQuestStatus() {
       toInsert.push({ title: dailyTitle2, description: "Read at least 1 piece today.", quest_type: "daily", stat_key: "daily_read", target_value: 1, reward_xp: 50, reward_credits: 10, is_active: true })
     }
     if (toInsert.length > 0) {
-      await supabaseAdmin.from("quests").insert(toInsert)
+      // Unique index on daily titles: a concurrent first-load loses with 23505
+      // (ignored) and we just read the winner's rows below.
+      for (const row of toInsert) await supabaseAdmin.from("quests").insert(row)
       const { data: refreshed } = await supabaseAdmin.from("quests").select("*").in("title", [dailyTitle1, dailyTitle2])
       dailyQuests = refreshed || []
     }
@@ -513,27 +515,17 @@ export async function claimReward(itemId: string, type: "quest" | "achievement")
   })
   if (claimErr) return { success: false, reason: "already_claimed" }
 
-  // Award XP, Level, and Credits
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("xp, level, credits")
-    .eq("id", _auth.user.id)
-    .single()
-
-  const currentXp = profile?.xp || 0
-  const currentLevel = profile?.level || 1
-  const currentCredits = profile?.credits || 0
-  const newXp = currentXp + (item.reward_xp || 0)
-  const newCredits = currentCredits + (item.reward_credits || 0)
-
-  // Leveling curve: 1000 XP per level
-  const newLevel = Math.floor(newXp / 1000) + 1
-
-  await supabaseAdmin.from("profiles").update({
-    xp: newXp,
-    level: newLevel,
-    credits: newCredits,
-  }).eq("id", _auth.user.id)
+  // Award XP/credits/level with one atomic SQL increment so concurrent claims
+  // of different items can't overwrite each other's award.
+  const { data: awarded, error: awardErr } = await supabaseAdmin.rpc("claim_award", {
+    p_user: _auth.user.id,
+    p_xp: item.reward_xp || 0,
+    p_credits: item.reward_credits || 0,
+  })
+  if (awardErr) throw new Error("Award failed")
+  const row = Array.isArray(awarded) ? awarded[0] : awarded
+  const currentLevel = row?.old_level ?? 1
+  const newLevel = row?.new_level ?? currentLevel
 
   const leveledUp = newLevel > currentLevel
   const tierInfo = leveledUp && tierChanged(currentLevel, newLevel)

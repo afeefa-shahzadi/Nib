@@ -9,6 +9,7 @@ import {
   Flame, Trophy, Sparkles, Check, Loader2, Zap,
   Target, Medal, ExternalLink,
 } from "lucide-react"
+import { toast } from "sonner"
 import confetti from "canvas-confetti"
 import { cssColor } from "@/lib/css-color"
 
@@ -36,9 +37,18 @@ export default function GamificationPage() {
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ["--success", "--info", "--note"].map(cssColor) })
         // Invalidate so React Query fetches fresh data immediately
         await queryClient.invalidateQueries({ queryKey: ["quest-status"] })
+      } else {
+        const msg: Record<string, string> = {
+          expired: "This daily quest has expired.",
+          already_claimed: "Already claimed.",
+          not_earned: "You haven't completed this yet.",
+        }
+        toast.error(msg[res.reason as string] ?? "Couldn't claim this reward.")
+        await queryClient.invalidateQueries({ queryKey: ["quest-status"] })
       }
     } catch (e) {
       console.error(e)
+      toast.error("Couldn't claim this reward. Try again.")
     } finally {
       setClaiming(null)
     }

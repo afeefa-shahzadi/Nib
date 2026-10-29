@@ -5,18 +5,16 @@
 // service-role client. insight_points/daily_quests have no INSERT policy for
 // `authenticated` (writes are system-only).
 import { createServiceRoleClient } from "@/lib/supabase/server"
+import { utcDayStart } from "@/lib/streak"
 
-// Rebalanced so a dedicated reader+author can clear the ₹400 payout floor
-// in roughly 2–3 months of daily activity (≈58 IP/day max ≈ ₹5.8/day).
-// Funded by Studio subs, the 10% Free-tier fee on tips/sponsorships,
-// and the reader pool — quests are a small slice of that, not the whole pie.
+// Insight Points are non-cashable status points (rank, level, perks).
 export const QUEST_POINTS = {
-  // Reader quests — max 25 IP/day (≈ ₹2.5)
+  // Reader quests — max 25 IP/day
   read_3: 8,
   annotate_1: 10,
   clap_5: 4,
   follow_1: 3,
-  // Author quests — max 33 IP/day (≈ ₹3.3)
+  // Author quests — max 33 IP/day
   publish_1: 20,
   reply_1: 8,
 } as const
@@ -31,42 +29,21 @@ export const READER_QUESTS: QuestKey[] = [
 ]
 export const AUTHOR_QUESTS: QuestKey[] = ["publish_1", "reply_1"]
 
-function startOfTodayISO() {
-  const t = new Date()
-  t.setHours(0, 0, 0, 0)
-  return t.toISOString()
-}
+const startOfTodayISO = () => utcDayStart()
 
-/** Idempotently award one quest for today. Safe to call from any handler. */
+/** Idempotently award one quest for today (UTC). Safe to call from any handler. */
 export async function tickQuest(userId: string, key: QuestKey) {
   try {
     const supabase = await createServiceRoleClient()
-    const today = startOfTodayISO()
-    const { data: existing } = await supabase
-      .from("daily_quests")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("quest_key", key)
-      .gte("completed_at", today)
-      .maybeSingle()
-    if (existing) return { already: true, points: 0 }
     const points = QUEST_POINTS[key]
-    await supabase.from("daily_quests").insert({
-      // quest_type is a legacy NOT-NULL column the code otherwise ignores in
-      // favour of quest_key; set it to the same value so the completion row
-      // actually persists (without it the insert 400s and the quest is never
-      // recorded, so its daily cap never applies and IP can be re-awarded).
-      quest_type: key,
-      user_id: userId,
-      quest_key: key,
-      points_awarded: points,
+    // One atomic RPC: unique (user, quest, UTC day) insert + IP row only if it won.
+    const { data, error } = await supabase.rpc("tick_quest", {
+      p_user: userId,
+      p_key: key,
+      p_points: points,
     })
-    await supabase.from("insight_points").insert({
-      user_id: userId,
-      points,
-      reason: "daily_quest",
-    })
-    return { already: false, points }
+    if (error) throw error
+    return data ? { already: false, points } : { already: true, points: 0 }
   } catch (e) {
     console.error("[tickQuest]", key, e)
     return { already: false, points: 0 }

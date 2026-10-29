@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase/client"
 import { myLeaderboardRank } from "@/actions/leaderboard"
 import { useCurrency, formatPaiseMarket } from "@/lib/currency"
 import { formatCompactNumber } from "@/lib/utils"
+import { useMyPlan } from "@/hooks/use-my-plan"
 
 export function LeaderboardRankCard({
   audience,
@@ -15,6 +16,7 @@ export function LeaderboardRankCard({
 }) {
   const [uid, setUid] = useState<string | null>(null)
   const { code } = useCurrency()
+  const { launchFree } = useMyPlan()
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null))
   }, [])
@@ -53,7 +55,7 @@ export function LeaderboardRankCard({
       <p className="mt-1 text-xs text-muted-foreground">
         {audience === "author"
           ? row && data?.author
-            ? `${formatCompactNumber(data.author.followers)} followers · ${formatPaiseMarket(data.author.earningsPaise, code)} earned`
+            ? `${formatCompactNumber(data.author.followers)} followers${launchFree ? "" : ` · ${formatPaiseMarket(data.author.earningsPaise, code)} earned`}`
             : "Publish a piece to enter the author board."
           : row && data?.reader
             ? `${formatCompactNumber(data.reader.points)} insight pts`

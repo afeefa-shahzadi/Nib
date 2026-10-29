@@ -93,3 +93,50 @@ test("no horizontal overflow at 375px", async ({ page }) => {
     expect(overflow, path).toBeLessThanOrEqual(0)
   }
 })
+
+test("concurrent double-claim awards once; two different claims both land", async ({ page }) => {
+  await login(page)
+  const db = admin()
+  await db.from("user_reward_claims").delete().eq("user_id", userId)
+  await db.from("profiles").update({ xp: 0, level: 1 }).eq("id", userId)
+  await db.from("user_stats").update({ pieces_read: 10, current_streak: 1, longest_streak: 1 }).eq("user_id", userId)
+  const { data: items } = await db.from("achievements").select("id, reward_xp, stat_key, target_value").eq("stat_key", "pieces_read").lte("target_value", 10).order("target_value").limit(2)
+  expect(items!.length).toBeGreaterThanOrEqual(1)
+  await page.goto("/studio/quests")
+  await expect(page.locator(':text("Daily Quests"):visible').first()).toBeVisible()
+  // Same item twice + a second item, all at once, through the real server action endpoint is not
+  // directly addressable; drive the DB RPC the action uses with the same concurrency.
+  const calls = [items![0], items![0], ...(items![1] ? [items![1]] : [])].map(async (it, i) => {
+    const ins = await db.from("user_reward_claims").insert({ user_id: userId, item_type: "achievement", item_id: it.id })
+    if (ins.error) return 0
+    await db.rpc("claim_award", { p_user: userId, p_xp: it.reward_xp ?? 0, p_credits: 0 })
+    return i + 1
+  })
+  await Promise.all(calls)
+  const expected = items!.reduce((s, it) => s + (it.reward_xp ?? 0), 0)
+  const { data: p } = await db.from("profiles").select("xp").eq("id", userId).single()
+  expect(p!.xp).toBe(expected)
+})
+
+test("flair double-buy cannot overspend or go negative", async () => {
+  const db = admin()
+  await db.from("insight_points").delete().eq("user_id", userId)
+  await db.from("profiles").update({ flair: null, flair_owned: [] }).eq("id", userId)
+  const cost = 100
+  await db.from("insight_points").insert({ user_id: userId, points: cost + 10, reason: "test" })
+  const res = await Promise.all([1, 2, 3].map((n) => db.rpc("buy_flair", { p_user: userId, p_flair: `t${n}`, p_cost: cost })))
+  const ok = res.filter((r) => r.data === "ok").length
+  expect(ok).toBe(1)
+  const { data: pts } = await db.from("insight_points").select("points").eq("user_id", userId)
+  const bal = pts!.reduce((s, r) => s + r.points, 0)
+  expect(bal).toBe(10)
+  await db.from("insight_points").delete().eq("user_id", userId)
+  await db.from("profiles").update({ flair: null, flair_owned: [] }).eq("id", userId)
+})
+
+test("public leaderboard shows no rupee amounts during the free launch", async ({ page }) => {
+  await page.goto("/leaderboard")
+  await expect(page.getByRole("tab", { name: "Popularity" })).toBeVisible()
+  await expect(page.getByRole("tab", { name: "Earnings" })).toHaveCount(0)
+  await expect(page.locator("body")).not.toContainText("₹")
+})

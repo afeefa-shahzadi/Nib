@@ -3,6 +3,10 @@
 
 export const utcDay = (d = new Date()) => d.toISOString().slice(0, 10)
 
+/** ISO instant of 00:00 UTC on `d`'s day / first of its month. */
+export const utcDayStart = (d = new Date()) => `${utcDay(d)}T00:00:00.000Z`
+export const utcMonthStart = (d = new Date()) => `${utcDay(d).slice(0, 7)}-01T00:00:00.000Z`
+
 export function addDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)

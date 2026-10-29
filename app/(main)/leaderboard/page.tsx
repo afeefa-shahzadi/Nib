@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { useCurrency, formatPaiseMarket } from "@/lib/currency"
+import { useMyPlan } from "@/hooks/use-my-plan"
 import { authorLeaderboard, readerLeaderboard } from "@/actions/leaderboard"
 import { ArrowDown, ArrowUp, Search, Trophy } from "lucide-react"
 import Image from "next/image"
@@ -184,6 +185,7 @@ function SortableTable<
 
 export default function LeaderboardPage() {
   const { code } = useCurrency()
+  const { launchFree } = useMyPlan()
   const [timeframe, setTimeframe] = useState<Timeframe>("all")
   const [query, setQuery] = useState("")
   const [audience, setAudience] = useState<"author" | "reader">("author")
@@ -317,7 +319,7 @@ export default function LeaderboardPage() {
                 <TabsList>
                   <TabsTrigger value="popularity">Popularity</TabsTrigger>
                   <TabsTrigger value="activeness">Activeness</TabsTrigger>
-                  <TabsTrigger value="earnings">Earnings</TabsTrigger>
+                  {!launchFree && <TabsTrigger value="earnings">Earnings</TabsTrigger>}
                 </TabsList>
                 <TabsContent value="popularity" className="mt-4">
                   {authorQ.isLoading ? (
@@ -343,7 +345,7 @@ export default function LeaderboardPage() {
                     />
                   )}
                 </TabsContent>
-                <TabsContent value="earnings" className="mt-4">
+                {!launchFree && <TabsContent value="earnings" className="mt-4">
                   {authorQ.isLoading ? (
                     <Skel />
                   ) : (
@@ -354,7 +356,7 @@ export default function LeaderboardPage() {
                       query={query}
                     />
                   )}
-                </TabsContent>
+                </TabsContent>}
               </Tabs>
             </TabsContent>
 
@@ -362,7 +364,7 @@ export default function LeaderboardPage() {
               <Tabs defaultValue="activeness">
                 <TabsList>
                   <TabsTrigger value="activeness">Activeness</TabsTrigger>
-                  <TabsTrigger value="earnings">Earnings</TabsTrigger>
+                  {!launchFree && <TabsTrigger value="earnings">Earnings</TabsTrigger>}
                 </TabsList>
                 <TabsContent value="activeness" className="mt-4">
                   {readerQ.isLoading ? (
@@ -376,7 +378,7 @@ export default function LeaderboardPage() {
                     />
                   )}
                 </TabsContent>
-                <TabsContent value="earnings" className="mt-4">
+                {!launchFree && <TabsContent value="earnings" className="mt-4">
                   {readerQ.isLoading ? (
                     <Skel />
                   ) : (
@@ -387,7 +389,7 @@ export default function LeaderboardPage() {
                       query={query}
                     />
                   )}
-                </TabsContent>
+                </TabsContent>}
               </Tabs>
             </TabsContent>
           </Tabs>
