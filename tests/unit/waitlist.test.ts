@@ -17,6 +17,20 @@ mock.module("@/actions/content/profile", {
   namedExports: { getMyRole: async () => ({ primary: role }) },
 })
 
+let limited = false
+const limitCalls: string[] = []
+mock.module("@/lib/rate-limit.server", {
+  namedExports: {
+    checkRateLimit: async (bucket: string, id: string) => {
+      limitCalls.push(`${bucket}:${id}`)
+      return { ok: !limited, remaining: 0, resetAt: new Date() }
+    },
+  },
+})
+mock.module("next/headers", {
+  namedExports: { headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }) },
+})
+
 let wl: typeof import("@/actions/waitlist")
 before(async () => {
   wl = await import("@/actions/waitlist")
@@ -114,4 +128,15 @@ test("listWaitlist admin: query error throws", async () => {
   role = "admin"
   fake = makeFakeClient(() => ({ error: { message: "boom" } }))
   await assert.rejects(() => wl.listWaitlist())
+})
+
+test("joinWaitlist throttles anon callers per IP and writes nothing when limited", async () => {
+  fake = makeFakeClient(() => ({ error: null }), null)
+  limited = true
+  limitCalls.length = 0
+  const r = await wl.joinWaitlist({ data: { item: "studio", email: "a@b.co" } })
+  limited = false
+  assert.deepEqual(r, { error: "Too many requests. Try again later." })
+  assert.deepEqual(limitCalls, ["waitlist:203.0.113.7"])
+  assert.equal(upserts().length, 0)
 })

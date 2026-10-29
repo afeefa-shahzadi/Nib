@@ -64,3 +64,6 @@ export function nibLayout(body: string, opts: NibLayoutOptions = {}) {
 <tr><td style="padding:20px 4px 0;font-family:${C.sans};font-size:12px;line-height:1.6;color:${C.muted}">${footer}${escapeHtml(BRAND_NAME)} · ${escapeHtml(BRAND_TAGLINE)}</td></tr>
 </table></td></tr></table></body></html>`
 }
+
+/** Display name safe inside a quoted From header: drops quotes, backslashes and line breaks. */
+export const fromName = (name: string) => name.replace(/["\\\r\n]/g, "")

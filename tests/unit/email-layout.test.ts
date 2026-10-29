@@ -1,6 +1,10 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { nibButton, nibLayout } from "../../lib/email-layout"
+import { fromName, nibButton, nibLayout } from "../../lib/email-layout"
+
+test("fromName drops quotes, backslashes and line breaks but keeps letters", () => {
+  assert.equal(fromName('Ra"ri \\ O\'Neil\r\nBcc: x'), "Rari  O'NeilBcc: x")
+})
 
 test("nibLayout wraps the body in the Nib frame with wordmark and footer", () => {
   const html = nibLayout("<p>Hello</p>", { preview: "Hi <there>", footer: "Why you got this." })

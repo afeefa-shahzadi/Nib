@@ -2,7 +2,7 @@ import { CONTACT_EMAIL } from "@/lib/brand"
 import nodemailer from "nodemailer"
 import { sendBulkDispatch } from "@/lib/newsletter-send"
 import { queueIfRateLimited } from "@/lib/email-outbox"
-import { escapeHtml as esc, nibButton, nibLayout, type NibLayoutOptions } from "@/lib/email-layout"
+import { escapeHtml as esc, fromName, nibButton, nibLayout, type NibLayoutOptions } from "@/lib/email-layout"
 
 // Lazily initialized transporter: real SMTP when SMTP_HOST is set,
 // Ethereal test account in dev, null in production (callers skip + warn).
@@ -125,7 +125,7 @@ export async function sendPublishEmail({
     }
     const { sent, queued, lost } = await sendBulkDispatch({
       transporter: t,
-      from: `"${authorName} on Nib" <${EMAIL_FROM}>`,
+      from: `"${fromName(authorName)} on Nib" <${EMAIL_FROM}>`,
       subject: `New piece: ${pieceTitle}`,
       recipients: recipientEmails,
       authorId,
@@ -155,7 +155,7 @@ export async function sendSubscriptionEmail({
 
   const authorUrl = `${APP_URL}/u/${authorHandle}`
   const mail = {
-      from: `"${authorName} on Nib" <${EMAIL_FROM}>`,
+      from: `"${fromName(authorName)} on Nib" <${EMAIL_FROM}>`,
       to: recipientEmail,
       subject: `You are now subscribed to ${authorName}`,
       text: `Hi there,\n\nYou have successfully subscribed to ${authorName} (@${authorHandle}). You will now receive their latest pieces directly in your inbox.\n\nVisit their studio: ${authorUrl}`,

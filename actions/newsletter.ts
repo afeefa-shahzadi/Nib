@@ -7,6 +7,7 @@ import { render } from "react-email"
 import nodemailer from "nodemailer"
 import { NibDispatchEmail } from "@/emails/nib-dispatch"
 import { sendBulkDispatch } from "@/lib/newsletter-send"
+import { fromName } from "@/lib/email-layout"
 import React from "react"
 
 export async function dispatchNewsletter(_args: { data?: any } = {}) {
@@ -96,7 +97,7 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
     console.warn("[email] SMTP_HOST not set; newsletter not sent")
     return { success: false, error: "Email sending is not configured." }
   }
-  const from = `"${authorName} on Nib" <${process.env.EMAIL_FROM ?? CONTACT_EMAIL}>`
+  const from = `"${fromName(authorName)} on Nib" <${process.env.EMAIL_FROM ?? CONTACT_EMAIL}>`
 
   // One personalized email per recipient so each carries its own working
   // unsubscribe link + one-click headers.
