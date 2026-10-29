@@ -4,6 +4,7 @@ import { createAdminClient, createServiceRoleClient, createClient } from "@/lib/
 import { ActionContext } from "@/lib/types/actions"
 import { getTier, tierChanged, streakRestoreCost } from "@/lib/tier"
 import { isLaunchFree } from "@/lib/plan"
+import { utcDay, streakStep, isStaleDailyQuest } from "@/lib/streak"
 
 // Grace window: 47 hours (same-day + next day, like Snapchat)
 const RESTORE_WINDOW_HOURS = 47
@@ -29,9 +30,7 @@ export async function tickReadingStreak() {
     // Auto-create user_stats if not exists
     await supabaseAdmin.from("user_stats").upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true })
 
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const todayStr = today.toISOString().slice(0, 10)
+    const todayStr = utcDay()
 
     const { data: cur } = await supabaseAdmin
       .from("user_stats")
@@ -42,9 +41,6 @@ export async function tickReadingStreak() {
     if (!cur) {
       return { streak: 0, longest: 0, awarded: false, bonus: 0, broke: false, previousStreak: 0, canRestore: false, isNewRecord: false }
     }
-
-    const yesterday = new Date(today)
-    yesterday.setDate(yesterday.getDate() - 1)
 
     // Already ticked today — return current state
     if (cur.last_active_date === todayStr) {
@@ -60,33 +56,17 @@ export async function tickReadingStreak() {
       }
     }
 
-    const yesterdayStr = yesterday.toISOString().slice(0, 10)
-    const lastActive = cur.last_active_date ?? null
-
     const month = todayStr.slice(0, 7) // YYYY-MM
     const restoresUsed =
       cur.streak_restores_month === month ? (cur.streak_restores_used ?? 0) : 0
 
-    let streak = 1
-    let broke = false
-    let previousStreak = 0
-    let frozen = false
-
-    if (lastActive === yesterdayStr) {
-      // Continued streak
-      streak = (cur.current_streak ?? 0) + 1
-    } else if (lastActive) {
-      // Missed at least 1 day. One free freeze per month forgives the gap and
-      // keeps the streak going — turns the streak from a pay-to-restore
-      // punishment into a safety net. Only breaks once the free freeze is spent.
-      if (restoresUsed < 1) {
-        frozen = true
-        streak = (cur.current_streak ?? 0) + 1
-      } else {
-        broke = true
-        previousStreak = cur.current_streak ?? 0
-      }
-    }
+    // One free freeze per month forgives a single missed day; longer gaps break.
+    const { streak, broke, frozen, previousStreak } = streakStep({
+      lastActive: cur.last_active_date ?? null,
+      today: todayStr,
+      current: cur.current_streak ?? 0,
+      freezeAvailable: restoresUsed < 1,
+    })
 
     const prevLongest = cur.longest_streak ?? 0
     const longest = Math.max(streak, prevLongest)
@@ -112,7 +92,17 @@ export async function tickReadingStreak() {
       updatePayload.streak_restores_month = month
     }
 
-    await supabaseAdmin.from("user_stats").update(updatePayload).eq("user_id", userId)
+    // Compare-and-set on last_active_date: a concurrent tick loses here and must
+    // not re-award the milestone bonus.
+    const { data: won } = await supabaseAdmin
+      .from("user_stats")
+      .update(updatePayload)
+      .eq("user_id", userId)
+      .or(`last_active_date.is.null,last_active_date.neq.${todayStr}`)
+      .select("user_id")
+    if (!won?.length) {
+      return { streak: cur.current_streak, longest: cur.longest_streak, awarded: false, bonus: 0, broke: false, previousStreak: 0, canRestore: false, isNewRecord: false }
+    }
 
     // Milestone IP bonus on the canonical (visible) streak. Values match the
     // /earn copy: 7-day +50, 30-day +250, 100-day +1000. Only fires the day the
@@ -179,18 +169,27 @@ export async function restoreStreak() {
     }
   }
 
-  // Deduct credits and restore streak atomically (two updates)
-  await Promise.all([
-    supabaseAdmin.from("profiles").update({
-      credits: currentCredits - cost,
-    }).eq("id", userId),
-    supabaseAdmin.from("user_stats").update({
-      current_streak: restoredStreak,
-      streak_broken_at: null,
-      streak_broken_value: 0,
-      updated_at: new Date().toISOString(),
-    }).eq("user_id", userId),
-  ])
+  // Claim the break first (compare-and-set on streak_broken_at) so concurrent
+  // restores can't both pay/apply; refund if the charge then loses its own race.
+  const { data: claimed } = await supabaseAdmin.from("user_stats").update({
+    current_streak: restoredStreak,
+    streak_broken_at: null,
+    streak_broken_value: 0,
+    updated_at: new Date().toISOString(),
+  }).eq("user_id", userId).eq("streak_broken_at", cur.streak_broken_at).select("user_id")
+  if (!claimed?.length) return { success: false, reason: "no_break" as const }
+
+  const { data: charged } = await supabaseAdmin.from("profiles")
+    .update({ credits: currentCredits - cost })
+    .eq("id", userId).eq("credits", currentCredits).select("id")
+  if (!charged?.length) {
+    await supabaseAdmin.from("user_stats").update({
+      current_streak: 1,
+      streak_broken_at: cur.streak_broken_at,
+      streak_broken_value: restoredStreak,
+    }).eq("user_id", userId)
+    return { success: false, reason: "insufficient_credits" as const, cost, currentCredits }
+  }
 
   return {
     success: true as const,
@@ -283,7 +282,7 @@ export async function myQuestStatus() {
   const claimedItemIds = new Set((claims || []).map(c => c.item_id))
 
   // 3. Generate or Fetch Today's Daily Quests
-  const todayDateStr = new Date().toISOString().slice(0, 10)
+  const todayDateStr = utcDay()
   const dailyTitle1 = `Daily Login (${todayDateStr})`
   const dailyTitle2 = `Daily Reader (${todayDateStr})`
 
@@ -382,8 +381,10 @@ export async function myQuestStatus() {
          .eq("quest_type", "lifetime")
          .eq("stat_key", key)
          .lte("target_value", currentVal)
-         
+         .order("target_value", { ascending: false })
+
        if (completableQuests) {
+          // Walk highest->lowest so the lowest unclaimed one ends up shown (claim in order).
           completableQuests.forEach(q => {
             if (!claimedItemIds.has(q.id)) {
               // Replace the "next" quest for this key with the completable one so they can claim it first
@@ -398,6 +399,7 @@ export async function myQuestStatus() {
          .select("*")
          .eq("stat_key", key)
          .lte("target_value", currentVal)
+         .order("target_value", { ascending: false })
 
        if (completableAchievements) {
           completableAchievements.forEach(a => {
@@ -450,7 +452,7 @@ async function currentStatValue(
 ): Promise<number> {
   if (statKey === "daily_login") return 1 // authenticated caller = logged in today
   if (statKey === "daily_read") {
-    const today = new Date().toISOString().slice(0, 10)
+    const today = utcDay()
     const { count } = await svc
       .from("telemetry_events")
       .select("*", { count: "exact", head: true })
@@ -491,6 +493,10 @@ export async function claimReward(itemId: string, type: "quest" | "achievement")
     .single()
 
   if (!item) throw new Error("Item not found")
+
+  // Daily quests are one row per date; yesterday's must not be claimable today
+  // (the daily_read check only looks at today's reads).
+  if (type === "quest" && isStaleDailyQuest(item, utcDay())) return { success: false, reason: "expired" }
 
   // Verify the reward was actually earned — the client-side `can_claim` gate is
   // display only; without this a user could claim any reward id outright.
