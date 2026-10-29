@@ -48,7 +48,6 @@ screenshots/
 
 # local-only dev helpers (screenshot/seed harness)
 scripts/screenshots.mjs
-scripts/seed-users.mjs
 scripts/reverify.mjs
 
 # Local Claude chat transcripts (may contain secrets)
