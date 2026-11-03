@@ -2,7 +2,7 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
-import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess, isPieceViewable, gateBlocks } from "../helpers"
+import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess, isPieceViewable, gateBlocks, gateBranches } from "../helpers"
 
 // ---------- PUBLIC: list latest published pieces ----------
 export async function listPublishedPieces() {
@@ -140,7 +140,7 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
         .select("*")
         .eq("parent_object_id", piece.id)
         .eq("state", "published")
-        .eq("visibility", "public")
+        .in("visibility", ["public", "members_only"])
         .order("created_at", { ascending: false }),
       supabaseAdmin
         .from("profiles")
@@ -209,7 +209,7 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
       piece,
       blocks: safeBlocks,
       commentSources: (responses ?? []).flatMap((r: { sources?: import("@/lib/types/content").SourceCitation[] }) => r.sources || []),
-      branches: branches ?? [],
+      branches: gateBranches(branches ?? [], hasAccess),
       author,
       prev,
       next,

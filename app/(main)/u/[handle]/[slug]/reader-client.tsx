@@ -632,6 +632,7 @@ export function ReaderClient({
                   isAuthor={viewerId === piece.author_id}
                   tipRef={tipRef}
                   onSignInRequired={() => router.push("/login")}
+                  onJoin={subscribe}
             sourcesCount={sourceCount}
             onShowSources={() => setSourcesOpen(true)}
                   variant="mobile-sheet"
@@ -834,6 +835,7 @@ export function ReaderClient({
             isAuthor={viewerId === piece.author_id}
             tipRef={tipRef}
             onSignInRequired={() => router.push("/login")}
+                  onJoin={subscribe}
             sourcesCount={sourceCount}
             onShowSources={() => setSourcesOpen(true)}
             variant="mobile-footer"
@@ -853,6 +855,7 @@ export function ReaderClient({
             isAuthor={viewerId === piece.author_id}
             tipRef={tipRef}
             onSignInRequired={() => router.push("/login")}
+                  onJoin={subscribe}
             sourcesCount={sourceCount}
             onShowSources={() => setSourcesOpen(true)}
           />

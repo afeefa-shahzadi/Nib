@@ -22,6 +22,7 @@ interface ReaderAsideProps {
   isAuthor?: boolean
   tipRef: React.RefObject<HTMLDivElement | null>
   onSignInRequired: () => void
+  onJoin?: () => void
   isMobileSheet?: boolean
   variant?: "desktop" | "mobile-sheet" | "mobile-footer"
   sourcesCount?: number
@@ -38,6 +39,7 @@ export function ReaderAside({
   isAuthor,
   tipRef,
   onSignInRequired,
+  onJoin,
   isMobileSheet,
   variant = "desktop",
   sourcesCount = 0,
@@ -123,27 +125,27 @@ export function ReaderAside({
       {showBranches && branches.length > 0 && (
         <Panel id="branches" value="branches" title={`Branches · ${branches.length}`}>
           <ul className="space-y-3">
-            {branches.map((b) => {
-              const gated = b.visibility !== "public" && !authed
-              return (
-                <li key={b.id}>
-                  <p className="text-xs text-primary first-letter:uppercase">
-                    {b.branch_type}
-                  </p>
+            {branches.map((b) => (
+              <li key={b.id}>
+                <p className="text-xs text-primary first-letter:uppercase">
+                  {b.branch_type}
+                  {b.visibility === "members_only" && <span className="text-muted-foreground"> · Members</span>}
+                </p>
+                {b.locked ? (
+                  <button
+                    type="button"
+                    onClick={onJoin ?? onSignInRequired}
+                    className="-mx-2 mt-1 min-h-11 rounded px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                  >
+                    {authed ? "Become a member to see this branch" : "Sign in to see this branch"}
+                  </button>
+                ) : (
                   <p className="mt-1 text-sm text-foreground">
                     {b.purpose ?? b.summary ?? "Untitled branch"}
                   </p>
-                  {gated && (
-                    <Link
-                      href="/login"
-                      className="mt-1 inline-block text-xs text-muted-foreground hover:text-foreground"
-                    >
-                      Sign in to read →
-                    </Link>
-                  )}
-                </li>
-              )
-            })}
+                )}
+              </li>
+            ))}
           </ul>
         </Panel>
       )}
