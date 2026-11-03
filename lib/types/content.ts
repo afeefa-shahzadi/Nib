@@ -66,6 +66,7 @@ export interface BranchData {
   visibility: string
   purpose: string | null
   summary: string | null
+  locked?: boolean
 }
 
 // Mini branch structure used in lists

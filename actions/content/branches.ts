@@ -199,8 +199,14 @@ export async function listMyBranches() {
       .from("content_objects")
       .select("id, title, slug")
       .eq("author_id", context.userId)
+    const { data: me } = await context.supabase
+      .from("profiles")
+      .select("handle")
+      .eq("id", context.userId)
+      .maybeSingle()
+    const handle: string | null = me?.handle ?? null
     const pieceIds = (pieces ?? []).map((p: { id: string }) => p.id)
-    if (pieceIds.length === 0) return { pieces: pieces ?? [], branches: [] }
+    if (pieceIds.length === 0) return { pieces: pieces ?? [], branches: [], handle }
     const { data: branches, error } = await context.supabase
       .from("branches")
       .select("*")
@@ -210,7 +216,7 @@ export async function listMyBranches() {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
     }
-    return { pieces: pieces ?? [], branches: branches ?? [] }
+    return { pieces: pieces ?? [], branches: branches ?? [], handle }
   }
   return await __handler({ context })
 }

@@ -57,6 +57,18 @@ export function gateBlocks<T extends { monetization_eligible?: boolean; content:
   return blocks.map((b) => (b.monetization_eligible && !hasAccess ? { ...b, content: {} } : b))
 }
 
+// Members-only branches stay listed but lose their text for readers without access.
+export function gateBranches<T extends { visibility: string; purpose: string | null; summary: string | null }>(
+  branches: T[],
+  hasAccess: boolean
+): (T & { locked: boolean })[] {
+  return branches.map((b) =>
+    b.visibility === "members_only" && !hasAccess
+      ? { ...b, purpose: null, summary: null, locked: true }
+      : { ...b, locked: false }
+  )
+}
+
 // Does viewer have access to monetization-gated blocks? An active membership
 // opens every piece by the author; a paid piece purchase opens only that piece,
 // and a paid bundle opens the pieces in it.

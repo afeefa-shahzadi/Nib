@@ -127,3 +127,14 @@ test("bundle purchase unlocks the pieces in that bundle only", async () => {
   // another writer's piece in a1's bundle stays locked
   assert.equal(await helpers.viewerHasAuthorAccess("u1", "a2", "p1"), false)
 })
+
+test("members-only branches lose their text for readers without access", () => {
+  const branches = [
+    { id: "b1", visibility: "public", purpose: "p", summary: "s" },
+    { id: "b2", visibility: "members_only", purpose: "secret", summary: "secret" },
+  ]
+  const locked = helpers.gateBranches(branches, false)
+  assert.deepEqual(locked[0], { ...branches[0], locked: false })
+  assert.deepEqual(locked[1], { id: "b2", visibility: "members_only", purpose: null, summary: null, locked: true })
+  assert.deepEqual(helpers.gateBranches(branches, true).map((b) => b.locked), [false, false])
+})
