@@ -411,6 +411,80 @@ export async function getRoomContext(args: { data?: any } = {}) {
   }
 }
 
+// AUTHOR: every room on the caller's pieces, with piece, reply count and last activity
+export async function listMyRooms() {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await (await createClient()).auth.getUser()
+  const userId = _auth?.user?.id
+  if (!userId) throw new Error("Unauthorized")
+  const [{ data: pieces }, { data: me }] = await Promise.all([
+    supabaseAdmin.from("content_objects").select("id, title, slug, status").eq("author_id", userId),
+    supabaseAdmin.from("profiles").select("handle").eq("id", userId).maybeSingle(),
+  ])
+  const handle: string | null = me?.handle ?? null
+  const ids = (pieces ?? []).map((p: { id: string }) => p.id)
+  if (ids.length === 0) return { rooms: [], handle }
+  const { data: rooms, error } = await supabaseAdmin
+    .from("debate_rooms")
+    .select(ROOM_ACCESS_COLS)
+    .in("content_object_id", ids)
+    .order("created_at", { ascending: false })
+  if (error) {
+    console.error("[server]", error)
+    throw new Error("Request failed. Please try again.")
+  }
+  const roomIds = (rooms ?? []).map((r: { id: string }) => r.id)
+  // ponytail: pulls one row per reply; switch to a grouped view if rooms get thousands of replies
+  const { data: msgs } = roomIds.length
+    ? await supabaseAdmin.from("debate_messages").select("room_id, created_at").in("room_id", roomIds)
+    : { data: [] }
+  const stats = new Map<string, { n: number; last: string }>()
+  for (const m of (msgs ?? []) as { room_id: string; created_at: string }[]) {
+    const s = stats.get(m.room_id) ?? { n: 0, last: m.created_at }
+    stats.set(m.room_id, { n: s.n + 1, last: m.created_at > s.last ? m.created_at : s.last })
+  }
+  const pieceById = new Map((pieces ?? []).map((p: { id: string }) => [p.id, p]))
+  return {
+    handle,
+    rooms: (rooms ?? []).map((r: any) => ({
+      ...r,
+      piece: pieceById.get(r.content_object_id) ?? null,
+      reply_count: stats.get(r.id)?.n ?? 0,
+      last_activity: stats.get(r.id)?.last ?? r.created_at,
+    })),
+  }
+}
+
+// ROOM CREATOR: rename or reword a room. Who can join stays fixed so nobody is
+// locked out of a conversation they're already in.
+export async function updateRoom(args: { data?: any } = {}) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await (await createClient()).auth.getUser()
+  const userId = _auth?.user?.id
+  if (!userId) throw new Error("Unauthorized")
+  const { id, title, prompt } = (args?.data ?? {}) as { id: string; title: string; prompt?: string | null }
+  const { data: room } = await supabaseAdmin
+    .from("debate_rooms")
+    .select("id, created_by")
+    .eq("id", id)
+    .maybeSingle()
+  if (!room || room.created_by !== userId) throw new Error("Not authorized")
+  const t = (title ?? "").trim()
+  if (!t) throw new Error("Give the room a title")
+  if (t.length > 200) throw new Error("Keep the title under 200 characters")
+  const pr = (prompt ?? "").trim()
+  if (pr.length > 1000) throw new Error("Keep the prompt under 1,000 characters")
+  const { error } = await supabaseAdmin
+    .from("debate_rooms")
+    .update({ title: t, prompt: pr || null })
+    .eq("id", id)
+  if (error) {
+    console.error("[server]", error)
+    throw new Error("Request failed. Please try again.")
+  }
+  return { ok: true }
+}
+
 // ROOM CREATOR: pin (or clear) the closing summary of a debate
 export async function setRoomSummary(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
