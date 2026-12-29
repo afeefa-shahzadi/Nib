@@ -307,9 +307,9 @@ export default function AuthorClient({
             ) : (
               <>
                 <ul>
-                  {pinned && !filtering && <PieceRow p={pinned} pinned />}
+                  {pinned && !filtering && <PieceRow p={pinned} pinned handle={author.handle} />}
                   {list.slice(0, shown).map((p) => (
-                    <PieceRow key={p.id} p={p} />
+                    <PieceRow key={p.id} p={p} handle={author.handle} />
                   ))}
                 </ul>
                 <ShowMore total={list.length} shown={shown} onMore={() => setMore({ key: pageKey, n: shown + PAGE })} />
@@ -362,7 +362,7 @@ export default function AuthorClient({
             <TabsContent value="clapped" className="mt-6">
               <ul>
                 {clapped.slice(0, shownClapped).map((p) => (
-                  <PieceRow key={p.id} p={p} />
+                  <PieceRow key={p.id} p={p} handle={author.handle} />
                 ))}
               </ul>
               <ShowMore total={clapped.length} shown={shownClapped} onMore={() => setShownClapped(shownClapped + PAGE)} />

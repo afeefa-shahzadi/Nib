@@ -30,7 +30,7 @@ export function ReaderHeader({
     <>
       <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
         {topic && (
-          <Link href={`/feed?tag=${encodeURIComponent(topic)}`} className="inline-flex min-h-11 items-center text-primary capitalize hover:underline sm:min-h-0">
+          <Link href={`/feed?tag=${encodeURIComponent(topic)}`} className="inline-flex min-h-11 min-w-11 items-center text-primary capitalize hover:underline">
             {topic}
           </Link>
         )}

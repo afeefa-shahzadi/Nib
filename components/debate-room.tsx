@@ -302,7 +302,7 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
                     {m.author?.handle ? (
                       <Link
                         href={`/u/${m.author.handle}`}
-                        className="font-medium text-foreground hover:underline"
+                        className="inline-flex min-h-11 min-w-11 items-center font-medium text-foreground hover:underline"
                       >
                         {name}
                       </Link>
@@ -327,9 +327,9 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
                   {excerpt && m.block_id && !sameAsPrev && (
                     <a
                       href={`#block-${m.block_id}`}
-                      className="mt-1 block truncate text-xs text-muted-foreground hover:text-foreground"
+                      className="mt-1 flex min-h-11 items-center text-xs text-muted-foreground hover:text-foreground"
                     >
-                      On ¶{paraNo(m.block_id)}: {excerpt}
+                      <span className="truncate">On ¶{paraNo(m.block_id)}: {excerpt}</span>
                     </a>
                   )}
                   <div

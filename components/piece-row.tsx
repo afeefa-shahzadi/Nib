@@ -8,12 +8,12 @@ const date = (iso: string) =>
   // Pinned locale + UTC keeps SSR and client output identical.
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
 
-export function PieceRow({ p, pinned }: { p: Piece; pinned?: boolean }) {
+export function PieceRow({ p, pinned, handle }: { p: Piece; pinned?: boolean; handle?: string }) {
   const a = p.author
   const tags = p.tags?.slice(0, 3) ?? []
   return (
     <li className="hairline-t last:hairline-b">
-      <Link href={`/u/${a?.handle ?? "_"}/${p.slug}`} className={`group flex gap-5 pt-6 ${tags.length ? "pb-1" : "pb-6"}`}>
+      <Link href={`/u/${a?.handle ?? handle ?? "_"}/${p.slug}`} className={`group flex gap-5 pt-6 ${tags.length ? "pb-1" : "pb-6"}`}>
         <article className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             {a && (

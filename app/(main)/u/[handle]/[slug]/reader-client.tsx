@@ -557,9 +557,10 @@ export function ReaderClient({
                     <Button
                       variant="ghost"
                       aria-label={`Reading mode: ${mode}`}
-                      className="h-11 px-3"
+                      className="h-11 max-w-full gap-1 px-2 sm:gap-2 sm:px-3"
                     >
-                      {MODE_LABEL[mode]} mode
+                      <BookOpen className="min-[360px]:hidden" aria-hidden="true" />
+                      <span className="truncate max-[359px]:hidden">{MODE_LABEL[mode]}<span className="max-sm:hidden"> mode</span></span>
                       <ChevronDown />
                     </Button>
                   </DropdownMenuTrigger>
