@@ -2,53 +2,77 @@
 "use server"
 
 import { createAdminClient, createClient } from "@/lib/supabase/server"
+import { insertNotifications } from "@/lib/activity-notifications"
 
-export async function addRecommendation(_args: { data?: any } = {}) {
-  const data = _args.data as { recommendedId: string; blurb?: string }
-  const recommendedId = data.recommendedId
-  const blurb = data.blurb
+const NOTE_MAX = 280
+const note = (b: unknown) => (typeof b === "string" ? b.trim().slice(0, NOTE_MAX) : "") || null
 
-  const supabase = await createAdminClient()
+async function me() {
   const {
     data: { user },
   } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Unauthorized")
+  if (!user) throw new Error("Sign in to recommend writers.")
+  return user.id
+}
 
-  if (user.id === recommendedId) {
-    throw new Error("You cannot recommend yourself")
-  }
+export async function addRecommendation(_args: { data?: any } = {}) {
+  const { recommendedId, blurb } = (_args.data ?? {}) as { recommendedId: string; blurb?: string }
+  const userId = await me()
+  if (userId === recommendedId) throw new Error("You can't recommend yourself.")
+  const supabase = await createAdminClient()
+
+  const { data: target } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", recommendedId)
+    .maybeSingle()
+  if (!target) throw new Error("We couldn't find that writer.")
 
   const { error } = await supabase.from("recommendations").insert({
-    recommender_id: user.id,
+    recommender_id: userId,
     recommended_id: recommendedId,
-    blurb: blurb || null,
+    blurb: note(blurb),
   })
-
   if (error) {
-    if (error.code === "23505")
-      throw new Error("You already recommended this creator")
-    throw new Error(error.message)
+    if (error.code === "23505") throw new Error("You already recommend this writer.")
+    console.error("[server]", error)
+    throw new Error("Request failed. Please try again.")
   }
+  // Once per endorsement: a repeat is refused above, so this never repeats.
+  await insertNotifications(supabase, [
+    { user_id: recommendedId, type: "recommended", payload: { sender_id: userId } },
+  ]).catch((e) => console.error("[server]", e))
+  return { success: true }
+}
 
+export async function updateRecommendationNote(_args: { data?: any } = {}) {
+  const { recommendedId, blurb } = (_args.data ?? {}) as { recommendedId: string; blurb?: string }
+  const userId = await me()
+  const supabase = await createAdminClient()
+  const { error } = await supabase
+    .from("recommendations")
+    .update({ blurb: note(blurb) })
+    .eq("recommender_id", userId)
+    .eq("recommended_id", recommendedId)
+  if (error) {
+    console.error("[server]", error)
+    throw new Error("Request failed. Please try again.")
+  }
   return { success: true }
 }
 
 export async function removeRecommendation(_args: { data?: any } = {}) {
-  const data = _args.data as { recommendedId: string }
-  const recommendedId = data.recommendedId
-
+  const { recommendedId } = (_args.data ?? {}) as { recommendedId: string }
+  const userId = await me()
   const supabase = await createAdminClient()
-  const {
-    data: { user },
-  } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Unauthorized")
-
   const { error } = await supabase
     .from("recommendations")
     .delete()
-    .match({ recommender_id: user.id, recommended_id: recommendedId })
-
-  if (error) throw new Error(error.message)
+    .match({ recommender_id: userId, recommended_id: recommendedId })
+  if (error) {
+    console.error("[server]", error)
+    throw new Error("Request failed. Please try again.")
+  }
   return { success: true }
 }
 

@@ -169,8 +169,9 @@ export async function searchProfiles(args: { data?: any } = {}) {
     const { data: profiles } = await supabaseAdmin
       .from("profiles")
       .select(
-        "id, handle, display_name, avatar_url, bio, content_objects!inner(id)"
+        "id, handle, display_name, avatar_url, bio, content_objects!content_objects_author_id_profiles_id_fk!inner(id)"
       )
+      // Profiles link to pieces twice (author, pinned piece); name the author link.
       .eq("content_objects.status", "published")
       .or(`handle.ilike.%${q}%,display_name.ilike.%${q}%`)
       .limit(10)
