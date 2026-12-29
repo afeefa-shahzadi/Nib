@@ -1,10 +1,15 @@
 "use client"
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+import { Building2, Copy, LogOut, Plus, Trash2, UserPlus } from "lucide-react"
 import {
   listMyOrgs,
   createOrg,
   getOrgDetail,
   inviteToOrg,
+  bulkInviteMembers,
   removeOrgMember,
   deleteInvite,
   deleteOrg,
@@ -15,78 +20,60 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Textarea } from "@/components/ui/textarea"
+import { Progress } from "@/components/ui/progress"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
-  Building2,
-  Mail,
-  Trash2,
-  UserPlus,
-  Copy,
-  Plus,
-  ChevronRight,
-  X,
-  Lock,
-} from "lucide-react"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { toast } from "sonner"
-import Image from "next/image"
-import Link from "next/link"
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Org, Member, Invite } from "@/lib/types/content"
 import { useMyPlan } from "@/hooks/use-my-plan"
-import { BulkInvite } from "@/components/org/bulk-invite"
+
+type Detail = { org: Org; myRole: string | null; myMemberId: string | null; members: Member[]; invites: Invite[] }
+const ROLE: Record<string, string> = { owner: "Owner", admin: "Admin", member: "Member" }
+const role = (r?: string | null) => ROLE[r ?? ""] ?? r ?? ""
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+// Summarises what a bulk/single invite did; nothing is emailed.
+function inviteToast(r: { count: number; invalid: number; duplicate: number; noSeat: number }) {
+  const skipped = [
+    r.invalid && plural(r.invalid, "invalid address", "invalid addresses"),
+    r.duplicate && `${r.duplicate} already invited`,
+    r.noSeat && `${r.noSeat} over the seat limit`,
+  ].filter(Boolean)
+  const head = r.count ? `${plural(r.count, "invite")} added. Copy each link and send it.` : "No invites added."
+  ;(r.count ? toast.success : toast.error)(skipped.length ? `${head} Skipped: ${skipped.join(", ")}.` : head)
+}
 
 export default function OrgPage() {
-  const list = listMyOrgs
-  const create = createOrg
-  const detail = getOrgDetail
-  const invite = inviteToOrg
-  const remove = removeOrgMember
-  const delInvite = deleteInvite
-  const delOrg = deleteOrg
-
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => queueMicrotask(() => setMounted(true)), [])
-
-  const { plan, loading: planLoading } = useMyPlan()
-  const hasOrg = plan === "org"
-
-  const [showCreate, setShowCreate] = useState(false)
-
-  const [orgs, setOrgs] = useState<Array<{ role: string; org: Org }>>([])
+  const qc = useQueryClient()
+  const { plan } = useMyPlan()
+  const canCreate = plan === "org"
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [data, setData] = useState<{
-    org: Org
-    myRole: string | null
-    members: Member[]
-    invites: Invite[]
-  } | null>(null)
 
-  const [creating, setCreating] = useState(false)
-  const [newName, setNewName] = useState("")
+  const listQ = useQuery({ queryKey: ["my-orgs"], queryFn: () => listMyOrgs() })
+  const orgs = (listQ.data ?? []) as Array<{ role: string; org: Org }>
+  const current = activeId ?? orgs[0]?.org.id ?? null
 
-  const [inviteEmail, setInviteEmail] = useState("")
-  const [inviteRole, setInviteRole] = useState<"admin" | "member">("member")
+  const detailQ = useQuery({
+    queryKey: ["org", current],
+    queryFn: () => getOrgDetail({ data: { org_id: current } }) as Promise<Detail>,
+    enabled: !!current,
+  })
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["my-orgs"] })
+    qc.invalidateQueries({ queryKey: ["org"] })
+  }
 
-  const refreshList = useCallback(() => {
-    list().then((rows) => {
-      setOrgs(rows as Array<{ role: string; org: Org }>)
-      setActiveId(currentId => {
-        if (!currentId && rows.length > 0) return rows[0].org!.id
-        return currentId
-      })
-    })
-  }, [list])
-
-  useEffect(() => {
-    refreshList()
-  }, [refreshList])
-
-  // Invite links ("Copy invite link") land here as ?invite=<token>.
+  // Invite links ("Copy link") land here as ?invite=<token>.
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("invite")
     if (!t) return
@@ -94,441 +81,389 @@ export default function OrgPage() {
     acceptOrgInvite({ data: { token: t } })
       .then((r) => {
         toast.success("You joined the organization")
-        refreshList()
         setActiveId(r.org_id)
+        refresh()
       })
       .catch((e: Error) => toast.error(e.message))
-  }, [refreshList])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-  useEffect(() => {
-    if (!activeId) {
-      requestAnimationFrame(() => {
-        setData(null)
-      })
-      return
-    }
-    detail({ data: { org_id: activeId } })
-      .then(setData)
-      .catch((e) => {
-        console.error("Detail fetch error:", e)
-        toast.error(e.message)
-      })
-  }, [activeId, detail])
+  return (
+    <div className="mx-auto w-full max-w-350 px-4 py-6 sm:px-6 md:px-8 md:py-8">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl text-foreground">Organizations</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Shared workspaces with members, roles and seats.</p>
+        </div>
+        {canCreate && <CreateOrg onCreated={(id) => (setActiveId(id), refresh())} />}
+      </div>
 
-  const onCreate = async () => {
-    if (!newName.trim()) return
-    setCreating(true)
+      {listQ.isPending ? (
+        <div className="space-y-4" aria-busy="true">
+          <Skeleton className="h-12 rounded-md" />
+          <Skeleton className="h-40 rounded-lg" />
+          <Skeleton className="h-64 rounded-lg" />
+        </div>
+      ) : listQ.isError ? (
+        <ErrorCard onRetry={() => listQ.refetch()} />
+      ) : orgs.length === 0 ? (
+        <div className="surface flex flex-col items-center gap-2 rounded-lg p-8 text-center sm:p-12">
+          <Building2 className="size-8 text-muted-foreground" aria-hidden />
+          <h2 className="font-display text-xl text-foreground">
+            {canCreate ? "Create your first organization" : "You're not in an organization yet"}
+          </h2>
+          <p className="max-w-md text-sm text-muted-foreground">
+            {canCreate
+              ? "Invite people by link, give them roles, and share org-only debate rooms."
+              : "When someone invites you, open their link to join. Creating your own needs the Organizations plan."}
+          </p>
+          {!canCreate && (
+            <Button asChild variant="outline" className="mt-4 min-h-11">
+              <Link href="/pricing">See the Organizations plan</Link>
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+          <aside className="hidden lg:block">
+            <nav className="surface space-y-1 rounded-lg p-2" aria-label="Your organizations">
+              {orgs.map(({ org, role: r }) => (
+                <button
+                  key={org.id}
+                  onClick={() => setActiveId(org.id)}
+                  aria-current={current === org.id ? "page" : undefined}
+                  className={`flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                    current === org.id ? "bg-accent text-accent-foreground" : "hover:bg-accent/50"
+                  }`}
+                >
+                  <Building2 className="size-4 shrink-0 text-primary" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{org.name}</span>
+                    <span className="block text-xs text-muted-foreground">{role(r)}</span>
+                  </span>
+                </button>
+              ))}
+            </nav>
+          </aside>
+
+          <section className="min-w-0 space-y-6">
+            {orgs.length > 1 && (
+              <div className="lg:hidden">
+                <Label htmlFor="org-switch" className="mb-2 block">Organization</Label>
+                <Select value={current ?? ""} onValueChange={setActiveId}>
+                  <SelectTrigger id="org-switch" className="min-h-11 w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {orgs.map(({ org, role: r }) => (
+                      <SelectItem key={org.id} value={org.id} className="min-h-11">
+                        {org.name} · {role(r)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {detailQ.isPending ? (
+              <Skeleton className="h-64 rounded-lg" />
+            ) : detailQ.isError || !detailQ.data ? (
+              <ErrorCard onRetry={() => detailQ.refetch()} />
+            ) : (
+              <OrgDetail d={detailQ.data} refresh={refresh} onGone={() => (setActiveId(null), refresh())} />
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ErrorCard({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="surface rounded-lg p-6 text-center">
+      <p className="font-medium text-foreground">Couldn&apos;t load your organizations</p>
+      <Button variant="outline" className="mt-4 min-h-11" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  )
+}
+
+function CreateOrg({ onCreated }: { onCreated: (id: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState("")
+  const [busy, setBusy] = useState(false)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!name.trim()) return
+    setBusy(true)
     try {
-      const o = await create({ data: { name: newName.trim() } })
+      const o = await createOrg({ data: { name: name.trim() } })
       toast.success("Organization created")
-      setNewName("")
-      setShowCreate(false)
-      await refreshList()
-      setActiveId(o.id)
-    } catch (e) {
-      toast.error((e as Error).message)
+      setName("")
+      setOpen(false)
+      onCreated(o.id)
+    } catch (err) {
+      toast.error((err as Error).message)
     } finally {
-      setCreating(false)
+      setBusy(false)
     }
   }
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button className="min-h-11">
+          <Plus className="size-4" aria-hidden /> New organization
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <form onSubmit={submit} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle>New organization</DialogTitle>
+            <DialogDescription>It starts with 3 seats, including you as the owner.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="org-name">Name</Label>
+            <Input id="org-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="e.g. Riverside Writers" className="min-h-11" autoFocus />
+          </div>
+          <DialogFooter>
+            <Button type="submit" className="min-h-11" disabled={busy || !name.trim()}>
+              {busy ? "Creating…" : "Create organization"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
-  const onDeleteOrg = async () => {
-    if (!activeId) return
+function OrgDetail({ d, refresh, onGone }: { d: Detail; refresh: () => void; onGone: () => void }) {
+  const isOwner = d.myRole === "owner"
+  const canAdmin = isOwner || d.myRole === "admin"
+  const pending = d.invites.filter((i) => !i.accepted_at)
+  const used = d.members.length + pending.length
+  const full = used >= d.org.seats
+
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
-      await delOrg({ data: { org_id: activeId } })
-      toast.success("Organization deleted")
-      setActiveId(null)
-      setData(null)
-      await refreshList()
+      await fn()
+      toast.success(ok)
+      refresh()
     } catch (e) {
       toast.error((e as Error).message)
     }
   }
-
-  const onInvite = async () => {
-    if (!activeId || !inviteEmail.trim()) return
-    try {
-      await invite({
-        data: { org_id: activeId, email: inviteEmail.trim(), role: inviteRole },
-      })
-      toast.success("Invite created")
-      setInviteEmail("")
-      detail({ data: { org_id: activeId } }).then(setData)
-    } catch (e) {
-      toast.error((e as Error).message)
-    }
-  }
-
-  const copyInvite = (t: string) => {
-    const url = `${window.location.origin}/studio/org?invite=${t}`
-    navigator.clipboard.writeText(url)
+  const copy = (t: string) => {
+    navigator.clipboard.writeText(`${window.location.origin}/studio/org?invite=${t}`)
     toast.success("Invite link copied")
   }
 
-  const onRemoveMember = async (id: string) => {
-    if (!activeId) return
-    if (!confirm("Remove this member?")) return
-    try {
-      await remove({ data: { member_id: id } })
-      detail({ data: { org_id: activeId } }).then(setData)
-    } catch (e) {
-      toast.error((e as Error).message)
-    }
-  }
-
-  const onDeleteInvite = async (id: string) => {
-    if (!activeId) return
-    try {
-      await delInvite({ data: { invite_id: id } })
-      detail({ data: { org_id: activeId } }).then(setData)
-    } catch (e) {
-      toast.error((e as Error).message)
-    }
-  }
-
-  const canAdmin = data?.myRole === "owner" || data?.myRole === "admin"
-
-  if (!mounted || planLoading) {
-    return (
-      <div className="mx-auto w-full max-w-350 p-6 md:p-8">
-        <div className="h-32 w-full animate-pulse rounded-md bg-muted/20" />
-      </div>
-    )
-  }
-
-  if (!hasOrg) {
-    return (
-      <div className="mx-auto w-full max-w-350 p-6 md:p-8">
-        <div className="surface-elevated mt-12 flex flex-col items-center justify-center gap-4 rounded-md p-12 text-center">
-          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
-            <Lock className="size-6 text-primary" />
-          </div>
-          <h2 className="font-display text-2xl">Organizations plan required</h2>
-          <p className="max-w-md text-sm text-muted-foreground">
-            Shared workspaces, org-only debate rooms, and member roles are available on the Organizations plan.
-          </p>
-          <Link href="/pricing">
-            <Button className="mt-2">Upgrade to Organizations</Button>
-          </Link>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div className="mx-auto w-full max-w-350 p-6 md:p-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs tracking-[0.2em] text-muted-foreground uppercase">
-            Studio
-          </p>
-          <h1 className="font-display text-3xl text-foreground">
-            Organizations
-          </h1>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowCreate(!showCreate)}
-          >
-            {showCreate ? (
-              <>
-                <X className="mr-2 size-4" /> Close
-              </>
-            ) : (
-              <>
-                <Plus className="mr-2 size-4" /> Create organization
-              </>
+    <>
+      <div className="surface rounded-lg p-4 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-2xl text-foreground">{d.org.name}</h2>
+            <p className="text-sm text-muted-foreground">Your role: {role(d.myRole)}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {isOwner && (
+              <ConfirmDialog
+                trigger={
+                  <Button variant="outline" className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive">
+                    <Trash2 className="size-4" aria-hidden /> Delete
+                  </Button>
+                }
+                title={`Delete ${d.org.name}?`}
+                description="This removes the organization, its members and its pending invites. It can't be undone."
+                destructive
+                confirmLabel="Delete organization"
+                onConfirm={() => run(() => deleteOrg({ data: { org_id: d.org.id } }), "Organization deleted").then(onGone)}
+              />
             )}
-          </Button>
+          </div>
+        </div>
+        <div className="mt-6">
+          <div className="mb-2 flex justify-between text-sm">
+            <span className="text-foreground">Seats</span>
+            <span className="tabular-nums text-muted-foreground">
+              {used} of {d.org.seats} used{pending.length ? ` · ${plural(pending.length, "pending invite")}` : ""}
+            </span>
+          </div>
+          <Progress value={Math.min(100, (used / Math.max(1, d.org.seats)) * 100)} aria-label="Seats used" />
+          {full && canAdmin && (
+            <p className="mt-2 text-sm text-muted-foreground">All seats are taken. Remove someone or revoke an invite to add more.</p>
+          )}
         </div>
       </div>
 
-      {showCreate && (
-        <div className="surface mb-10 flex flex-wrap items-end gap-4 rounded-md border border-border/60 p-6">
-          <div className="min-w-0 flex-1">
-            <Label>Organization name</Label>
-            <Input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Sequoia Research"
-              className="mt-2"
-            />
-          </div>
-          <Button
-            onClick={onCreate}
-            disabled={creating || !newName.trim()}
-          >
-            <Plus className="mr-2 size-4" /> Create
-          </Button>
+      {canAdmin && <InviteCard orgId={d.org.id} full={full} refresh={refresh} />}
+
+      {canAdmin && pending.length > 0 && (
+        <div className="surface rounded-lg p-4 sm:p-6">
+          <h3 className="font-medium text-foreground">Pending invites</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Nothing is emailed. Copy each link and send it yourself; it only works for that address.</p>
+          <ul className="mt-4 divide-y divide-border">
+            {pending.map((inv) => (
+              <li key={inv.id} className="flex flex-wrap items-center gap-2 py-3">
+                <span className="min-w-0 flex-1 truncate text-sm text-foreground">{inv.email}</span>
+                <Badge variant="outline">{role(inv.role)}</Badge>
+                <Button variant="outline" className="min-h-11" onClick={() => copy(inv.token)}>
+                  <Copy className="size-4" aria-hidden /> Copy link
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="min-h-11 text-muted-foreground hover:text-destructive"
+                  onClick={() => run(() => deleteInvite({ data: { invite_id: inv.id } }), "Invite revoked")}
+                >
+                  Revoke
+                </Button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-        {/* Left: list (Desktop) */}
-        <aside className="hidden space-y-3 lg:block">
-          <div className="surface space-y-0.5 rounded-md p-1.5">
-            {orgs.length === 0 && (
-              <p className="p-3 text-xs text-muted-foreground">
-                No organizations yet.
-              </p>
-            )}
-            {orgs.map(({ org, role }) => (
-              <button
-                key={org.id}
-                onClick={() => setActiveId(org.id)}
-                className={`flex w-full items-center gap-3 rounded px-3 py-2 text-left text-sm transition-colors ${
-                  activeId === org.id
-                    ? "bg-accent text-accent-foreground"
-                    : "hover:bg-accent/50"
-                }`}
-              >
-                <Building2 className="size-4 shrink-0 text-primary" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-foreground">
-                    {org.name}
-                  </span>
-                  <span className="block text-[10px] tracking-wider text-muted-foreground uppercase">
-                    {role}
-                  </span>
-                </span>
-                <ChevronRight className="size-3.5 text-muted-foreground" />
-              </button>
-            ))}
-          </div>
-        </aside>
-
-        {/* Right: detail */}
-        <section className="min-w-0 space-y-6">
-          {/* Mobile Switcher */}
-          <div className="lg:hidden">
-            <Label className="mb-2 block text-xs tracking-wider text-muted-foreground uppercase">
-              Select Organization
-            </Label>
-            <Select
-              value={activeId || ""}
-              onValueChange={setActiveId}
-              disabled={orgs.length === 0}
-            >
-              <SelectTrigger className="h-12 w-full rounded-md border border-input bg-background px-3 text-sm">
-                <SelectValue
-                  placeholder={
-                    orgs.length === 0
-                      ? "No organizations yet"
-                      : "Select organization..."
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {orgs.map(({ org, role }) => (
-                  <SelectItem key={org.id} value={org.id}>
-                    {org.name}{" "}
-                    <span className="ml-1 text-[10px] text-muted-foreground uppercase">
-                      ({role})
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {!data && (
-            <div className="surface rounded-md p-12 text-center text-sm text-muted-foreground">
-              Select or create an organization.
-            </div>
-          )}
-          {data && (
-            <>
-              <div className="surface-elevated rounded-md p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <p className="text-xs tracking-wider text-primary uppercase">
-                      {data.org.plan}
-                    </p>
-                    <h2 className="mt-1 font-display text-2xl text-foreground">
-                      {data.org.name}
-                    </h2>
-                    <p className="mt-1 font-mono text-xs text-muted-foreground">
-                      /{data.org.slug}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-display text-3xl text-foreground tabular-nums">
-                      {data.members.length}
-                      <span className="text-base text-muted-foreground">
-                        /{data.org.seats}
+      <div className="surface rounded-lg p-4 sm:p-6">
+        <h3 className="font-medium text-foreground">Members · {d.members.length}</h3>
+        <ul className="mt-2 divide-y divide-border">
+          {d.members.map((m) => {
+            const name = m.profile?.display_name || m.profile?.handle || "Unknown user"
+            return (
+              <li key={m.id} className="flex items-center gap-3 py-3">
+                <Avatar className="size-10 shrink-0">
+                  {m.profile?.avatar_url && <AvatarImage src={m.profile.avatar_url} alt="" />}
+                  <AvatarFallback>{name.charAt(0).toUpperCase()}</AvatarFallback>
+                </Avatar>
+                {(() => {
+                  const body = (
+                    <>
+                      <span className="block truncate text-sm font-medium text-foreground">{name}</span>
+                      <span className="block truncate text-sm text-muted-foreground">
+                        {role(m.role)}
+                        {m.profile?.handle ? ` · @${m.profile.handle}` : ""}
                       </span>
-                    </p>
-                    <p className="text-xs text-muted-foreground">seats used</p>
-                    {data.myRole === "owner" && (
-                      <div className="mt-4">
-                        <ConfirmDialog
-                          trigger={
-                            <Button variant="outline" size="sm" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive">
-                              <Trash2 className="mr-2 size-3" /> Delete
-                            </Button>
-                          }
-                          title="Delete organization?"
-                          description="This cannot be undone and will remove all members, rooms, and billing subscriptions associated with it."
-                          destructive
-                          confirmLabel="Delete organization"
-                          onConfirm={onDeleteOrg}
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Invite */}
-              {canAdmin && (
-                <div className="surface rounded-md p-5">
-                  <p className="mb-3 flex items-center gap-1 text-xs tracking-wider text-muted-foreground uppercase">
-                    <UserPlus className="size-3" /> Invite by email
-                  </p>
-                  <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-                    <Input
-                      value={inviteEmail}
-                      onChange={(e) => setInviteEmail(e.target.value)}
-                      type="email"
-                      placeholder="name@example.com"
-                      className="h-9"
-                    />
-                    <Select
-                      value={inviteRole}
-                      onValueChange={(v) =>
-                        setInviteRole(v as "admin" | "member")
-                      }
-                    >
-                      <SelectTrigger className="h-9 rounded-md border border-input bg-background px-3 text-sm">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="member">Member</SelectItem>
-                        <SelectItem value="admin">Admin</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      onClick={onInvite}
-                      disabled={!inviteEmail.trim()}
-                      size="sm"
-                    >
-                      Invite
-                    </Button>
-                  </div>
-                  {data.invites.filter((i) => !i.accepted_at).length > 0 && (
-                    <ul className="mt-4 space-y-1.5">
-                      {data.invites
-                        .filter((i) => !i.accepted_at)
-                        .map((inv) => (
-                          <li
-                            key={inv.id}
-                            className="flex items-center gap-3 rounded px-2 py-1.5 text-sm hover:bg-accent/40"
-                          >
-                            <Mail className="size-3.5 shrink-0 text-muted-foreground" />
-                            <span className="flex-1 truncate">{inv.email}</span>
-                            <Badge variant="outline" className="text-[10px]">
-                              {inv.role}
-                            </Badge>
-                            <button
-                              onClick={() => copyInvite(inv.token)}
-                              className="text-muted-foreground hover:text-foreground"
-                              title="Copy link"
-                            >
-                              <Copy className="size-3.5" />
-                            </button>
-                            <button
-                              onClick={() => onDeleteInvite(inv.id)}
-                              className="text-muted-foreground hover:text-destructive"
-                              title="Revoke"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </li>
-                        ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-
-              {/* Bulk Invite */}
-              {canAdmin && (
-                <div className="mt-6">
-                  <BulkInvite orgId={data.org.id} />
-                </div>
-              )}
-
-              {/* Members */}
-              <div className="surface rounded-md p-5">
-                <p className="mb-3 text-xs tracking-wider text-muted-foreground uppercase">
-                  Members
-                </p>
-                <ul className="divide-y divide-border">
-                  {data.members.map((m) => (
-                    <li key={m.id} className="flex items-center gap-3 py-2.5">
-                      <div className="size-8 shrink-0 overflow-hidden rounded-full bg-muted">
-                        {m.profile?.avatar_url ? (
-                          <Image
-                            src={m.profile.avatar_url}
-                            alt=""
-                            width={32}
-                            height={32}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="grid h-full w-full place-items-center text-xs">
-                            {(m.profile?.display_name ?? "?").charAt(0)}
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-foreground">
-                          {m.profile?.handle ? (
-                            <Link
-                              href={`/u/${m.profile.handle}`}
-                              className="hover:text-primary"
-                            >
-                              {m.profile.display_name}
-                            </Link>
-                          ) : m.profile ? (
-                            <span>{m.profile.display_name}</span>
-                          ) : (
-                            "Unknown user"
-                          )}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          @{m.profile?.handle ?? "—"}
-                        </p>
-                      </div>
-                      <Badge
-                        variant={m.role === "owner" ? "default" : "outline"}
-                        className="text-[10px] uppercase"
-                      >
-                        {m.role}
-                      </Badge>
-                      {canAdmin && m.role !== "owner" && (
-                        <button
-                          onClick={() => onRemoveMember(m.id)}
-                          className="text-muted-foreground hover:text-destructive"
-                          title="Remove"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <p className="text-center text-xs text-muted-foreground">
-                Per-seat billing (Razorpay) ships in the next batch alongside
-                org-restricted breakout rooms.
-              </p>
-            </>
-          )}
-        </section>
+                    </>
+                  )
+                  return m.profile?.handle ? (
+                    <Link href={`/u/${m.profile.handle}`} className="min-h-11 min-w-0 flex-1 hover:[&>span:first-child]:text-primary">
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className="min-w-0 flex-1">{body}</div>
+                  )
+                })()}
+                {canAdmin && m.role !== "owner" && m.id !== d.myMemberId && (
+                  <ConfirmDialog
+                    trigger={
+                      <Button variant="ghost" className="min-h-11 text-muted-foreground hover:text-destructive">
+                        Remove
+                      </Button>
+                    }
+                    title={`Remove ${name} from ${d.org.name}?`}
+                    description="They lose access to the organization and its rooms. You can invite them again later."
+                    destructive
+                    confirmLabel="Remove"
+                    onConfirm={() => run(() => removeOrgMember({ data: { member_id: m.id } }), `${name} removed`)}
+                  />
+                )}
+              </li>
+            )
+          })}
+        </ul>
       </div>
+
+      {!isOwner && <LeaveOrg d={d} onGone={onGone} />}
+    </>
+  )
+}
+
+function LeaveOrg({ d, onGone }: { d: Detail; onGone: () => void }) {
+  // The server lets anyone but the owner remove their own membership.
+  const mine = d.myMemberId
+  if (!mine) return null
+  return (
+    <div className="flex justify-end">
+      <ConfirmDialog
+        trigger={
+          <Button variant="outline" className="min-h-11">
+            <LogOut className="size-4" aria-hidden /> Leave organization
+          </Button>
+        }
+        title={`Leave ${d.org.name}?`}
+        description="You'll lose access to its rooms. You'll need a new invite to come back."
+        destructive
+        confirmLabel="Leave"
+        onConfirm={async () => {
+          try {
+            await removeOrgMember({ data: { member_id: mine } })
+            toast.success(`You left ${d.org.name}`)
+            onGone()
+          } catch (e) {
+            toast.error((e as Error).message)
+          }
+        }}
+      />
     </div>
+  )
+}
+
+function InviteCard({ orgId, full, refresh }: { orgId: string; full: boolean; refresh: () => void }) {
+  const [emails, setEmails] = useState("")
+  const [inviteRole, setInviteRole] = useState<"member" | "admin">("member")
+  const [busy, setBusy] = useState(false)
+  const list = emails.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!list.length) return
+    setBusy(true)
+    try {
+      if (list.length === 1) {
+        await inviteToOrg({ data: { org_id: orgId, email: list[0], role: inviteRole } })
+        inviteToast({ count: 1, invalid: 0, duplicate: 0, noSeat: 0 })
+      } else {
+        inviteToast(await bulkInviteMembers({ data: { org_id: orgId, emails: list, role: inviteRole } }))
+      }
+      setEmails("")
+      refresh()
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form onSubmit={submit} className="surface space-y-4 rounded-lg p-4 sm:p-6">
+      <div>
+        <h3 className="flex items-center gap-2 font-medium text-foreground">
+          <UserPlus className="size-4" aria-hidden /> Invite people
+        </h3>
+        <p className="mt-1 text-sm text-muted-foreground">One address, or several separated by commas or new lines.</p>
+      </div>
+      <Label htmlFor="invite-emails" className="sr-only">Email addresses</Label>
+      <Textarea
+        id="invite-emails"
+        value={emails}
+        onChange={(e) => setEmails(e.target.value)}
+        placeholder={"name@example.com\nanother@example.com"}
+        rows={3}
+        disabled={full}
+      />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+        <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as "member" | "admin")}>
+          <SelectTrigger className="min-h-11 w-full sm:w-36" aria-label="Role">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="member" className="min-h-11">Member</SelectItem>
+            <SelectItem value="admin" className="min-h-11">Admin</SelectItem>
+          </SelectContent>
+        </Select>
+        <Button type="submit" className="min-h-11" disabled={busy || full || !list.length}>
+          {busy ? "Adding…" : list.length > 1 ? `Add ${list.length} invites` : "Add invite"}
+        </Button>
+      </div>
+    </form>
   )
 }

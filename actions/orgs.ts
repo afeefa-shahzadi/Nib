@@ -19,6 +19,57 @@ const token = () =>
     .join("")
     .slice(0, 32)
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+// Seats cover members plus invites not yet accepted, so an org can't hand out
+// more links than it has room for. Returns how many more can be invited.
+async function seatsLeft(db: any, orgId: string) {
+  const [{ data: org }, { data: members }, { data: pending }] = await Promise.all([
+    db.from("organizations").select("seats").eq("id", orgId).maybeSingle(),
+    db.from("org_members").select("id").eq("org_id", orgId),
+    db.from("org_invites").select("email").eq("org_id", orgId).is("accepted_at", null),
+  ])
+  const used = (members ?? []).length + (pending ?? []).length
+  return {
+    left: Math.max(0, (org?.seats ?? 0) - used),
+    pending: new Set((pending ?? []).map((p: { email: string }) => p.email.toLowerCase())),
+  }
+}
+
+// Checks, de-duplicates and seat-limits a list of addresses, then stores the
+// invites. No email is sent: the admin copies each invite link.
+async function addInvites(db: any, orgId: string, emails: string[], role?: string) {
+  const { left, pending } = await seatsLeft(db, orgId)
+  const seen = new Set<string>()
+  let invalid = 0
+  let duplicate = 0
+  const fresh: string[] = []
+  for (const raw of emails) {
+    const e = String(raw ?? "").trim().toLowerCase()
+    if (!EMAIL.test(e)) { invalid++; continue }
+    if (seen.has(e) || pending.has(e)) { duplicate++; continue }
+    seen.add(e)
+    fresh.push(e)
+  }
+  const take = fresh.slice(0, left)
+  if (take.length) {
+    const { error } = await db.from("org_invites").insert(
+      take.map((email) => ({
+        org_id: orgId,
+        email,
+        // Only member/admin: an invite must never mint an owner.
+        role: role === "admin" ? "admin" : "member",
+        token: token(),
+      }))
+    )
+    if (error) {
+      console.error("[server]", error)
+      throw new Error("Request failed. Please try again.")
+    }
+  }
+  return { ok: true, count: take.length, invalid, duplicate, noSeat: fresh.length - take.length }
+}
+
 interface OrgInfo {
   id: string
   slug: string
@@ -183,16 +234,21 @@ export async function getOrgDetail(args: { data?: any } = {}) {
         }) => [p.id, p]
       )
     )
-    const myRole =
-      members?.find((m: { user_id: string }) => m.user_id === context.userId!)
-        ?.role ?? null
-    const { data: invites } = await context.supabase
-      .from("org_invites")
-      .select("id, email, role, token, accepted_at, created_at")
-      .eq("org_id", data.org_id)
+    const mine = members?.find((m: { user_id: string }) => m.user_id === context.userId!)
+    const myRole = mine?.role ?? null
+    // Pending invites carry their links: owners and admins only.
+    const isAdmin = caller.role === "owner" || caller.role === "admin"
+    const { data: invites } = isAdmin
+      ? await context.supabase
+          .from("org_invites")
+          .select("id, email, role, token, accepted_at, created_at")
+          .eq("org_id", data.org_id)
+          .is("accepted_at", null)
+      : { data: [] }
     return {
       org,
       myRole,
+      myMemberId: (mine?.id as string | undefined) ?? null,
       members: (members ?? []).map(
         (m: {
           id: string
@@ -240,18 +296,10 @@ export async function inviteToOrg(args: { data?: any } = {}) {
       throw new Error("Unauthorized: You must be an admin or owner to invite members.")
     }
 
-    const { error } = await context.supabase.from("org_invites").insert({
-      org_id: data.org_id,
-      email: data.email.toLowerCase(),
-      // Only member/admin: an invite must never mint an owner.
-      role: data.role === "admin" ? "admin" : "member",
-      token: token(),
-      invited_by: context.userId!,
-    })
-    if (error) {
-      console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
-    }
+    const r = await addInvites(context.supabase, data.org_id, [data.email], data.role)
+    if (r.invalid) throw new Error("Enter a valid email address.")
+    if (r.duplicate) throw new Error("That address already has a pending invite.")
+    if (r.noSeat) throw new Error("All seats are taken. Remove someone or revoke an invite to add more.")
     return { ok: true }
   }
   return await __handler({
@@ -287,20 +335,7 @@ export async function bulkInviteMembers(args: { data?: any } = {}) {
       throw new Error("Unauthorized: You must be an admin or owner to invite members.")
     }
 
-    const invitesToInsert = data.emails.map(email => ({
-      org_id: data.org_id,
-      email: email.toLowerCase(),
-      role: data.role === "admin" ? "admin" : "member",
-      token: token(),
-      invited_by: context.userId!,
-    }))
-
-    const { error } = await context.supabase.from("org_invites").insert(invitesToInsert)
-    if (error) {
-      console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
-    }
-    return { ok: true, count: invitesToInsert.length }
+    return await addInvites(context.supabase, data.org_id, data.emails ?? [], data.role)
   }
   return await __handler({
     data: args?.data as { org_id: string; emails: string[]; role?: string },
@@ -340,6 +375,12 @@ export async function acceptOrgInvite(args: { data?: any } = {}) {
     // An invite is for the address it was sent to, not whoever holds the link.
     if (inv.email.toLowerCase() !== (context.user?.email ?? "").toLowerCase())
       throw new Error(`This invite was sent to ${inv.email}. Sign in with that address to accept it.`)
+    const [{ data: org }, { data: members }] = await Promise.all([
+      svc.from("organizations").select("seats").eq("id", inv.org_id).maybeSingle(),
+      svc.from("org_members").select("id").eq("org_id", inv.org_id),
+    ])
+    if ((members ?? []).length >= (org?.seats ?? 0))
+      throw new Error("This organization is full. Ask an admin to free a seat.")
     const { error: mErr } = await svc
       .from("org_members")
       .insert({ org_id: inv.org_id, user_id: context.userId, role: inv.role })
