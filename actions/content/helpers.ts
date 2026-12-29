@@ -30,7 +30,7 @@ export async function isPieceViewable(
   if (piece.status !== "published") return false
   if (piece.visibility === "public") return true
   return (
-    piece.visibility === "member" &&
+    piece.visibility === "members_only" &&
     (await viewerHasAuthorAccess(viewerId ?? null, piece.author_id))
   )
 }
