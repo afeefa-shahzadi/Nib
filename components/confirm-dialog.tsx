@@ -24,6 +24,9 @@ interface Props {
   /** When set, user must type this string to enable the confirm button. */
   typedConfirm?: string
   onConfirm: () => void | Promise<void>
+  /** Optional control, e.g. to open it from a keyboard shortcut. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
 export function ConfirmDialog({
@@ -35,8 +38,15 @@ export function ConfirmDialog({
   destructive,
   typedConfirm,
   onConfirm,
+  open: openProp,
+  onOpenChange,
 }: Props) {
-  const [open, setOpen] = useState(false)
+  const [openState, setOpenState] = useState(false)
+  const open = openProp ?? openState
+  const setOpen = (o: boolean) => {
+    setOpenState(o)
+    onOpenChange?.(o)
+  }
   const [typed, setTyped] = useState("")
   const [busy, setBusy] = useState(false)
   const canConfirm = !typedConfirm || typed === typedConfirm

@@ -36,10 +36,12 @@ import {
   updatePiece,
   saveBlocks,
   deletePiece,
+  discardEmptyDraft,
   createPieceVersion,
 } from "@/actions/content"
 import { generateModeVariant, suggestPieceMeta } from "@/actions/ai"
 import { getMyProfile } from "@/actions/content"
+import { isUntouchedDraft } from "@/lib/content/publishable"
 import { usePiecePresence } from "@/hooks/use-piece-presence"
 import { useYjsSupabase } from "@/hooks/use-yjs-supabase"
 import { useComposerTour } from "@/hooks/use-composer-tour"
@@ -164,6 +166,7 @@ export function MyceliumComposer({ pieceId }: Props) {
   const [aiBlockBusy, setAiBlockBusy] = useState(false)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [savedAgo, setSavedAgo] = useState("—")
+  const [publishConfirmOpen, setPublishConfirmOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [showMeta, setShowMeta] = useState(false)
   const [showMinimap, setShowMinimap] = useState(false)
@@ -181,7 +184,8 @@ export function MyceliumComposer({ pieceId }: Props) {
   })
   const [inspectorCollapsed, setInspectorCollapsed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false
-    return window.localStorage.getItem("composer:inspector-collapsed") === "1"
+    // Collapsed by default so a first open is just the page; the writer's choice is remembered.
+    return window.localStorage.getItem("composer:inspector-collapsed") !== "0"
   })
   const [outlineSheet, setOutlineSheet] = useState(false)
   const [inspectorSheet, setInspectorSheet] = useState(false)
@@ -359,7 +363,6 @@ export function MyceliumComposer({ pieceId }: Props) {
     blocksDirty.current = false
     dirtyBlocksRef.current.clear() // the seeding transaction above isn't an edit
     metaDirty.current = false
-    setSavedAt(Date.now())
   }, [q.data, pieceId, yDoc, yBlocks, hydrated])
 
   // ---------- mutations ----------
@@ -787,6 +790,23 @@ export function MyceliumComposer({ pieceId }: Props) {
   // meta is a single object — no need to list every field separately
   }, [meta, flushMeta, isLoaded])
 
+  // Leaving an untouched "New piece" draft: remove it instead of leaving an
+  // empty "Untitled piece" behind. The server re-checks before deleting.
+  // Deferred a tick so a dev StrictMode remount cancels it instead of deleting.
+  const leaveRef = useRef({ loaded: isLoaded, status, title, blocks })
+  useEffect(() => { leaveRef.current = { loaded: isLoaded, status, title, blocks } })
+  const discardTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => {
+    clearTimeout(discardTimer.current)
+    return () => {
+      discardTimer.current = setTimeout(() => {
+        const { loaded, status, title, blocks } = leaveRef.current
+        if (loaded && status === "draft" && isUntouchedDraft(title, blocks.map(encodeBlock)))
+          void discardEmptyDraft({ data: { id: pieceId } }).catch(() => {})
+      }, 0)
+    }
+  }, [pieceId])
+
   // flush on unmount
   useEffect(
     () => () => {
@@ -822,12 +842,12 @@ export function MyceliumComposer({ pieceId }: Props) {
       }
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
         e.preventDefault()
-        void togglePublish()
+        setPublishConfirmOpen(true)
       }
     }
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
-  }, [flushBlocks, flushMeta, togglePublish])
+  }, [flushBlocks, flushMeta])
 
   const reviewVariant = useCallback(
     (uid: string, mode: ReadingMode) => {
@@ -1138,6 +1158,8 @@ export function MyceliumComposer({ pieceId }: Props) {
         onStartTour={startTour}
         onUndo={onUndo}
         onRedo={onRedo}
+        publishConfirmOpen={publishConfirmOpen}
+        setPublishConfirmOpen={setPublishConfirmOpen}
       />
 
       {/* Body: three panes */}
@@ -1154,11 +1176,11 @@ export function MyceliumComposer({ pieceId }: Props) {
           {outlineCollapsed ? (
             <button
               onClick={() => setOutlineCollapsed(false)}
-              className="absolute inset-0 flex items-start justify-center pt-4 text-[10px] tracking-[0.2em] text-muted-foreground uppercase transition-colors hover:bg-accent/50 hover:text-foreground"
+              className="absolute inset-0 flex items-start justify-center pt-4 text-xs text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
               title="Expand outline"
             >
               <span className="rotate-180 [writing-mode:vertical-rl]">
-                « outline & history
+                « Outline and history
               </span>
             </button>
           ) : (
@@ -1251,11 +1273,11 @@ export function MyceliumComposer({ pieceId }: Props) {
           {inspectorCollapsed ? (
             <button
               onClick={() => setInspectorCollapsed(false)}
-              className="absolute inset-0 flex items-start justify-center pt-4 text-[10px] tracking-[0.2em] text-muted-foreground uppercase transition-colors hover:bg-accent/50 hover:text-foreground"
+              className="absolute inset-0 flex items-start justify-center pt-4 text-xs text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
               title="Expand inspector"
             >
               <span className="rotate-180 [writing-mode:vertical-rl]">
-                « inspector & archive
+                « Inspector and archive
               </span>
             </button>
           ) : (

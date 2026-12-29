@@ -185,21 +185,22 @@ export default function StudioLayoutClient({
         links: [
           { href: "/studio", label: "Dashboard", icon: LayoutDashboard },
           { href: "/studio/drafts", label: "Pieces", icon: FileText },
+          { href: "/studio/reading", label: "Reading desk", icon: BookOpen },
           {
             href: "/studio/network",
-            label: "Creator Network",
+            label: "Creator network",
             icon: UserPlus,
           },
-          { href: "/studio/graph", label: "Content Graph", icon: Network },
+          { href: "/studio/graph", label: "Content graph", icon: Network },
         ],
       },
       {
-        title: "Content",
+        title: "Create",
         links: [
           { href: "/studio/branches", label: "Branches", icon: GitBranch },
           {
             href: "/studio/debates",
-            label: "Debate Rooms",
+            label: "Debate rooms",
             icon: MessagesSquare,
           },
           { href: "/studio/quests", label: "Quests", icon: Compass },
@@ -208,17 +209,17 @@ export default function StudioLayoutClient({
         ],
       },
       {
-        title: "Monetization",
+        title: "Earn",
         links: [
           { href: "/studio/analytics", label: "Analytics", icon: TrendingUp, locked: !hasStudio },
           { href: "/studio/earnings", label: "Earnings", icon: Coins },
-          { href: "/studio/tiers", label: "Membership Tiers", icon: Award, locked: !hasStudio },
+          { href: "/studio/tiers", label: "Membership tiers", icon: Award, locked: !hasStudio },
           { href: "/studio/bundles", label: "Bundles", icon: Package, locked: !hasStudio },
           { href: "/studio/org", label: "Organizations", icon: Building2, locked: !hasOrg },
         ],
       },
       {
-        title: "System",
+        title: "Account",
         links: [
           {
             href: "/studio/notifications",
@@ -226,7 +227,7 @@ export default function StudioLayoutClient({
             icon: Bell,
             badge: notificationsCount,
           },
-          { href: "/studio/memberships", label: "My Memberships", icon: Users },
+          { href: "/studio/memberships", label: "My memberships", icon: Users },
           { href: "/studio/settings", label: "Settings", icon: Settings },
         ],
       },
@@ -235,8 +236,8 @@ export default function StudioLayoutClient({
       {
         title: "",
         links: [
-          { href: "/studio", label: "Reading Desk", icon: BookOpen },
-          { href: "/studio/memberships", label: "My Memberships", icon: Users },
+          { href: "/studio", label: "Reading desk", icon: BookOpen },
+          { href: "/studio/memberships", label: "My memberships", icon: Users },
           {
             href: "/studio/notifications",
             label: "Notifications",
@@ -271,13 +272,13 @@ export default function StudioLayoutClient({
             }}
           >
             <SelectTrigger
-              aria-label="Select Organization"
+              aria-label="Select organization"
               className="h-8 w-full rounded border-sidebar-border bg-sidebar-accent px-2 text-xs text-sidebar-foreground"
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="personal">Personal Workspace</SelectItem>
+              <SelectItem value="personal">Personal workspace</SelectItem>
               {orgs
                 .filter((o) => o.org)
                 .map((o) => (
@@ -298,7 +299,7 @@ export default function StudioLayoutClient({
         ) : groups.map((group, idx) => (
           <div key={idx} className="space-y-1">
             {group.title && (
-              <p className="mb-2 px-3 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+              <p className="mb-2 px-3 text-[10px] font-semibold text-muted-foreground">
                 {group.title}
               </p>
             )}
@@ -379,7 +380,7 @@ export default function StudioLayoutClient({
             <button
               onClick={signOut}
               className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              title="Sign Out"
+              title="Sign out"
               aria-label="Sign out"
             >
               <LogOut className="size-4" />
@@ -394,7 +395,7 @@ export default function StudioLayoutClient({
             className="flex items-center justify-center gap-2 rounded-md border border-sidebar-border py-1.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
           >
             <Globe className="size-3" />
-            <span>Go to Main Site</span>
+            <span>Go to main site</span>
           </Link>
         </div>
       </div>
@@ -440,7 +441,7 @@ export default function StudioLayoutClient({
                 </button>
               </SheetTrigger>
               <SheetContent side="left" className="w-64 border-r-0 p-0">
-                <SheetTitle className="sr-only">Studio Navigation</SheetTitle>
+                <SheetTitle className="sr-only">Studio navigation</SheetTitle>
                 <SheetDescription className="sr-only">
                   Navigate the Nib Studio features
                 </SheetDescription>

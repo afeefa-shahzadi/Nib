@@ -25,6 +25,7 @@ import Link from "next/link"
 import { useState, type ReactNode } from "react"
 import { AuthorStats, AuthorActivity } from "@/lib/types/content"
 import { formatCompactNumber } from "@/lib/utils"
+import { useMyPlan } from "@/hooks/use-my-plan"
 
 function rupees(paise: number) {
   return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
@@ -70,6 +71,7 @@ export function AuthorDashboardClient({
   checklist?: ReactNode
 }) {
   const router = useRouter()
+  const { launchFree } = useMyPlan()
   const [isCreating, setIsCreating] = useState(false)
 
   const onNew = async () => {
@@ -84,8 +86,9 @@ export function AuthorDashboardClient({
   }
 
   const kpis = [
-    { label: "Revenue, last 30 days", value: stats ? rupees(stats.revenue30dPaise) : "—", icon: IndianRupee, href: "/studio/analytics" },
-    { label: "Active supporters", value: count(stats?.supporters), icon: Users, href: "/studio/tiers" },
+    // Payments aren't live during launch: say so instead of showing a big ₹0.
+    { label: "Revenue, last 30 days", value: launchFree ? "—" : stats ? rupees(stats.revenue30dPaise) : "—", icon: IndianRupee, href: "/studio/analytics", sub: launchFree ? "Payments open after launch" : undefined },
+    { label: "Active supporters", value: launchFree ? "—" : count(stats?.supporters), icon: Users, href: "/studio/tiers", sub: launchFree ? "Payments open after launch" : undefined },
     { label: "Published", value: count(stats?.published), icon: FileText, href: "/studio/drafts" },
     { label: "Drafts", value: count(stats?.drafts), icon: FilePen, href: "/studio/drafts", sub: stats?.scheduled ? `${stats.scheduled} scheduled` : undefined },
   ]
@@ -120,7 +123,7 @@ export function AuthorDashboardClient({
         <div>
           <h1 className="font-display text-3xl text-foreground">Dashboard</h1>
           <p className="mt-1 text-sm text-muted-foreground" suppressHydrationWarning>
-            {greeting}{name ? `, ${name.split(" ")[0]}` : ""}.
+            {greeting}{name?.trim() ? `, ${name.trim()}` : ""}.
           </p>
         </div>
         <div className="flex gap-2">

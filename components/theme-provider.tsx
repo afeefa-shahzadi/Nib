@@ -12,6 +12,9 @@ function ThemeProvider({
       defaultTheme="system"
       enableSystem
       disableTransitionOnChange
+      // React 19 warns about the theme <script> when it renders on the client;
+      // it only needs to run from the server HTML, so mark it inert there.
+      scriptProps={typeof window === "undefined" ? undefined : { type: "application/json" }}
       {...props}
     >
       <ThemeHotkey />

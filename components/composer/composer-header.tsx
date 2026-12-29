@@ -2,7 +2,7 @@
 "use client"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronLeft, Eye, Save, MoreHorizontal, Trash2 } from "lucide-react"
+import { ChevronLeft, Eye, Save, MoreHorizontal, Trash2, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -35,7 +35,7 @@ interface ComposerHeaderProps {
   setInspectorTab: (tab: "inspector" | "archive") => void
   onShowMinimap: () => void
   onSave: () => void
-  onPublish: () => void
+  onPublish: () => void | Promise<void>
   onDelete: () => Promise<void>
   titleText: string
   pieceId: string
@@ -43,6 +43,8 @@ interface ComposerHeaderProps {
   onStartTour?: () => void
   onUndo?: () => void
   onRedo?: () => void
+  publishConfirmOpen?: boolean
+  setPublishConfirmOpen?: (open: boolean) => void
 }
 
 import { dispatchNewsletter } from "@/actions/newsletter"
@@ -74,9 +76,20 @@ export function ComposerHeader({
   onStartTour,
   onUndo,
   onRedo,
+  publishConfirmOpen,
+  setPublishConfirmOpen,
 }: ComposerHeaderProps) {
   const router = useRouter()
   const [sending, setSending] = useState(false)
+  const [publishing, setPublishing] = useState(false)
+  const runPublish = async () => {
+    setPublishing(true)
+    try {
+      await onPublish()
+    } finally {
+      setPublishing(false)
+    }
+  }
 
   const handleSendNewsletter = async () => {
     if (sending) return
@@ -107,6 +120,9 @@ export function ComposerHeader({
       setSending(false)
     }
   }
+
+  // "—" means nothing was saved this session: don't claim a save that didn't happen.
+  const savedLabel = saving ? "Saving…" : savedAgo === "—" ? "All changes saved" : `Saved · ${savedAgo}`
 
   return (
     <header className="hairline-b flex h-14 shrink-0 items-center justify-between gap-3 px-4">
@@ -142,7 +158,7 @@ export function ComposerHeader({
           </Button>
         </div>
 
-        <span className="ml-1 hidden truncate text-[10px] uppercase tracking-widest text-muted-foreground sm:inline">
+        <span className="ml-1 hidden truncate text-xs text-muted-foreground sm:inline">
           {status} · /{slug}
         </span>
       </div>
@@ -150,7 +166,7 @@ export function ComposerHeader({
         <span
           role="status"
           aria-live="polite"
-          aria-label={saving ? "Saving…" : `Saved · ${savedAgo}`}
+          aria-label={savedLabel}
           className="flex items-center text-xs text-muted-foreground"
         >
           <span
@@ -158,7 +174,7 @@ export function ComposerHeader({
             className={`size-2 rounded-full sm:hidden ${saving ? "animate-pulse bg-muted-foreground" : "bg-primary"}`}
           />
           <span aria-hidden className="hidden max-w-25 truncate sm:inline md:max-w-none">
-            {saving ? "Saving…" : `Saved · ${savedAgo}`}
+            {savedLabel}
           </span>
         </span>
         <div className="hairline-l mx-1 h-6" />
@@ -171,13 +187,16 @@ export function ComposerHeader({
         >
           {readerPreview ? "Edit" : "Preview"}
         </Button>
-        <Button size="sm" variant="outline" onClick={onSave}>
-          <Save className="mr-1 size-4" /> Save
+        <Button size="sm" variant="outline" onClick={onSave} disabled={saving} aria-busy={saving}>
+          {saving ? <Loader2 className="mr-1 size-4 animate-spin" aria-hidden /> : <Save className="mr-1 size-4" />} Save
         </Button>
         <ConfirmDialog
           trigger={
-            <Button size="sm" title="Cmd/Ctrl + Enter">
-              {status === "published" ? "Unpublish" : "Publish"}
+            <Button size="sm" title="Cmd/Ctrl + Enter" disabled={publishing} aria-busy={publishing}>
+              {publishing && <Loader2 className="mr-1 size-4 animate-spin" aria-hidden />}
+              {publishing
+                ? status === "published" ? "Unpublishing…" : "Publishing…"
+                : status === "published" ? "Unpublish" : "Publish"}
             </Button>
           }
           title={status === "published" ? "Unpublish this piece?" : "Publish this piece?"}
@@ -187,7 +206,9 @@ export function ComposerHeader({
               : "It will appear on your profile and in the feed straight away."
           }
           confirmLabel={status === "published" ? "Unpublish" : "Publish"}
-          onConfirm={onPublish}
+          onConfirm={runPublish}
+          open={publishConfirmOpen}
+          onOpenChange={setPublishConfirmOpen}
         />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -286,7 +307,7 @@ export function ComposerHeader({
                 setInspectorTab("archive")
               }}
             >
-              Archive
+              Archive (find and reuse your past writing)
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <ConfirmDialog
