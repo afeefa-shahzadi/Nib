@@ -60,6 +60,7 @@ export {
   listMyCollections,
   ensurePersonalCollection,
   savePiece,
+  saveToSaved,
   unsavePiece,
   isSaved,
 } from "./content/collections"

@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Check, Edit2, Info } from "lucide-react"
+import { Check, Edit2, Info, X } from "lucide-react"
+import { gradeExercise } from "@/lib/exercise-grade"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
@@ -89,6 +90,8 @@ export function InteractiveExercise({
     return <div className="h-32 animate-pulse rounded-md bg-muted/50" />
   }
 
+  const graded = isCommitted && !isPoll ? gradeExercise(exerciseType, options, userAnswer) : null
+
   const renderInput = () => {
     if (
       exerciseType === "short_answer" ||
@@ -146,20 +149,19 @@ export function InteractiveExercise({
               "border-border hover:border-primary hover:bg-primary/5"
             if (isSelected && !isCommitted)
               styleClass = "border-primary bg-primary/10"
-            if (isCommitted) {
-              if (isSelected)
-                styleClass = "border-primary bg-primary/10 opacity-70"
-              else styleClass = "border-border opacity-50 grayscale"
-            }
+            const mark = isCommitted && graded ? markFor(!!opt.isCorrect, isSelected) : null
+            if (isCommitted) styleClass = mark ? MARK_CLASS[mark] : isSelected ? "border-primary bg-primary/10 opacity-70" : "border-border opacity-50 grayscale"
 
             return (
               <button
                 key={opt.id || i}
                 onClick={() => !isCommitted && setUserAnswer(opt.text || "")}
                 disabled={isCommitted}
-                className={`w-full rounded-md border px-4 py-3 text-left transition-colors ${styleClass}`}
+                aria-pressed={isSelected}
+                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-md border px-4 py-3 text-left transition-colors ${styleClass}`}
               >
-                {opt.text}
+                <span>{opt.text}</span>
+                <MarkIcon mark={mark} />
               </button>
             )
           })}
@@ -179,23 +181,22 @@ export function InteractiveExercise({
               "border-border hover:border-primary hover:bg-primary/5"
             if (isSelected && !isCommitted)
               styleClass = "border-primary bg-primary/10"
-            if (isCommitted) {
-              if (isSelected)
-                styleClass = "border-primary bg-primary/10 opacity-70"
-              else styleClass = "border-border opacity-50 grayscale"
-            }
+            const mark = isCommitted && graded ? markFor(!!opt.isCorrect, isSelected) : null
+            if (isCommitted) styleClass = mark ? MARK_CLASS[mark] : isSelected ? "border-primary bg-primary/10 opacity-70" : "border-border opacity-50 grayscale"
 
             return (
               <button
                 key={opt.id || i}
+                aria-pressed={isSelected}
                 onClick={() =>
                   !isCommitted &&
                   setUserAnswer({ ...(userAnswer as Record<string, boolean | string>), [opt.id || i]: !isSelected })
                 }
                 disabled={isCommitted}
-                className={`flex w-full items-center justify-between rounded-md border px-4 py-3 text-left transition-colors ${styleClass}`}
+                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-md border px-4 py-3 text-left transition-colors ${styleClass}`}
               >
-                <span>{opt.text}</span>
+                <span className="flex-1">{opt.text}</span>
+                <MarkIcon mark={mark} />
                 <div
                   className={`size-4 rounded border ${isSelected ? "border-primary bg-primary" : "border-muted-foreground"}`}
                 >
@@ -273,7 +274,7 @@ export function InteractiveExercise({
       {hint && (
         <details className="mb-4 text-sm text-muted-foreground">
           <summary className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground">
-            <Info className="size-3" /> Show Hint
+            <Info className="size-3" /> Show hint
           </summary>
           <div className="mt-2 rounded-md bg-muted/30 p-3 text-sm italic">
             {hint}
@@ -281,7 +282,7 @@ export function InteractiveExercise({
         </details>
       )}
 
-      <div className="space-y-4">
+      <div className="space-y-4" aria-live="polite">
         {renderInput()}
 
         {!isCommitted ? (
@@ -295,6 +296,12 @@ export function InteractiveExercise({
           </Button>
         ) : (
           <div className="mt-4 flex animate-in flex-col gap-4 duration-300 fade-in slide-in-from-top-2">
+            {graded && (
+              <p className={`flex items-center gap-2 text-sm font-medium ${graded === "correct" ? "text-success" : "text-destructive"}`}>
+                {graded === "correct" ? <Check className="size-4" /> : <X className="size-4" />}
+                {graded === "correct" ? "Correct" : "Not quite. The right answer is marked."}
+              </p>
+            )}
             <div className="flex items-center gap-3">
               <Button
                 variant="outline"
@@ -361,4 +368,21 @@ export function InteractiveExercise({
       </div>
     </div>
   )
+}
+
+type Mark = "right" | "missed" | "wrong"
+// Correct options go green (missed ones too); a wrong pick goes red.
+function markFor(isCorrect: boolean, isSelected: boolean): Mark | null {
+  if (isCorrect) return isSelected ? "right" : "missed"
+  return isSelected ? "wrong" : null
+}
+const MARK_CLASS: Record<Mark, string> = {
+  right: "border-success bg-success/10",
+  missed: "border-success border-dashed",
+  wrong: "border-destructive bg-destructive/10",
+}
+function MarkIcon({ mark }: { mark: Mark | null }) {
+  if (!mark) return null
+  if (mark === "wrong") return <X className="size-4 shrink-0 text-destructive" aria-label="Your answer, incorrect" />
+  return <Check className="size-4 shrink-0 text-success" aria-label={mark === "right" ? "Your answer, correct" : "Correct answer"} />
 }

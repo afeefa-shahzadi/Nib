@@ -19,7 +19,9 @@ function useClapState({ pieceId, authed, guestTotal, onSignInRequired }: Provide
   // Guests get the page's cached total and make no calls; signed-in readers
   // load live so their own fresh claps never sit beside a stale total.
   const [stats, setStats] = useState<{ total: number; mineAtLoad: number } | null>(
-    !authed && guestTotal !== undefined ? { total: guestTotal, mineAtLoad: 0 } : null
+    // The server's total paints first for everyone (no 0-then-jump); signed-in
+    // readers then swap in the live total and their own count.
+    guestTotal !== undefined ? { total: guestTotal, mineAtLoad: 0 } : null
   )
   const [mine, setMine] = useState(0)
   const [pulse, setPulse] = useState(0)

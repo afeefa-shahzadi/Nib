@@ -18,7 +18,8 @@ import { InlineThreadPopover } from "@/components/reader/inline-thread-popover"
 import { HighlightHoverTrash } from "@/components/reader/highlight-hover-trash"
 import { SponsoredBanner } from "@/components/sponsored-banner"
 import { PlatformBoostAd } from "@/components/reader/platform-boost-ad"
-import { ReaderActions } from "@/components/reader-actions"
+import { ReaderActions, OPEN_RESPONSES_EVENT } from "@/components/reader-actions"
+import { COMMENTS_PAGE } from "@/lib/comments"
 import { EmbeddedRepost } from "@/components/reader/embedded-repost"
 import { ClapProvider } from "@/components/clap-button"
 import { SubscribeCard } from "@/components/reader/subscribe-card"
@@ -30,7 +31,7 @@ import { toast } from "sonner"
 import { buyPiece } from "@/lib/razorpay/checkout-client"
 import { SubscribeDialog } from "@/components/subscribe-dialog"
 import { createHighlight } from "@/actions/highlights"
-import { ChevronDown, ChevronLeft, ChevronRight, BookOpen } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, BookOpen, MessageCircle } from "lucide-react"
 import { useReaderTelemetry } from "@/hooks/use-telemetry"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -589,7 +590,7 @@ export function ReaderClient({
                     key={m}
                     value={m}
                     title={`${MODE_HINT[m]} (press ${modes.indexOf(m) + 1})`}
-                    className="h-11 shrink-0 px-2.5 text-sm text-muted-foreground capitalize data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9"
+                    className="h-11 shrink-0 px-2.5 text-sm whitespace-nowrap text-muted-foreground capitalize data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
                   >
                     {MODE_LABEL[m]}
                   </ToggleGroupItem>
@@ -606,6 +607,8 @@ export function ReaderClient({
                 initialSaved={initialSaved}
                 onShowInfo={() => setMoreOpen(true)}
                 modeCount={modes.length}
+                responseCount={initialComments.length}
+                responseCountCapped={initialComments.length >= COMMENTS_PAGE}
                 viewerId={viewerId}
                 pieceAuthorId={piece.author_id}
               />
@@ -681,6 +684,21 @@ export function ReaderClient({
                 </Button>
               </div>
             )}
+
+            {/* Responses are the main way readers talk to the writer: offer them where reading ends. */}
+            <section className="mt-16 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-6" aria-labelledby="responses-cta">
+              <div>
+                <h2 id="responses-cta" className="font-display text-2xl">Responses</h2>
+                <p className="mt-1 text-muted-foreground">
+                  {initialComments.length > 0
+                    ? `${initialComments.length}${initialComments.length >= COMMENTS_PAGE ? "+" : ""} ${initialComments.length === 1 ? "response" : "responses"} so far. Add yours.`
+                    : "No responses yet. Be the first to tell the writer what you think."}
+                </p>
+              </div>
+              <Button variant="outline" className="min-h-11" onClick={() => window.dispatchEvent(new Event(OPEN_RESPONSES_EVENT))}>
+                <MessageCircle /> {initialComments.length > 0 ? "Read responses" : "Write a response"}
+              </Button>
+            </section>
 
             {/* One end-of-piece card: follow in the app, or get new pieces by email. */}
             {author && author.handle && viewerId !== piece.author_id && (

@@ -50,8 +50,10 @@ export function ReaderAside({
     effectiveVariant === "desktop" || effectiveVariant === "mobile-sheet"
   const showBranches =
     effectiveVariant === "desktop" || effectiveVariant === "mobile-sheet"
+  // Desktop aside or the "More" sheet, never the mobile footer: the footer and the
+  // desktop aside are both in the DOM (CSS hides one), so it would render twice.
   const showTipJar =
-    effectiveVariant === "desktop" || effectiveVariant === "mobile-footer"
+    effectiveVariant === "desktop" || effectiveVariant === "mobile-sheet"
   const showRelated =
     effectiveVariant === "desktop" || effectiveVariant === "mobile-footer"
   // Keyboard tips live in the "More" sheet, not as small print beside the piece.

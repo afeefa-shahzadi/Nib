@@ -2,7 +2,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
 import {
   Headphones,
@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/select"
 import {
   savePiece,
+  saveToSaved,
   unsavePiece,
   listMyCollections,
   ensurePersonalCollection,
@@ -57,6 +58,10 @@ import { createCollection } from "@/actions/monetization"
 import { ReportButton } from "./report-button"
 import { CommentsSheet } from "./comments-sheet"
 import { ClapButton, useClaps } from "./clap-button"
+import { LoginRequiredDialog } from "./login-required-dialog"
+
+/** Any component can open this piece's responses panel (e.g. the end-of-piece call to action). */
+export const OPEN_RESPONSES_EVENT = "mycelium:open-responses"
 
 type ListenBlock = {
   type?: string
@@ -79,12 +84,15 @@ type Props = {
   onShowInfo?: () => void
   /** How many reading modes the piece offers; number keys switch between them. */
   modeCount?: number
+  /** Responses shown on the toolbar button; a page-sized count is shown as "300+". */
+  responseCount?: number
+  responseCountCapped?: boolean
 }
 
 // 44px touch targets below lg; icon-only below sm.
-const ACTION = "h-11 min-w-11 px-2 text-muted-foreground hover:text-foreground sm:px-3 lg:h-9 lg:min-w-9"
-const LABEL = "hidden md:inline lg:hidden xl:inline" // only where the mode chips still fit beside them
-const ITEM = "min-h-11 w-full lg:min-h-9"
+const ACTION = "h-11 min-w-11 px-2 text-muted-foreground hover:text-foreground sm:px-3"
+const LABEL = "hidden md:inline lg:hidden 2xl:inline" // only where the mode chips still fit beside them (not at 1280)
+const ITEM = "min-h-11 w-full"
 
 // Per-role voice "tone" — rate (pace), pitch (intonation), trailing pause (ms)
 const TONE: Record<string, { rate: number; pitch: number; pause: number }> = {
@@ -125,8 +133,12 @@ export function ReaderActions({
   initialSaved,
   onShowInfo,
   modeCount = 0,
+  responseCount = 0,
+  responseCountCapped = false,
 }: Props) {
   const router = useRouter()
+  const pathname = usePathname()
+  const [loginOpen, setLoginOpen] = useState(false)
   const claps = useClaps()
   const saveFn = savePiece
   const unsaveFn = unsavePiece
@@ -142,6 +154,8 @@ export function ReaderActions({
     Array<{ id: string; title: string; is_personal: boolean }>
   >([])
   const [pickColl, setPickColl] = useState<string>("personal")
+  // True when the picker was opened from the "Change list" toast: the piece moves instead of being added twice.
+  const [moving, setMoving] = useState(false)
   const [newCollectionName, setNewCollectionName] = useState("")
 
   const [repostOpen, setRepostOpen] = useState(false)
@@ -189,6 +203,9 @@ export function ReaderActions({
       setFocusResponse(id)
       setCommentsOpen(true)
     }
+    const open = () => setCommentsOpen(true)
+    window.addEventListener(OPEN_RESPONSES_EVENT, open)
+    return () => window.removeEventListener(OPEN_RESPONSES_EVENT, open)
   }, [])
   const [reportOpen, setReportOpen] = useState(false)
   const [listenSettingsOpen, setListenSettingsOpen] = useState(false)
@@ -208,7 +225,7 @@ export function ReaderActions({
 
   const requireAuth = () => {
     if (!authed) {
-      router.push("/login")
+      router.push(`/login?redirect=${encodeURIComponent(pathname)}`)
       return false
     }
     return true
@@ -310,30 +327,51 @@ export function ReaderActions({
     }, 50)
   }
 
-  const openSave = async () => {
-    if (!requireAuth()) return
-    if (saved) {
-      if (busy) return
-      setBusy(true)
-      try {
-        await unsaveFn({ data: { content_object_id: pieceId } })
-        setSavedState(false)
-        toast.success("Removed from saved")
-      } catch (e) {
-        toast.error((e as Error).message)
-      } finally {
-        setBusy(false)
-      }
+  const showList = (id: string) => router.push(`/collections/${id}`)
+
+  // One tap: save to Saved, or remove it when it's already saved.
+  const toggleSave = async () => {
+    if (!authed) {
+      setLoginOpen(true)
       return
     }
+    if (busy) return
+    setBusy(true)
+    try {
+      if (saved) {
+        await unsaveFn({ data: { content_object_id: pieceId } })
+        setSavedState(false)
+        toast.success("Removed from Saved")
+      } else {
+        const { collection_id } = await saveToSaved({ data: { content_object_id: pieceId } })
+        setSavedState(true)
+        toast.success("Saved", {
+          action: { label: "View list", onClick: () => showList(collection_id) },
+          cancel: { label: "Change list", onClick: () => void openPicker() },
+        })
+      }
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openPicker = async () => {
     try {
       const cols = await listCol()
       setCollections(cols)
       setPickColl("personal")
+      setMoving(true)
       setSaveOpen(true)
     } catch (e) {
       toast.error((e as Error).message)
     }
+  }
+
+  // Moves the piece out of wherever it was saved into the picked list.
+  const clearOldSave = async () => {
+    if (moving) await unsaveFn({ data: { content_object_id: pieceId } })
   }
 
   const doSave = async () => {
@@ -345,11 +383,12 @@ export function ReaderActions({
         const { id } = await ensurePersonal()
         collection_id = id
       }
+      await clearOldSave()
       await saveFn({ data: { content_object_id: pieceId, collection_id } })
       setSavedState(true)
       setSaveOpen(false)
-      toast.success("Saved", {
-        action: { label: "View list", onClick: () => router.push(`/collections/${collection_id}`) },
+      toast.success(pickColl === "personal" ? "Saved" : `Saved to ${collections.find((c) => c.id === pickColl)?.title ?? "your list"}`, {
+        action: { label: "View list", onClick: () => showList(collection_id!) },
       })
     } catch (e) {
       toast.error((e as Error).message)
@@ -365,6 +404,7 @@ export function ReaderActions({
         // A reader's new list starts private; they can make it public from their studio.
         data: { title: newCollectionName.trim() || "Reading list", is_public: false },
       })
+      await clearOldSave()
       await saveFn({ data: { content_object_id: pieceId, collection_id } })
       setSavedState(true)
       setSaveOpen(false)
@@ -423,13 +463,27 @@ export function ReaderActions({
         />
         <Button
           variant="ghost"
-          onClick={openSave}
-          aria-label={saved ? "Saved, remove from reading list" : "Save"}
-          title={saved ? "Remove from saved" : "Save to reading list"}
+          onClick={toggleSave}
+          disabled={busy}
+          aria-pressed={saved}
+          aria-label={saved ? "Saved, remove from Saved" : "Save"}
+          title={saved ? "Remove from Saved" : "Save"}
           className={ACTION}
         >
           {saved ? <BookmarkCheck className="text-primary" /> : <Bookmark />}
           <span className={speaking ? "hidden" : LABEL}>{saved ? "Saved" : "Save"}</span>
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => setCommentsOpen(true)}
+          aria-label={`Responses${responseCount ? ` (${responseCount}${responseCountCapped ? "+" : ""})` : ""}`}
+          title="Responses"
+          className={ACTION}
+        >
+          <MessageCircle />
+          {responseCount > 0 && (
+            <span className="tabular-nums">{responseCount}{responseCountCapped ? "+" : ""}</span>
+          )}
         </Button>
         <Button variant="ghost" onClick={onShare} aria-label="Share this piece" title="Copy link to share" className={ACTION}>
           <Share2 />
@@ -489,6 +543,14 @@ export function ReaderActions({
         </DropdownMenu>
       </div>
 
+      <LoginRequiredDialog
+        open={loginOpen}
+        onOpenChange={setLoginOpen}
+        title="Sign in to save this piece"
+        description="Create a free account or sign in. We'll bring you back to this piece."
+        redirectTo={pathname}
+      />
+
       <ReportButton pieceId={pieceId} authed={authed} open={reportOpen} onOpenChange={setReportOpen} />
 
       {/* Listen settings dialog */}
@@ -532,19 +594,19 @@ export function ReaderActions({
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Save to reading list</DialogTitle>
+            <DialogTitle>Change list</DialogTitle>
             <DialogDescription>
-              Pick where this piece should land.
+              Pick the list this piece belongs in. It moves out of its current list.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <Label>Collection</Label>
+            <Label>List</Label>
             <Select value={pickColl} onValueChange={setPickColl}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="personal">My Saved (private)</SelectItem>
+                <SelectItem value="personal">Saved</SelectItem>
                 {collections
                   .filter((c) => !c.is_personal)
                   .map((c) => (
@@ -552,17 +614,17 @@ export function ReaderActions({
                       {c.title}
                     </SelectItem>
                   ))}
-                <SelectItem value="new">+ Create New Collection</SelectItem>
+                <SelectItem value="new">New list…</SelectItem>
               </SelectContent>
             </Select>
             {pickColl === "new" && (
               <div>
-                <Label htmlFor="newCollection">Collection Name</Label>
+                <Label htmlFor="newCollection">List name</Label>
                 <Input
                   id="newCollection"
                   value={newCollectionName}
                   onChange={(e) => setNewCollectionName(e.target.value)}
-                  placeholder="e.g. Favorite Pieces"
+                  placeholder="e.g. Favourite pieces"
                 />
               </div>
             )}

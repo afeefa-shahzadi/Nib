@@ -666,7 +666,7 @@ pie               "Label" : 40
       summary: "Every exercise type with a live example: multiple choice, select all, matching, fill in the blanks, short answer and polls.",
       tags: ["guide", "composer", "teaching", "reference"],
       body: `
-An **Exercise** block asks the reader to do something before they see the answer. Readers answer in place, press **Check answer**, and see your solution. Answers aren't graded and stay in the reader's browser, except poll votes, which are counted so everyone sees the results. It's practice, for them. Every exercise on this page is live, so try them.
+An **Exercise** block asks the reader to do something before they see the answer. Readers answer in place, press **Check answer**, and see your solution. Choice and matching answers are marked right or wrong; written answers aren't graded. Answers stay in the reader's browser, except poll votes, which are counted so everyone sees the results. It's practice, for them. Every exercise on this page is live, so try them.
 
 ## Adding one
 

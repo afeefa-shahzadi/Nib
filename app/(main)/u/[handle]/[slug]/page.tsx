@@ -120,8 +120,8 @@ export default async function ReaderPage({
       ? getMyHighlights(res.piece.id).catch(() => [])
       : Promise.resolve([]),
     listComments({ data: { piece_id: res.piece.id } }).catch(() => []),
-    // Guests show this cached total; signed-in readers load live counts client-side.
-    viewerId ? Promise.resolve(null) : cachedClapStats(res.piece.id).catch(() => null),
+    // First-paint total for everyone; signed-in readers then load live counts client-side.
+    cachedClapStats(res.piece.id).catch(() => null),
   ])
 
   let isAdult = false
