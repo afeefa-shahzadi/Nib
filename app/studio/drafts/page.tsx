@@ -375,7 +375,7 @@ export default function DraftsPage() {
               <TabsTrigger
                 key={t.id}
                 value={t.id}
-                className="min-h-10 gap-1.5 px-3"
+                className="min-h-11 gap-1.5 px-3"
               >
                 {t.label}
                 <span className="text-muted-foreground tabular-nums">
