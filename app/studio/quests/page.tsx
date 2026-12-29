@@ -1,43 +1,62 @@
 "use client"
 
-import { StudioSkeleton } from "@/components/studio/studio-skeleton"
 import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
-import { myQuestStatus, claimReward } from "@/actions/monetization"
-import { getTier, xpForLevel } from "@/lib/tier"
-import {
-  Flame, Trophy, Sparkles, Check, Loader2, Zap,
-  Target, Medal, ExternalLink,
-} from "lucide-react"
-import { toast } from "sonner"
 import confetti from "canvas-confetti"
+import { toast } from "sonner"
+import { Check, Coins, Flame, Loader2, Medal, Sparkles, Target, Trophy, Zap } from "lucide-react"
+import { myQuestStatus, claimReward } from "@/actions/monetization"
+import { getTier, levelProgress } from "@/lib/tier"
 import { cssColor } from "@/lib/css-color"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
+type RewardItem = {
+  id: string
+  title: string
+  description: string
+  reward_xp: number
+  reward_credits?: number | null
+  is_claimed: boolean
+  current: number
+  target_value: number
+  can_claim: boolean
+  tier?: string
+}
+type Kind = "quest" | "achievement"
+const n = (v: number) => v.toLocaleString("en-IN")
+// Stored titles carry a date ("Daily Login (2026-12-29)") or a "Quest:" prefix.
+const cleanTitle = (t: string) => t.replace(/^Quest:\s*/, "").replace(/\s*\(\d{4}-\d{2}-\d{2}\)$/, "")
 
-export default function GamificationPage() {
+export default function QuestsPage() {
   const queryClient = useQueryClient()
   const [claiming, setClaiming] = useState<string | null>(null)
-  const [mobileSection, setMobileSection] = useState<"goals" | "achievements">("goals")
-
-  // React Query handles caching, deduplication, and window-focus refresh
-  const { data: s, isLoading } = useQuery({
+  const [tab, setTab] = useState<"goals" | "achievements">("goals")
+  const q = useQuery({
     queryKey: ["quest-status"],
     queryFn: () => myQuestStatus(),
-    // Refresh when user returns to the tab (they may have read/written outside)
     refetchOnWindowFocus: true,
-    // Data is considered fresh for 60 s; no unnecessary background polls
     staleTime: 60_000,
   })
 
-  const handleClaim = async (id: string, type: "quest" | "achievement") => {
+  const claim = async (id: string, type: Kind) => {
+    setClaiming(id)
     try {
-      setClaiming(id)
       const res = await claimReward(id, type)
       if (res.success) {
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ["--success", "--info", "--note"].map(cssColor) })
-        // Invalidate so React Query fetches fresh data immediately
-        await queryClient.invalidateQueries({ queryKey: ["quest-status"] })
+        const got = [`+${n(res.reward_xp ?? 0)} XP`, res.reward_credits ? `+${n(res.reward_credits)} credits` : null]
+          .filter(Boolean)
+          .join(" · ")
+        toast.success(`Claimed ${got}.`, {
+          description: res.tier_changed
+            ? `You reached ${res.tier_changed.to.name}.`
+            : res.new_level
+              ? `You're now level ${res.new_level}.`
+              : undefined,
+        })
       } else {
         const msg: Record<string, string> = {
           expired: "This daily quest has expired.",
@@ -45,312 +64,265 @@ export default function GamificationPage() {
           not_earned: "You haven't completed this yet.",
         }
         toast.error(msg[res.reason as string] ?? "Couldn't claim this reward.")
-        await queryClient.invalidateQueries({ queryKey: ["quest-status"] })
       }
-    } catch (e) {
-      console.error(e)
+    } catch {
       toast.error("Couldn't claim this reward. Try again.")
     } finally {
       setClaiming(null)
+      queryClient.invalidateQueries({ queryKey: ["quest-status"] })
     }
   }
 
-  if (isLoading || !s)
+  const wrap = "mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 md:px-8 md:py-8"
+  if (q.isPending) {
     return (
-      <StudioSkeleton />
+      <div className={`${wrap} space-y-6`} aria-busy="true">
+        <Skeleton className="h-16 w-64" />
+        <Skeleton className="h-32 rounded-lg" />
+        <div className="grid grid-cols-3 gap-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-20 rounded-lg" />
+          ))}
+        </div>
+        <Skeleton className="h-64 rounded-lg" />
+      </div>
     )
+  }
+  if (q.isError || !q.data) {
+    return (
+      <div className={wrap}>
+        <h1 className="font-display text-3xl text-foreground">Quests</h1>
+        <div className="surface mt-6 rounded-lg p-6 text-center">
+          <p className="font-medium text-foreground">Couldn&apos;t load your quests</p>
+          <Button variant="outline" className="mt-4 min-h-11" onClick={() => q.refetch()}>
+            Try again
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
-  const dailyQuests = s.quests.filter(q => q.quest_type === "daily")
-  const lifetimeQuests = s.quests.filter(q => q.quest_type === "lifetime")
+  const s = q.data
+  const tier = getTier(s.profile.level)
+  const inLevel = Math.round(levelProgress(s.profile.xp) * 1000)
+  const daily = s.quests.filter((x) => x.quest_type === "daily") as RewardItem[]
+  const lifetime = s.quests.filter((x) => x.quest_type === "lifetime") as RewardItem[]
 
-  const goalsPanel = (
-    <div className="space-y-6">
-      {dailyQuests.length > 0 && (
-        <section>
-          <SectionHeader
-            icon={<Flame className="size-4 text-warn" />}
-            title="Daily Quests"
-            subtitle="Resets at midnight UTC"
-          />
-          <ul className="mt-3 space-y-2">
-            {dailyQuests.map(q => (
-              <QuestCard key={q.id} item={q} claiming={claiming} onClaim={handleClaim} />
-            ))}
-          </ul>
-        </section>
+  const goals = (
+    <div className="space-y-8">
+      {daily.length > 0 && (
+        <Section icon={<Flame className="size-4 text-warn" aria-hidden />} title="Today" subtitle="New quests at midnight UTC">
+          {daily.map((x) => (
+            <RewardCard key={x.id} item={x} kind="quest" claiming={claiming} onClaim={claim} />
+          ))}
+        </Section>
       )}
-
-      {lifetimeQuests.length > 0 && (
-        <section>
-          <SectionHeader
-            icon={<Target className="size-4 text-primary" />}
-            title="Active Goals"
-            subtitle="Long-term milestones with XP + credit rewards"
-          />
-          <ul className="mt-3 space-y-2">
-            {lifetimeQuests.map(q => (
-              <QuestCard key={q.id} item={q} claiming={claiming} onClaim={handleClaim} />
-            ))}
-          </ul>
-        </section>
+      {lifetime.length > 0 && (
+        <Section icon={<Target className="size-4 text-primary" aria-hidden />} title="Goals" subtitle="Milestones you work towards over time">
+          {lifetime.map((x) => (
+            <RewardCard key={x.id} item={x} kind="quest" claiming={claiming} onClaim={claim} />
+          ))}
+        </Section>
       )}
     </div>
   )
-
-  const achievementsPanel = (
-    <section>
-      <SectionHeader
-        icon={<Medal className="size-4 text-note" />}
-        title="Achievements"
-        subtitle="Tiered milestone badges · earn 2× XP"
-      />
+  const achievements = (
+    <Section icon={<Medal className="size-4 text-note" aria-hidden />} title="Achievements" subtitle="Badges for reaching each milestone">
       {s.achievements.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">No achievements unlocked yet. Keep writing and reading!</p>
+        <p className="text-sm text-muted-foreground">You&apos;ve earned every achievement there is.</p>
       ) : (
-        <ul className="mt-3 space-y-2">
-          {s.achievements.map(a => (
-            <AchievementCard key={a.id} item={a} claiming={claiming} onClaim={handleClaim} />
-          ))}
-        </ul>
+        (s.achievements as RewardItem[]).map((a) => (
+          <RewardCard key={a.id} item={a} kind="achievement" claiming={claiming} onClaim={claim} />
+        ))
       )}
-    </section>
+    </Section>
   )
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 p-6 md:p-8">
-      {/* Header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className={`${wrap} space-y-6`}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl">Quests &amp; Achievements</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Earn XP and rewards by writing, reading, and engaging.
+          <h1 className="font-display text-3xl text-foreground">Quests</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Earn XP and credits by writing, reading and taking part.</p>
+        </div>
+        <Button asChild variant="outline" className="min-h-11">
+          <Link href="/studio/leaderboard">
+            <Trophy className="size-4" aria-hidden /> Leaderboard
+          </Link>
+        </Button>
+      </div>
+
+      <div className="surface grid gap-6 rounded-lg p-4 sm:grid-cols-3 sm:p-6">
+        <div>
+          <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Flame className="size-4 text-warn" aria-hidden /> Streak
+          </p>
+          <p className="mt-1 font-display text-2xl text-foreground tabular-nums">
+            {s.stats.current_streak} {s.stats.current_streak === 1 ? "day" : "days"}
+          </p>
+          <p className="text-sm text-muted-foreground">Best {s.stats.longest_streak}</p>
+        </div>
+        <div className="min-w-0">
+          <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+            <span aria-hidden>{tier.emoji}</span> {tier.name}
+          </p>
+          <p className="mt-1 font-display text-2xl text-foreground tabular-nums">Level {s.profile.level}</p>
+          <div
+            className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-label="Progress to the next level"
+            aria-valuemin={0}
+            aria-valuemax={1000}
+            aria-valuenow={inLevel}
+          >
+            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${inLevel / 10}%` }} />
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+            {n(inLevel)} / 1,000 XP to level {s.profile.level + 1}
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0 w-full sm:w-auto">
-          <div className="flex w-full sm:w-auto items-center gap-3 rounded-xl border border-warn/20 bg-warn/5 px-4 py-3">
-            <Flame className="size-6 text-warn" />
-            <div>
-              <div className="text-xs font-medium text-warn/80 uppercase tracking-wider">Streak</div>
-              <div className="font-display text-xl font-bold text-warn leading-none mt-1">
-                {s.stats.current_streak} days
-              </div>
-            </div>
-          </div>
-          
-          <div className="flex w-full sm:w-64 flex-col justify-center rounded-xl border border-border/50 bg-card px-4 py-3">
-            {(() => {
-              const tier = getTier(s.profile.level)
-              const nextXp = tier.nextLevel ? xpForLevel(tier.nextLevel) : null
-              const progressPct = nextXp ? Math.min(100, Math.round((s.profile.xp / nextXp) * 100)) : 100
-
-              return (
-                <>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm">{tier.emoji}</span>
-                      <span className={`text-xs font-bold uppercase tracking-wider ${tier.color}`}>{tier.name}</span>
-                    </div>
-                    <div className="text-[10px] font-medium text-muted-foreground">
-                      Lv {s.profile.level}
-                    </div>
-                  </div>
-                  
-                  {nextXp ? (
-                    <div className="space-y-1.5">
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <div className={`h-full transition-all duration-500 ${tier.bgColor.replace('/10', '')}`} style={{ width: `${progressPct}%`, backgroundColor: 'currentColor' }} />
-                      </div>
-                      <div className="flex items-center justify-between text-[10px] text-muted-foreground font-medium">
-                        <span>{s.profile.xp.toLocaleString()} XP</span>
-                        <span>{nextXp.toLocaleString()} XP</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-xs font-bold text-primary">MAX LEVEL</div>
-                  )}
-                </>
-              )
-            })()}
-          </div>
+        <div>
+          <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Coins className="size-4 text-note" aria-hidden /> Credits
+          </p>
+          <p className="mt-1 font-display text-2xl text-foreground tabular-nums">{n(s.profile.credits)}</p>
+          <p className="text-sm text-muted-foreground">Spend them to restore a broken streak.</p>
         </div>
-      </header>
-
-      {/* Stats row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Stat icon={<Flame className="size-4 text-warn" />} label="Best Streak" value={`${s.stats.longest_streak}d`} />
-        <Stat icon={<Trophy className="size-4 text-note" />} label="Pieces Read" value={`${s.stats.pieces_read}`} />
-        <Stat icon={<Zap className="size-4 text-info" />} label="Pieces Written" value={`${s.stats.pieces_written}`} />
-        <Stat icon={<Sparkles className="size-4 text-success" />} label="Tips Received" value={`${s.stats.tips_received}`} />
       </div>
 
-      {/* Leaderboard link */}
-      <Link
-        href="/studio/leaderboard"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-3">
+        <Stat icon={<Trophy className="size-4 text-note" aria-hidden />} label="Pieces read" value={s.stats.pieces_read} />
+        <Stat icon={<Zap className="size-4 text-info" aria-hidden />} label="Pieces written" value={s.stats.pieces_written} />
+        <Stat icon={<Sparkles className="size-4 text-success" aria-hidden />} label="Tips received" value={s.stats.tips_received} />
+      </div>
+
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        value={tab}
+        onValueChange={(v) => v && setTab(v as typeof tab)}
+        aria-label="Show"
+        className="w-full sm:hidden"
       >
-        <Trophy className="size-3.5" /> View Leaderboard
-        <ExternalLink className="size-3" />
-      </Link>
-
-      {/* ── Mobile: section tab switcher ── */}
-      <div className="flex sm:hidden gap-1 rounded-xl border border-border/50 bg-muted/40 p-1">
-        <MobileTabBtn active={mobileSection === "goals"} onClick={() => setMobileSection("goals")}>
-          <Target className="size-3.5" /> Goals
-        </MobileTabBtn>
-        <MobileTabBtn active={mobileSection === "achievements"} onClick={() => setMobileSection("achievements")}>
-          <Medal className="size-3.5" /> Achievements
-        </MobileTabBtn>
+        <ToggleGroupItem value="goals" className="min-h-11 flex-1">
+          Quests
+        </ToggleGroupItem>
+        <ToggleGroupItem value="achievements" className="min-h-11 flex-1">
+          Achievements
+        </ToggleGroupItem>
+      </ToggleGroup>
+      <div className="sm:hidden">{tab === "goals" ? goals : achievements}</div>
+      <div className="hidden gap-8 sm:grid lg:grid-cols-2">
+        {goals}
+        {achievements}
       </div>
 
-      {/* ── Mobile: single panel ── */}
-      <div className="sm:hidden">
-        {mobileSection === "goals" ? goalsPanel : achievementsPanel}
-      </div>
-
-      {/* ── Desktop: 2-column grid ── */}
-      <div className="hidden sm:grid gap-8 lg:grid-cols-2">
-        <div>{goalsPanel}</div>
-        <div>{achievementsPanel}</div>
-      </div>
-
-      <p className="text-xs text-muted-foreground">
-        Progress refreshes when you switch back to this tab. Streaks tick automatically when you open Studio.
+      <p className="text-sm text-muted-foreground">
+        Progress refreshes when you come back to this tab. Your streak ticks over when you open Studio.
       </p>
     </div>
   )
 }
 
-function MobileTabBtn({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition-colors ${
-        active ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"
-      }`}
-    >
-      {children}
-    </button>
-  )
-}
-
-function SectionHeader({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
-  return (
-    <div className="flex flex-col">
-      <div className="flex items-center gap-1.5 font-display text-base font-semibold">
-        {icon} {title}
-      </div>
-      <p className="text-[11px] text-muted-foreground">{subtitle}</p>
-    </div>
-  )
-}
-
-function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return (
-    <div className="surface rounded-xl border border-border/50 p-4 shadow-sm">
-      <div className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        {icon} {label}
-      </div>
-      <div className="mt-2 font-display text-2xl font-bold">{value}</div>
-    </div>
-  )
-}
-
-type RewardItem = {
-  id: string
+function Section({
+  icon,
+  title,
+  subtitle,
+  children,
+}: {
+  icon: React.ReactNode
   title: string
-  description: string
-  reward_xp: number
-  is_claimed: boolean
-  current: number
-  target_value: number
-  can_claim: boolean
-  tier?: string
+  subtitle: string
+  children: React.ReactNode
+}) {
+  return (
+    <section className="min-w-0">
+      <h2 className="inline-flex items-center gap-1.5 font-display text-lg text-foreground">
+        {icon} {title}
+      </h2>
+      <p className="text-sm text-muted-foreground">{subtitle}</p>
+      <ul className="mt-3 space-y-2">{children}</ul>
+    </section>
+  )
 }
 
-function ProgressBar({ current, target, claimed }: { current: number; target: number; claimed: boolean }) {
-  if (claimed) return null
-  const pct = Math.min(Math.round((current / target) * 100), 100)
-  const done = current >= target
+function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-      <div
-        className={`h-full transition-all duration-500 ${done ? "bg-success" : "bg-primary"}`}
-        style={{ width: `${pct}%` }}
-      />
+    <div className="surface rounded-lg p-4">
+      <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+        {icon} {label}
+      </p>
+      <p className="mt-1 font-display text-2xl text-foreground tabular-nums">{n(value)}</p>
     </div>
-  )
-}
-
-function ClaimButton({ item, claiming, onClaim, type }: { item: RewardItem; claiming: string | null; onClaim: (id: string, type: "quest" | "achievement") => void; type: "quest" | "achievement" }) {
-  if (item.is_claimed) {
-    return (
-      <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-success/10 px-2.5 text-xs font-medium text-success">
-        <Check className="size-3.5" /> Claimed
-      </span>
-    )
-  }
-  if (item.can_claim) {
-    return (
-      <button
-        onClick={() => onClaim(item.id, type)}
-        disabled={claiming === item.id}
-        className="inline-flex h-7 shrink-0 items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:opacity-50"
-      >
-        {claiming === item.id ? <Loader2 className="size-3.5 animate-spin" /> : "Claim"}
-      </button>
-    )
-  }
-  return (
-    <span className="text-xs font-medium text-muted-foreground shrink-0">
-      {item.current} / {item.target_value}
-    </span>
-  )
-}
-
-function QuestCard({ item, claiming, onClaim }: { item: RewardItem; claiming: string | null; onClaim: (id: string, type: "quest" | "achievement") => void }) {
-  return (
-    <li className={`surface overflow-hidden rounded-xl border p-4 shadow-sm transition-all ${item.is_claimed ? "border-success/20 bg-success/5 opacity-75" : "border-border/50 hover:border-border"}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold leading-snug">{item.title}</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{item.description}</p>
-          <p className="mt-2 text-xs font-medium text-primary">+{item.reward_xp} XP</p>
-        </div>
-        <ClaimButton item={item} claiming={claiming} onClaim={onClaim} type="quest" />
-      </div>
-      <ProgressBar current={item.current} target={item.target_value} claimed={item.is_claimed} />
-    </li>
   )
 }
 
 const TIER_STYLES: Record<string, string> = {
-  diamond: "border border-primary/40 bg-primary/10 text-primary",
-  platinum: "border border-info/40 bg-info/10 text-info",
-  gold: "bg-note/10 text-note",
-  silver: "border border-border bg-muted text-foreground/70",
-  bronze: "bg-warn/10 text-warn",
+  diamond: "border-primary/40 bg-primary/10 text-primary",
+  platinum: "border-info/40 bg-info/10 text-info",
+  gold: "border-note/40 bg-note/10 text-note",
+  silver: "border-border bg-muted text-foreground/80",
+  bronze: "border-warn/40 bg-warn/10 text-warn",
 }
 
-function AchievementCard({ item, claiming, onClaim }: { item: RewardItem; claiming: string | null; onClaim: (id: string, type: "quest" | "achievement") => void }) {
-  const tierStyle = item.tier ? (TIER_STYLES[item.tier] ?? "bg-muted text-muted-foreground") : ""
+function RewardCard({
+  item,
+  kind,
+  claiming,
+  onClaim,
+}: {
+  item: RewardItem
+  kind: Kind
+  claiming: string | null
+  onClaim: (id: string, type: Kind) => void
+}) {
+  const target = Number(item.target_value)
+  const pct = Math.min(100, Math.round((item.current / Math.max(1, target)) * 100))
+  const reward = [`+${n(item.reward_xp)} XP`, item.reward_credits ? `+${n(item.reward_credits)} credits` : null]
+    .filter(Boolean)
+    .join(" · ")
   return (
-    <li className={`surface overflow-hidden rounded-xl border p-4 shadow-sm transition-all ${item.is_claimed ? "border-note/20 bg-note/5 opacity-75" : "border-border/50 hover:border-border"}`}>
+    <li className={`surface min-w-0 rounded-lg p-4 ${item.is_claimed ? "opacity-75" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-sm font-semibold leading-snug">{item.title}</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-medium break-words text-foreground">{cleanTitle(item.title)}</h3>
             {item.tier && (
-              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${tierStyle}`}>
+              <span className={`rounded-full border px-2 py-0.5 text-xs capitalize ${TIER_STYLES[item.tier] ?? "border-border"}`}>
                 {item.tier}
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{item.description}</p>
-          <p className="mt-2 text-xs font-medium text-note">+{item.reward_xp} XP</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">{item.description}</p>
+          <p className="mt-2 text-sm font-medium text-primary">{reward}</p>
         </div>
-        <ClaimButton item={item} claiming={claiming} onClaim={onClaim} type="achievement" />
+        {item.is_claimed ? (
+          <span className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm text-success">
+            <Check className="size-4" aria-hidden /> Claimed
+          </span>
+        ) : item.can_claim ? (
+          <Button className="min-h-11 shrink-0" disabled={claiming === item.id} onClick={() => onClaim(item.id, kind)}>
+            {claiming === item.id ? <Loader2 className="size-4 animate-spin" aria-label="Claiming" /> : "Claim"}
+          </Button>
+        ) : null}
       </div>
-      <ProgressBar current={item.current} target={item.target_value} claimed={item.is_claimed} />
+      {!item.is_claimed && (
+        <div className="mt-3 flex items-center gap-3">
+          <div
+            className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-label={`${cleanTitle(item.title)} progress`}
+            aria-valuemin={0}
+            aria-valuemax={target}
+            aria-valuenow={Math.min(item.current, target)}
+          >
+            <div className={`h-full rounded-full ${pct >= 100 ? "bg-success" : "bg-primary"}`} style={{ width: `${pct}%` }} />
+          </div>
+          <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+            {n(Math.min(item.current, target))} / {n(target)}
+          </span>
+        </div>
+      )}
     </li>
   )
 }
