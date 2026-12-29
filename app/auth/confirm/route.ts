@@ -30,5 +30,7 @@ export async function GET(request: NextRequest) {
     const { data } = await supabase.auth.getUser()
     if (data.user) await sendParentalConsentEmail(data.user.id).catch((e) => console.error("[consent]", e))
   }
-  return NextResponse.redirect(new URL(type === "recovery" ? "/reset-password" : dest, url))
+  // A just-confirmed sign-up goes through the one-time follow step first.
+  const landing = type === "signup" ? `/welcome?next=${encodeURIComponent(dest)}` : dest
+  return NextResponse.redirect(new URL(type === "recovery" ? "/reset-password" : landing, url))
 }

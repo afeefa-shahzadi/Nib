@@ -11,10 +11,12 @@ export function ReaderDashboardClient({
   feed,
   follows,
   highlights,
+  continueReading,
 }: {
   feed: ReaderFeed | null
   follows: ReaderFollows | null
   highlights: any[]
+  continueReading?: React.ReactNode
 }) {
   const [allHighlights, setAllHighlights] = useState(false)
   const followingCount = follows?.following?.length ?? 0
@@ -68,6 +70,8 @@ export function ReaderDashboardClient({
           )
         })}
       </div>
+
+      {continueReading}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="lg:col-span-2">

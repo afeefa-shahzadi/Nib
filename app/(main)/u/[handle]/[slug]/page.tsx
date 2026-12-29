@@ -2,6 +2,9 @@
 import { SITE_URL } from "@/lib/brand"
 import { Suspense } from "react"
 import { notFound } from "next/navigation"
+import { after } from "next/server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { recordRead } from "@/lib/reading-history.server"
 import { listRoomsForPiece } from "@/actions/debate"
 import { isSaved } from "@/actions/content"
 import { cachedRelatedPieces, cachedActiveBoosts, cachedClapStats, pieceBySlug } from "@/lib/public-cache"
@@ -93,6 +96,10 @@ export default async function ReaderPage({
   }
 
   const viewerId = await tryGetViewerId()
+  if (viewerId) {
+    const pieceId = res.piece.id
+    after(async () => recordRead(await createAdminClient(), viewerId, pieceId))
+  }
 
   const isFree = !res.blocks.some((b: Record<string, unknown>) => b.monetization_eligible === true)
   const shouldFetchBoosts = isFree && !res.piece.sponsorship_enabled

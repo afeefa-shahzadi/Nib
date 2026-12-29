@@ -75,7 +75,8 @@ function SignupPageContent() {
   const [resending, setResending] = useState(false)
 
   const minor = needsParentalConsent(dob)
-  const destination = redirect || (role === "reader" ? "/feed" : "/studio")
+  // New accounts see the follow step once; /welcome then forwards to `next`.
+  const destination = `/welcome?next=${encodeURIComponent(redirect || (role === "reader" ? "/feed" : "/studio"))}`
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {

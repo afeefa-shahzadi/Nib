@@ -13,6 +13,12 @@ interface Props {
   pieceTitle?: string
 }
 
+/** Link to the paragraph, plus a text fragment so supporting browsers scroll to and mark the quote. */
+export function quoteLink(base: string, blockId: string | null, quote: string) {
+  const q = quote.length > 300 ? quote.slice(0, 300).replace(/\s+\S*$/, "") : quote
+  return `${base.split("#")[0]}#${blockId ?? ""}:~:text=${encodeURIComponent(q)}`
+}
+
 /** Medium-style floating bubble on text selection inside the article. */
 export function HighlightBubble({
   containerRef,
@@ -25,6 +31,7 @@ export function HighlightBubble({
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
   const [text, setText] = useState("")
   const [activeRect, setActiveRect] = useState<DOMRect | null>(null)
+  const [blockId, setBlockId] = useState<string | null>(null)
 
   useEffect(() => {
     const el = containerRef.current
@@ -49,6 +56,9 @@ export function HighlightBubble({
       const rect = range.getBoundingClientRect()
       setText(s)
       setActiveRect(rect)
+      const start = range.startContainer
+      const startEl = start instanceof Element ? start : start.parentElement
+      setBlockId(startEl?.closest('[id^="block-"]')?.id ?? null)
       // Sit above the selection unless the sticky header/mode bar would cover it; then go below.
       const covered = document.querySelector("[data-reader-bar]")?.getBoundingClientRect().bottom ?? 64
       const h = window.innerWidth >= 1024 ? 44 : 56
@@ -75,12 +85,12 @@ export function HighlightBubble({
   }, [containerRef])
 
   const shareQuote = async () => {
-    const url =
-      pieceUrl ?? (typeof window !== "undefined" ? window.location.href : "")
+    const base = pieceUrl ?? window.location.origin + window.location.pathname + window.location.search
+    const url = quoteLink(base, blockId, text)
     const payload = `“${text}” — ${pieceTitle ?? ""} ${url}`.trim()
     if (navigator.share) {
       // Closing the share sheet rejects too; that's not an error worth showing.
-      await navigator.share({ text: payload }).catch(() => {})
+      await navigator.share({ text: `“${text}” — ${pieceTitle ?? ""}`.trim(), url }).catch(() => {})
     } else {
       try {
         await navigator.clipboard.writeText(payload)
