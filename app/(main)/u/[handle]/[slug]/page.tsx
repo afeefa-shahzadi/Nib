@@ -2,6 +2,7 @@
 import { SITE_URL } from "@/lib/brand"
 import { Suspense } from "react"
 import { notFound } from "next/navigation"
+import { Lock } from "lucide-react"
 import { after } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { recordRead } from "@/lib/reading-history.server"
@@ -51,6 +52,35 @@ export default async function ReaderPage({
               </Button>
             </div>
           )}
+        </div>
+      </div>
+    )
+  }
+
+  // Members-only and the viewer isn't a member: say what it is and how to join.
+  if (res && "restricted" in res && res.restricted === "members") {
+    const who = res.authorName ?? (res.handle ? `@${res.handle}` : "this writer")
+    return (
+      <div className="flex min-h-[80vh] flex-col items-center justify-center p-4">
+        <div className="max-w-md space-y-4 text-center">
+          <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+            <Lock className="size-4" aria-hidden="true" /> Members only
+          </p>
+          <h1 className="font-display text-3xl text-foreground">{res.title}</h1>
+          {res.summary && <p className="text-muted-foreground">{res.summary}</p>}
+          <p className="text-sm text-muted-foreground">
+            {who} shares this piece with their members. Join to read it and everything else they keep for members.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {res.handle && (
+              <Button asChild>
+                <Link href={`/u/${res.handle}?tab=tiers`}>See memberships</Link>
+              </Button>
+            )}
+            <Button asChild variant="outline">
+              <Link href="/login">Sign in</Link>
+            </Button>
+          </div>
         </div>
       </div>
     )

@@ -61,6 +61,22 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
       found && (found.visibility === "public" || (await isPieceViewable(found, await tryGetViewerId())))
         ? found
         : null
+    if (found && !piece) {
+      // Members-only and the viewer isn't a member: show what it is and how to
+      // join, never its blocks.
+      const { data: author } = await supabaseAdmin
+        .from("profiles")
+        .select("handle, display_name")
+        .eq("id", found.author_id)
+        .maybeSingle()
+      return {
+        restricted: "members" as const,
+        title: found.title as string,
+        summary: (found.summary as string | null) ?? null,
+        handle: (author?.handle as string | undefined) ?? null,
+        authorName: (author?.display_name as string | undefined) ?? null,
+      }
+    }
     if (!piece) {
       // A piece disabled by a copyright claim is archived. Show a transparency
       // surface ("removed following a copyright claim") instead of a 404, and —
