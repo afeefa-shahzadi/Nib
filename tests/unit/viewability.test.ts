@@ -132,7 +132,7 @@ test("recordTelemetry only checks for published pieces", async () => {
   assert.deepEqual(seen[0], [["id", "p1"], ["status", "published"]])
 })
 
-const memberPiece = { id: "m1", status: "published", visibility: "member", author_id: "author" }
+const memberPiece = { id: "m1", status: "published", visibility: "members_only", author_id: "author" }
 const memberFake = (isMember: boolean) =>
   makeFakeClient((ctx): any => {
     if (ctx.table === "content_objects") return { data: memberPiece }
