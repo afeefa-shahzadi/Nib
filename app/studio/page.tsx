@@ -1,14 +1,9 @@
 import { Suspense } from "react"
 import { getStudioStats, getRecentActivity, getMyRole, getMyProfile } from "@/actions/content"
 import { StudioSkeleton } from "@/components/studio/studio-skeleton"
-import { getFollowingFeed, listFollowing } from "@/actions/social"
-import { getAllMyHighlights } from "@/actions/highlights"
-import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
-import { getContinueReading } from "@/lib/reading-history.server"
-import { ContinueReading } from "@/components/continue-reading"
 import { AuthorDashboardClient } from "./author-dashboard-client"
-import { ReaderDashboardClient } from "./reader-dashboard-client"
+import { ReaderDashboardServer } from "./reader-dashboard-server"
 import { ActivationChecklist } from "./activation-checklist"
 
 export const dynamic = "force-dynamic"
@@ -25,28 +20,6 @@ async function AuthorDashboardServer({ orgId }: { orgId?: string }) {
       stats={stats}
       activity={activity}
       name={(me as { display_name?: string } | null)?.display_name}
-    />
-  )
-}
-
-async function ReaderDashboardServer() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  const [feed, follows, highlights, recentReads] = await Promise.all([
-    getFollowingFeed(),
-    listFollowing({ data: { follower_id: user?.id } }),
-    getAllMyHighlights(),
-    getContinueReading(await createAdminClient(), user?.id ?? null).catch(() => []),
-  ])
-  return (
-    <ReaderDashboardClient
-      feed={feed}
-      follows={follows}
-      highlights={highlights}
-      continueReading={<ContinueReading items={recentReads} />}
     />
   )
 }

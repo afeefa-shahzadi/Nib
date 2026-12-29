@@ -2,7 +2,7 @@
 "use server"
 import { insertNotifications, notifyPieceMentions } from "@/lib/activity-notifications"
 import { assertCanPost } from "@/lib/parental-consent"
-import { publishProblem } from "@/lib/content/publishable"
+import { isUntouchedDraft, publishProblem } from "@/lib/content/publishable"
 import { normalizePiecePrice } from "@/lib/piece-price"
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
@@ -471,6 +471,28 @@ export async function deletePiece(args: { data?: any } = {}) {
     return { ok: true }
   }
   return await __handler({ data: args?.data as { id: string }, context })
+}
+
+// ---------- CREATOR: drop an untouched "New piece" draft when the writer leaves ----------
+// Re-checks everything on the server; anything with a title or content is kept.
+export async function discardEmptyDraft(args: { data?: any } = {}) {
+  const supabase = await createClient()
+  const { data: _auth } = await supabase.auth.getUser()
+  const userId = _auth?.user?.id
+  const id = args?.data?.id
+  if (!userId || typeof id !== "string") return { deleted: false }
+  const { data: piece } = await supabase
+    .from("content_objects")
+    .select("id, author_id, title, status, reposted_from")
+    .eq("id", id)
+    .maybeSingle()
+  if (!piece || piece.author_id !== userId || piece.status !== "draft" || piece.reposted_from) return { deleted: false }
+  const { data: blocks, error } = await supabase.from("blocks").select("type, content").eq("content_object_id", id)
+  if (error || !isUntouchedDraft(piece.title, blocks ?? [])) return { deleted: false }
+  const { error: delError } = await supabase.from("content_objects").delete().eq("id", id).eq("author_id", userId)
+  if (delError) return { deleted: false }
+  revalidatePath("/studio", "layout")
+  return { deleted: true }
 }
 
 // ---------- CREATOR: bulk piece ops ----------

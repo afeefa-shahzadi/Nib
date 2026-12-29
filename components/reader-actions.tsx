@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
+import { useMyRole } from "@/hooks/use-my-role"
 import { toast } from "sonner"
 import {
   Headphones,
@@ -159,6 +160,7 @@ export function ReaderActions({
   const [newCollectionName, setNewCollectionName] = useState("")
 
   const [repostOpen, setRepostOpen] = useState(false)
+  const { isAuthor } = useMyRole()
   const [addCredits, setAddCredits] = useState(true)
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
@@ -652,12 +654,16 @@ export function ReaderActions({
           <DialogHeader>
             <DialogTitle>Repost this piece</DialogTitle>
             <DialogDescription>
-              {repostCreditsRequired
-                ? "The author requires credit on reposts — a credit block will be added automatically."
-                : "Add an optional note. You decide whether to credit the original author."}
+              {isAuthor
+                ? `Creates a draft in your pieces that quotes this piece. Nothing is public until you publish it.${
+                    repostCreditsRequired
+                      ? " The author requires credit, so a credit block is added automatically."
+                      : ""
+                  }`
+                : "A repost is a draft in your pieces that quotes this piece, so it needs author mode. Turn it on in Settings, then repost."}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          {isAuthor && <div className="space-y-4">
             {!repostCreditsRequired && (
               <div className="flex items-center justify-between">
                 <Label htmlFor="credits">Credit the original author</Label>
@@ -678,14 +684,18 @@ export function ReaderActions({
                 placeholder="Why are you sharing this?"
               />
             </div>
-          </div>
+          </div>}
           <DialogFooter>
             <Button variant="ghost" onClick={() => setRepostOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={doRepost} disabled={busy}>
-              {busy ? "Reposting…" : "Repost as draft"}
-            </Button>
+            {isAuthor ? (
+              <Button onClick={doRepost} disabled={busy}>
+                {busy ? "Reposting…" : "Create repost draft"}
+              </Button>
+            ) : (
+              <Button onClick={() => router.push("/studio/settings#writing")}>Turn on author mode</Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

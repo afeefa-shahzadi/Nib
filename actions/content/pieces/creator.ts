@@ -12,6 +12,7 @@ export {
   importMarkdown,
   updatePiece,
   deletePiece,
+  discardEmptyDraft,
   bulkUpdatePieces,
   bulkDeletePieces,
 } from "./creator/mutations"

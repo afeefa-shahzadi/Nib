@@ -16,6 +16,7 @@ export {
   importMarkdown,
   updatePiece,
   deletePiece,
+  discardEmptyDraft,
   bulkUpdatePieces,
   bulkDeletePieces,
   createPieceVersion,

@@ -142,7 +142,7 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, bef
         <div className="hairline-b flex items-center justify-between px-3 pt-3 pb-2">
           <button
             onClick={onCollapse}
-            className="flex items-center justify-center size-8 -ml-2 text-[10px] tracking-[0.15em] text-muted-foreground uppercase hover:text-foreground hover:bg-accent/50 rounded"
+            className="flex items-center justify-center size-8 -ml-2 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded"
             title="Collapse outline"
           >
             «
@@ -150,13 +150,13 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, bef
           <TabsList className="bg-transparent p-0 flex items-center gap-1 h-auto">
             <TabsTrigger
               value="outline"
-              className="rounded px-2 py-1 text-[10px] tracking-[0.15em] uppercase data-[state=active]:bg-accent data-[state=active]:text-foreground text-muted-foreground hover:text-foreground shadow-none data-[state=active]:shadow-none font-normal"
+              className="rounded px-2 py-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-foreground text-muted-foreground hover:text-foreground shadow-none data-[state=active]:shadow-none font-normal"
             >
               Outline
             </TabsTrigger>
             <TabsTrigger
               value="history"
-              className="rounded px-2 py-1 text-[10px] tracking-[0.15em] uppercase data-[state=active]:bg-accent data-[state=active]:text-foreground text-muted-foreground hover:text-foreground shadow-none data-[state=active]:shadow-none font-normal"
+              className="rounded px-2 py-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-foreground text-muted-foreground hover:text-foreground shadow-none data-[state=active]:shadow-none font-normal"
             >
               History
             </TabsTrigger>
@@ -165,7 +165,7 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, bef
 
         <TabsContent value="outline" className="flex-1 overflow-y-auto p-4 m-0 data-[state=inactive]:hidden">
           <div className="mb-2 flex items-center justify-between px-2">
-            <p className="text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
+            <p className="text-xs text-muted-foreground">
               Blocks
             </p>
             <div

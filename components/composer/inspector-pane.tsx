@@ -44,7 +44,7 @@ export function InspectorPane({
   if (!block) {
     return (
       <div className="p-5 text-xs text-muted-foreground">
-        <p className="mb-2 text-[10px] tracking-[0.2em] uppercase">Inspector</p>
+        <p className="mb-2 text-xs font-medium">Inspector</p>
         Click a block to inspect its mode visibility, role, and AI variants.
       </div>
     )
@@ -55,7 +55,7 @@ export function InspectorPane({
   return (
     <div className="space-y-5 p-5 text-sm">
       <div>
-        <p className="text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
+        <p className="text-xs text-muted-foreground">
           Block
         </p>
         <p className="mt-0.5 flex items-center gap-2 font-display text-lg">

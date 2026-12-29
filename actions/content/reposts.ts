@@ -32,6 +32,10 @@ export async function repostPiece(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     if (!context.userId) throw new Error("Unauthorized")
+    // A repost is a draft in the writer's pieces; without author mode they'd never see it.
+    const { data: roles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId)
+    if (!(roles ?? []).some((r: { role: string }) => r.role === "creator" || r.role === "admin"))
+      throw new Error("Turn on author mode in Settings to repost. A repost is a draft in your pieces.")
     const note = (data.note ?? "").trim()
     if (note.length > MAX_NOTE) throw new Error(`Keep the note under ${MAX_NOTE} characters.`)
     const rl = await checkRateLimit("repost", context.userId, 10, 3600)
@@ -83,7 +87,7 @@ export async function repostPiece(args: { data?: any } = {}) {
       .insert({
         workspace_id,
         author_id: context.userId,
-        title: `Repost · ${original.title}`,
+        title: `Repost: ${original.title}`,
         slug,
         summary: original.summary,
         reposted_from: original.id,

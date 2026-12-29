@@ -55,7 +55,7 @@ export async function ActivationChecklist() {
   const doneCount = steps.filter((s) => s.done).length
 
   return (
-    <details className="group surface mb-8 rounded-lg">
+    <details open className="group surface mb-8 rounded-lg">
       <summary className="flex min-h-11 cursor-pointer list-none flex-col gap-3 rounded-lg p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-display text-lg">Set up your studio</span>

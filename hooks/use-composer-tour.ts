@@ -26,7 +26,9 @@ export function useComposerTour(autoStart = true) {
         {
           popover: {
             title: "Welcome to the Nib composer",
-            description: "Let's take a quick tour of the composer. This is where your ideas grow.",
+            description: "A quick tour of the composer: where you write, what the side panels do, and how to publish.",
+            // Nothing to go back to on the first step.
+            disableButtons: ["previous"],
           }
         },
         {

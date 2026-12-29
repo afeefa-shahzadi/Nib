@@ -39,38 +39,41 @@ export function InspectorAside({
         <div className="flex items-center gap-1">
           <button
             onClick={() => setInspectorTab("inspector")}
-            className={`rounded px-2 py-1 text-[10px] tracking-[0.15em] uppercase ${
+            className={`rounded px-2 py-1 text-xs ${
               inspectorTab === "inspector"
                 ? "bg-accent text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             }`}
+            title="Settings for the selected block"
           >
             Inspector
           </button>
           <button
             onClick={() => setInspectorTab("archive")}
-            className={`rounded px-2 py-1 text-[10px] tracking-[0.15em] uppercase ${
+            className={`rounded px-2 py-1 text-xs ${
               inspectorTab === "archive"
                 ? "bg-accent text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             }`}
+            title="Search your past writing and insert a passage"
           >
             Archive
           </button>
           <button
             onClick={() => setInspectorTab("synthesis")}
-            className={`rounded px-2 py-1 text-[10px] tracking-[0.15em] uppercase ${
+            className={`rounded px-2 py-1 text-xs ${
               inspectorTab === "synthesis"
                 ? "bg-accent text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             }`}
+            title="Find the key themes in this piece and links to your other pieces"
           >
             Synthesis
           </button>
         </div>
         <button
           onClick={() => setInspectorCollapsed(true)}
-          className="flex items-center justify-center size-8 -mr-2 text-[10px] tracking-[0.15em] text-muted-foreground uppercase hover:text-foreground hover:bg-accent/50 rounded"
+          className="flex items-center justify-center size-8 -mr-2 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded"
           title="Collapse panel"
         >
           »

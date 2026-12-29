@@ -17,3 +17,10 @@ export function publishProblem(title: string | null | undefined, blocks: BlockLi
   if (!filled) return "Write something before publishing - the piece is empty."
   return null
 }
+
+/** True only for a draft nobody has touched: default/empty title and no block with content. */
+export function isUntouchedDraft(title: string | null | undefined, blocks: BlockLike[]): boolean {
+  const t = (title ?? "").trim().toLowerCase()
+  if (t && t !== "untitled piece") return false
+  return !blocks.some((b) => (TEXT_TYPES.has(b.type) ? hasText(b.content) : true))
+}
