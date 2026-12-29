@@ -76,7 +76,7 @@ function MfaChallenge() {
           </form>
           <p className="mt-6 text-center text-sm text-muted-foreground">
             Can&apos;t get a code?{" "}
-            <button type="button" onClick={signOut} className="inline-flex min-h-11 items-center font-medium text-primary hover:underline hover:underline-offset-4 lg:min-h-0">
+            <button type="button" onClick={signOut} className="inline-flex min-h-11 items-center font-medium text-primary hover:underline hover:underline-offset-4">
               Sign out
             </button>
           </p>

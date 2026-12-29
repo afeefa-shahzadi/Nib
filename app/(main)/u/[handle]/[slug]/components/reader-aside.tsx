@@ -93,7 +93,7 @@ export function ReaderAside({
               <Link
                 key={h.id}
                 href={`#${h.id}`}
-                className="flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground lg:block lg:min-h-0"
+                className="flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground lg:block"
               >
                 {h.text}
               </Link>

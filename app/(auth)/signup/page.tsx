@@ -153,7 +153,7 @@ function SignupPageContent() {
   const signIn = (
     <>
       Already have an account?{" "}
-      <Link href="/login" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline hover:underline-offset-4 lg:min-h-0">
+      <Link href="/login" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline hover:underline-offset-4">
         Sign in
       </Link>
     </>

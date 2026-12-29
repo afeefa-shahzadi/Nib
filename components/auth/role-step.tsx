@@ -34,7 +34,7 @@ export function RolePicker({
           <ToggleGroupItem
             key={v}
             value={v}
-            className="h-auto min-h-11 flex-col gap-1 rounded-md border border-border px-1 py-2 text-sm max-sm:text-xs data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary sm:flex-row sm:gap-2 lg:min-h-10"
+            className="h-auto min-h-11 flex-col gap-1 rounded-md border border-border px-1 py-2 text-sm max-sm:text-xs data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary sm:flex-row sm:gap-2"
           >
             <Icon className="size-4" aria-hidden />
             {l}

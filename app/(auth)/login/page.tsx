@@ -98,7 +98,7 @@ function LoginPageContent() {
       aside={
         <>
           New to Nib?{" "}
-          <Link href="/signup" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline hover:underline-offset-4 lg:min-h-0">
+          <Link href="/signup" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline hover:underline-offset-4">
             Create an account
           </Link>
         </>
