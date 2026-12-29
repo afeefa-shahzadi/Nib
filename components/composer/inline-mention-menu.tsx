@@ -168,7 +168,7 @@ export function InlineMentionMenu({
       style={{ top, left }}
       className="fixed z-50 max-h-80 w-70 overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg"
     >
-      <div className="px-2 py-1 text-[10px] tracking-wider text-muted-foreground uppercase">
+      <div className="px-2 py-1 text-xs text-muted-foreground">
         {trigger === "@" ? "Mention person" : "Link to your piece"}
         {query && <span className="ml-1 font-mono">{query}</span>}
       </div>
@@ -187,7 +187,7 @@ export function InlineMentionMenu({
           key={it.id}
           onMouseEnter={() => setIdx(i)}
           onClick={() => onSelect(it)}
-          className={`flex w-full flex-col items-start gap-0 rounded px-2 py-1.5 text-left text-sm ${
+          className={`flex min-h-11 w-full flex-col items-start justify-center gap-0 rounded px-2 py-1.5 text-left text-sm ${
             i === idx
               ? "bg-accent text-accent-foreground"
               : "hover:bg-accent/50"
@@ -195,7 +195,7 @@ export function InlineMentionMenu({
         >
           <span className="block w-full truncate font-medium">{it.label}</span>
           {it.sublabel && (
-            <span className="block w-full truncate text-[11px] text-muted-foreground">
+            <span className="block w-full truncate text-xs text-muted-foreground">
               {it.sublabel}
             </span>
           )}

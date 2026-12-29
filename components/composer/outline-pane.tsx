@@ -142,7 +142,7 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, bef
         <div className="hairline-b flex items-center justify-between px-3 pt-3 pb-2">
           <button
             onClick={onCollapse}
-            className="flex items-center justify-center size-8 -ml-2 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded"
+            className="flex items-center justify-center size-11 -ml-2 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded"
             title="Collapse outline"
           >
             «
@@ -150,13 +150,13 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, bef
           <TabsList className="bg-transparent p-0 flex items-center gap-1 h-auto">
             <TabsTrigger
               value="outline"
-              className="rounded px-2 py-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-foreground text-muted-foreground hover:text-foreground shadow-none data-[state=active]:shadow-none font-normal"
+              className="min-h-11 rounded px-3 text-sm data-[state=active]:bg-accent data-[state=active]:text-foreground text-muted-foreground hover:text-foreground shadow-none data-[state=active]:shadow-none font-normal"
             >
               Outline
             </TabsTrigger>
             <TabsTrigger
               value="history"
-              className="rounded px-2 py-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-foreground text-muted-foreground hover:text-foreground shadow-none data-[state=active]:shadow-none font-normal"
+              className="min-h-11 rounded px-3 text-sm data-[state=active]:bg-accent data-[state=active]:text-foreground text-muted-foreground hover:text-foreground shadow-none data-[state=active]:shadow-none font-normal"
             >
               History
             </TabsTrigger>
@@ -210,10 +210,10 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, bef
                       : "Visible in every mode"
                   }
                 >
-                  <button onClick={() => onJump(b.uid)} className="w-4 pt-0.5 text-right text-[10px] tabular-nums opacity-50 hover:opacity-100">
+                  <button onClick={() => onJump(b.uid)} className="min-h-11 min-w-11 pt-0.5 text-right text-xs tabular-nums opacity-50 hover:opacity-100">
                     {i + 1}
                   </button>
-                  <button onClick={() => onJump(b.uid)} className="inline-flex w-4 items-center justify-center pt-0.5 text-[10px] opacity-70 hover:opacity-100">
+                  <button onClick={() => onJump(b.uid)} className="inline-flex min-h-11 min-w-11 items-center justify-center pt-0.5 text-xs opacity-70 hover:opacity-100">
                     {KIND_META[b.kind].icon}
                   </button>
                   <div className="line-clamp-2 flex-1 leading-snug cursor-default" onClick={() => onJump(b.uid)}>
@@ -281,7 +281,7 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, bef
                           {v.message || `Version ${versions.length - i}`}
                         </p>
                         {v.is_auto && (
-                          <span className="shrink-0 text-[10px] bg-accent text-accent-foreground px-1.5 py-0.5 rounded">
+                          <span className="shrink-0 text-xs bg-accent text-accent-foreground px-1.5 py-0.5 rounded">
                             Auto
                           </span>
                         )}

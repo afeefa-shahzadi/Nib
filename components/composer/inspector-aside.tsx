@@ -39,7 +39,7 @@ export function InspectorAside({
         <div className="flex items-center gap-1">
           <button
             onClick={() => setInspectorTab("inspector")}
-            className={`rounded px-2 py-1 text-xs ${
+            className={`min-h-11 rounded px-3 text-sm ${
               inspectorTab === "inspector"
                 ? "bg-accent text-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -50,7 +50,7 @@ export function InspectorAside({
           </button>
           <button
             onClick={() => setInspectorTab("archive")}
-            className={`rounded px-2 py-1 text-xs ${
+            className={`min-h-11 rounded px-3 text-sm ${
               inspectorTab === "archive"
                 ? "bg-accent text-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -61,7 +61,7 @@ export function InspectorAside({
           </button>
           <button
             onClick={() => setInspectorTab("synthesis")}
-            className={`rounded px-2 py-1 text-xs ${
+            className={`min-h-11 rounded px-3 text-sm ${
               inspectorTab === "synthesis"
                 ? "bg-accent text-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -73,7 +73,7 @@ export function InspectorAside({
         </div>
         <button
           onClick={() => setInspectorCollapsed(true)}
-          className="flex items-center justify-center size-8 -mr-2 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded"
+          className="flex items-center justify-center size-11 -mr-2 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded"
           title="Collapse panel"
         >
           »

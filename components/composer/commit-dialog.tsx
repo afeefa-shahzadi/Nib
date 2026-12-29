@@ -1,3 +1,4 @@
+import { toast } from "sonner"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
@@ -31,6 +32,8 @@ export function CommitDialog({ onCommit, disabled }: Props) {
       await onCommit(message.trim())
       setOpen(false)
       setMessage("")
+    } catch (err) {
+      toast.error((err as Error).message || "Couldn't save this version. Try again.")
     } finally {
       setBusy(false)
     }
@@ -39,7 +42,7 @@ export function CommitDialog({ onCommit, disabled }: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="w-full text-xs" disabled={disabled}>
+        <Button variant="outline" className="min-h-11 w-full" disabled={disabled}>
           <GitCommit className="mr-2 size-3" /> Save version
         </Button>
       </DialogTrigger>

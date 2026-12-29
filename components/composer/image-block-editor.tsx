@@ -96,7 +96,7 @@ export function ImageBlockEditor({
               e.stopPropagation()
               onChange({ imageUrl: "" })
             }}
-            className="absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded border border-border bg-background/90 opacity-0 transition group-hover:opacity-100 hover:bg-destructive hover:text-destructive-foreground"
+            className="absolute top-2 right-2 inline-flex size-11 items-center justify-center rounded border border-border bg-background/90 transition focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 hover:bg-destructive hover:text-destructive-foreground"
             title="Remove image"
             aria-label="Remove image"
           >
@@ -124,6 +124,7 @@ export function ImageBlockEditor({
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
+                  className="min-h-11"
                   variant="outline"
                   onClick={(e) => {
                     e.stopPropagation()
@@ -134,6 +135,7 @@ export function ImageBlockEditor({
                 </Button>
                 <Button
                   size="sm"
+                  className="min-h-11"
                   variant="ghost"
                   onClick={(e) => {
                     e.stopPropagation()
@@ -143,7 +145,7 @@ export function ImageBlockEditor({
                   <Link2 className="mr-1 size-3.5" /> From URL
                 </Button>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 PNG · JPG · GIF · WEBP · up to 8 MB
               </p>
             </div>
@@ -165,10 +167,11 @@ export function ImageBlockEditor({
                 value={urlDraft}
                 onChange={(e) => setUrlDraft(e.target.value)}
                 placeholder="https://…"
-                className="h-8 text-sm"
+                className="min-h-11 text-sm"
               />
               <Button
                 size="sm"
+                className="min-h-11"
                 onClick={(e) => {
                   e.stopPropagation()
                   if (!urlDraft.trim()) return
@@ -188,25 +191,25 @@ export function ImageBlockEditor({
           value={alt ?? ""}
           onChange={(e) => onChange({ alt: e.target.value })}
           placeholder="Alt text (for accessibility)"
-          className="h-8 text-sm"
+          className="min-h-11 text-sm"
         />
         <Input
           value={caption ?? ""}
           onChange={(e) => onChange({ caption: e.target.value })}
           placeholder="Caption (shown below)"
-          className="h-8 text-sm"
+          className="min-h-11 text-sm"
         />
         <Input
           value={credit ?? ""}
           onChange={(e) => onChange({ credit: e.target.value })}
           placeholder="Credit (e.g. Photo by Jane Doe)"
-          className="h-8 text-sm"
+          className="min-h-11 text-sm"
         />
         <Input
           value={creditUrl ?? ""}
           onChange={(e) => onChange({ creditUrl: e.target.value })}
           placeholder="Credit link (optional)"
-          className="h-8 text-sm"
+          className="min-h-11 text-sm"
         />
       </div>
     </div>

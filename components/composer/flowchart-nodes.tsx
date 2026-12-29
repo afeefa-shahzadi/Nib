@@ -86,7 +86,7 @@ function SitemapNodeComponent({ data, id, isConnectable }: { data: NodeData, id:
             </span>
             {data.subtitle && (
               <span
-                className={`mt-1 text-[10px] ${isPrimary ? "text-primary-foreground/80" : "text-muted-foreground"}`}
+                className={`mt-1 text-xs ${isPrimary ? "text-primary-foreground/80" : "text-muted-foreground"}`}
               >
                 {data.subtitle}
               </span>
@@ -95,13 +95,13 @@ function SitemapNodeComponent({ data, id, isConnectable }: { data: NodeData, id:
         ) : (
           <>
             <Input
-              className={`no-drag h-7 border-none bg-transparent px-1 text-center text-sm font-semibold shadow-none focus-visible:ring-1 ${isPrimary ? "text-primary-foreground placeholder:text-primary-foreground/50 focus-visible:ring-primary-foreground" : "placeholder:text-muted-foreground"}`}
+              className={`no-drag min-h-11 border-none bg-transparent px-1 text-center text-sm font-semibold shadow-none focus-visible:ring-1 ${isPrimary ? "text-primary-foreground placeholder:text-primary-foreground/50 focus-visible:ring-primary-foreground" : "placeholder:text-muted-foreground"}`}
               value={data.title || ""}
               onChange={onChangeTitle}
               placeholder="Node Name"
             />
             <Input
-              className={`no-drag mt-1 h-5 border-none bg-transparent px-1 text-center text-[10px] shadow-none focus-visible:ring-1 ${isPrimary ? "text-primary-foreground placeholder:text-primary-foreground/50 focus-visible:ring-primary-foreground" : "placeholder:text-muted-foreground"}`}
+              className={`no-drag mt-1 min-h-11 border-none bg-transparent px-1 text-center text-xs shadow-none focus-visible:ring-1 ${isPrimary ? "text-primary-foreground placeholder:text-primary-foreground/50 focus-visible:ring-primary-foreground" : "placeholder:text-muted-foreground"}`}
               value={data.subtitle || ""}
               onChange={onChangeSubtitle}
               placeholder="Optional Subtitle"

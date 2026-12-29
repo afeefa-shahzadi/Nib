@@ -303,7 +303,7 @@ export function RichBlockEditor({
 
   const tBtn = (active: boolean) =>
     cn(
-      "inline-flex size-7 items-center justify-center rounded text-xs hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
+      "inline-flex size-11 items-center justify-center rounded text-xs hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
       active && "bg-accent text-accent-foreground"
     )
 
@@ -312,7 +312,7 @@ export function RichBlockEditor({
       {editor && (
         <BubbleMenu
           editor={editor}
-          className="flex items-center gap-0.5 rounded-md border border-border bg-background p-1 shadow-md"
+          className="flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-0.5 rounded-md border border-border bg-background p-1 shadow-md"
         >
           <button
             type="button"

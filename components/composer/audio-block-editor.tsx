@@ -91,7 +91,7 @@ export function AudioBlockEditor({
               e.stopPropagation()
               onChange({ audioUrl: "" })
             }}
-            className="absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded border border-border bg-background/90 opacity-0 transition group-hover:opacity-100 hover:bg-destructive hover:text-destructive-foreground"
+            className="absolute top-2 right-2 inline-flex size-11 items-center justify-center rounded border border-border bg-background/90 transition focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 hover:bg-destructive hover:text-destructive-foreground"
             title="Remove audio"
             aria-label="Remove audio"
           >
@@ -119,6 +119,7 @@ export function AudioBlockEditor({
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
+                  className="min-h-11"
                   variant="outline"
                   onClick={(e) => {
                     e.stopPropagation()
@@ -129,6 +130,7 @@ export function AudioBlockEditor({
                 </Button>
                 <Button
                   size="sm"
+                  className="min-h-11"
                   variant="ghost"
                   onClick={(e) => {
                     e.stopPropagation()
@@ -138,7 +140,7 @@ export function AudioBlockEditor({
                   <Link2 className="mr-1 size-3.5" /> From URL
                 </Button>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Audio (MP3 · WAV · M4A, 25 MB) or video (MP4 · WebM · MOV, 200 MB)
               </p>
             </div>
@@ -160,10 +162,11 @@ export function AudioBlockEditor({
                 value={urlDraft}
                 onChange={(e) => setUrlDraft(e.target.value)}
                 placeholder="https://…"
-                className="h-8 text-sm"
+                className="min-h-11 text-sm"
               />
               <Button
                 size="sm"
+                className="min-h-11"
                 onClick={(e) => {
                   e.stopPropagation()
                   if (!urlDraft.trim()) return

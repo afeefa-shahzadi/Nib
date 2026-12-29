@@ -17,12 +17,15 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { MODES, MODE_LABEL, type ReadingMode } from "./types"
+import { saveStatus } from "./save-queue"
 
 interface ComposerHeaderProps {
   status: string
   slug: string
   saving: boolean
   savedAgo: string
+  offline?: boolean
+  saveFailed?: boolean
   previewMode: ReadingMode | null
   setPreviewMode: (mode: ReadingMode | null) => void
   readerPreview: boolean
@@ -56,6 +59,8 @@ export function ComposerHeader({
   slug,
   saving,
   savedAgo,
+  offline = false,
+  saveFailed = false,
   previewMode,
   setPreviewMode,
   readerPreview,
@@ -121,15 +126,16 @@ export function ComposerHeader({
     }
   }
 
-  // "—" means nothing was saved this session: don't claim a save that didn't happen.
-  const savedLabel = saving ? "Saving…" : savedAgo === "—" ? "All changes saved" : `Saved · ${savedAgo}`
+  const st = saveStatus({ saving, offline, failed: saveFailed, savedAgo })
+  const savedLabel = st.label
+  const dot = { busy: "animate-pulse bg-muted-foreground", ok: "bg-primary", warn: "bg-warn", error: "bg-destructive" }[st.tone]
 
   return (
-    <header className="hairline-b flex h-14 shrink-0 items-center justify-between gap-3 px-4">
+    <header className="hairline-b flex h-14 shrink-0 items-center justify-between gap-2 px-2 sm:gap-3 sm:px-4">
       <div className="flex min-w-0 items-center gap-2">
         <Button
           variant="ghost"
-          size="sm"
+          className="min-h-11 min-w-11 px-2 sm:px-3"
           onClick={() => router.push("/studio/drafts")}
         >
           <ChevronLeft className="size-4 sm:mr-1" /><span className="sr-only sm:not-sr-only">Drafts</span>
@@ -139,7 +145,7 @@ export function ComposerHeader({
           <Button
             variant="ghost"
             size="icon"
-            className="size-11 text-muted-foreground sm:size-8"
+            className="size-11 text-muted-foreground lg:size-11"
             onClick={onUndo}
             title="Undo structural change"
             aria-label="Undo"
@@ -149,7 +155,7 @@ export function ComposerHeader({
           <Button
             variant="ghost"
             size="icon"
-            className="hidden size-8 text-muted-foreground sm:inline-flex"
+            className="hidden size-11 text-muted-foreground sm:inline-flex lg:size-11"
             onClick={onRedo}
             title="Redo structural change"
             aria-label="Redo"
@@ -158,8 +164,8 @@ export function ComposerHeader({
           </Button>
         </div>
 
-        <span className="ml-1 hidden truncate text-xs text-muted-foreground sm:inline">
-          {status} · /{slug}
+        <span className="ml-1 hidden min-w-0 truncate text-sm text-muted-foreground xl:inline">
+          {status === "published" ? "Published" : status === "scheduled" ? "Scheduled" : "Draft"} · /{slug}
         </span>
       </div>
       <div className="flex items-center gap-2">
@@ -167,32 +173,35 @@ export function ComposerHeader({
           role="status"
           aria-live="polite"
           aria-label={savedLabel}
-          className="flex items-center text-xs text-muted-foreground"
+          title={savedLabel}
+          className={`flex min-w-0 items-center gap-2 text-sm ${st.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}
         >
-          <span
-            aria-hidden
-            className={`size-2 rounded-full sm:hidden ${saving ? "animate-pulse bg-muted-foreground" : "bg-primary"}`}
-          />
-          <span aria-hidden className="hidden max-w-25 truncate sm:inline md:max-w-none">
-            {savedLabel}
+          <span aria-hidden className={`size-2 shrink-0 rounded-full ${dot} md:hidden`} />
+          <span aria-hidden className="hidden max-w-48 truncate md:inline lg:max-w-none">
+            {st.tone === "warn" ? "Offline" : savedLabel}
           </span>
         </span>
-        <div className="hairline-l mx-1 h-6" />
+        {st.tone === "error" && (
+          <Button variant="outline" className="min-h-11" onClick={onSave}>
+            Retry
+          </Button>
+        )}
+        <div className="hairline-l mx-1 hidden h-6 sm:block" />
         <Button
-          size="sm"
           variant={readerPreview ? "default" : "ghost"}
           onClick={() => setReaderPreview(!readerPreview)}
           title="Toggle reader preview"
-          className="hidden lg:inline-flex"
+          className="hidden min-h-11 lg:inline-flex"
         >
           {readerPreview ? "Edit" : "Preview"}
         </Button>
-        <Button size="sm" variant="outline" onClick={onSave} disabled={saving} aria-busy={saving}>
-          {saving ? <Loader2 className="mr-1 size-4 animate-spin" aria-hidden /> : <Save className="mr-1 size-4" />} Save
+        <Button variant="outline" onClick={onSave} disabled={saving} aria-busy={saving} className="min-h-11 min-w-11 px-3" aria-label="Save">
+          {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />}
+          <span className="hidden sm:inline">Save</span>
         </Button>
         <ConfirmDialog
           trigger={
-            <Button size="sm" title="Cmd/Ctrl + Enter" disabled={publishing} aria-busy={publishing}>
+            <Button className="min-h-11" title="Cmd/Ctrl + Enter" disabled={publishing} aria-busy={publishing}>
               {publishing && <Loader2 className="mr-1 size-4 animate-spin" aria-hidden />}
               {publishing
                 ? status === "published" ? "Unpublishing…" : "Publishing…"
@@ -212,11 +221,11 @@ export function ComposerHeader({
         />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button id="tour-more" size="icon" variant="ghost" aria-label="More actions">
+            <Button id="tour-more" size="icon" variant="ghost" className="size-11 lg:size-11" aria-label="More actions">
               <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="[&_[role=menuitem]]:min-h-11">
             {status === "published" && (
               <DropdownMenuItem
                 onSelect={() =>
@@ -232,7 +241,7 @@ export function ComposerHeader({
                   onSelect={(e) => e.preventDefault()}
                   disabled={status !== "published" || sending}
                 >
-                  <Mail className="mr-2 size-4" /> Send via Email
+                  <Mail className="mr-2 size-4" /> Send by email
                 </DropdownMenuItem>
               }
               title="Email this piece to your followers?"
@@ -242,7 +251,7 @@ export function ComposerHeader({
             />
             {onStartTour && (
                 <DropdownMenuItem onSelect={onStartTour}>
-                  <HelpCircle className="mr-2 size-4" /> Restart Tour
+                  <HelpCircle className="mr-2 size-4" /> Restart tour
                 </DropdownMenuItem>
               )}
             
@@ -254,7 +263,7 @@ export function ComposerHeader({
 
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
-                <Eye className="mr-2 size-4" /> Reading Mode
+                <Eye className="mr-2 size-4" /> Reading mode
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
                 <DropdownMenuSubContent>
@@ -274,13 +283,13 @@ export function ComposerHeader({
              
               onSelect={(e) => { e.preventDefault(); setReaderPreview(!readerPreview); }}
             >
-              {readerPreview ? "Disable Preview" : "Preview Mode"}
+              {readerPreview ? "Turn off preview" : "Preview as reader"}
             </DropdownMenuItem>
             <DropdownMenuItem
              
               onSelect={() => setShowMeta(true)}
             >
-              Meta
+              Details (summary, tags, cover)
             </DropdownMenuItem>
             <DropdownMenuItem
              
@@ -292,13 +301,13 @@ export function ComposerHeader({
              
               onSelect={(e) => { e.preventDefault(); setHeatmapEnabled(!heatmapEnabled); }}
             >
-              {heatmapEnabled ? "Disable Heatmap" : "Heatmap"}
+              {heatmapEnabled ? "Turn off heatmap" : "Heatmap"}
             </DropdownMenuItem>
             <DropdownMenuItem
              
               onSelect={() => setShowSchedule(true)}
             >
-              Schedule
+              Schedule…
             </DropdownMenuItem>
             <DropdownMenuItem
              

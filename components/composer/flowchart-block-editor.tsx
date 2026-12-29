@@ -32,7 +32,7 @@ export function FlowchartBlockEditor({
         value={caption ?? ""}
         onChange={(e) => onChange({ caption: e.target.value })}
         placeholder="Caption (optional)"
-        className="h-7 text-xs"
+        className="min-h-11 text-xs"
       />
     </div>
   )

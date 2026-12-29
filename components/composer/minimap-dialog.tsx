@@ -190,14 +190,14 @@ function MinimapLegend() {
     <Panel position="bottom-left" className="m-4">
       {/* Mobile Toggle */}
       <div className="md:hidden">
-        <Button variant="outline" size="icon" className="rounded-full shadow-md bg-background/90 backdrop-blur" onClick={() => setOpen(!open)}>
+        <Button variant="outline" size="icon" className="size-11 rounded-full shadow-md bg-background/90 backdrop-blur" onClick={() => setOpen(!open)}>
           <Info className="w-4 h-4 text-foreground" />
         </Button>
       </div>
 
       {/* Legend Content */}
       <div className={`md:block bg-background/90 backdrop-blur shadow-md border rounded-md p-3 text-sm ${open ? "block mt-2" : "hidden"}`}>
-        <div className="font-semibold mb-2 text-xs uppercase tracking-wider text-muted-foreground">Legend</div>
+        <div className="font-semibold mb-2 text-xs text-muted-foreground">Legend</div>
         <div className="flex flex-col gap-2">
           {legendItems.map((item) => (
             <div key={item.mode} className="flex items-center gap-2">

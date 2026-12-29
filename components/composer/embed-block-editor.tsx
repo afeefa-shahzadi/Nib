@@ -21,7 +21,7 @@ export function EmbedBlockEditor({ embedUrl, embedTitle, onChange }: Props) {
           value={embedUrl ?? ""}
           onChange={(e) => onChange({ embedUrl: e.target.value })}
           placeholder="https://youtube.com/watch?v=…"
-          className="h-8 bg-background text-sm"
+          className="min-h-11 bg-background text-sm"
         />
       </div>
       <div>
@@ -32,7 +32,7 @@ export function EmbedBlockEditor({ embedUrl, embedTitle, onChange }: Props) {
           value={embedTitle ?? ""}
           onChange={(e) => onChange({ embedTitle: e.target.value })}
           placeholder="Caption (optional)"
-          className="h-8 bg-background text-sm"
+          className="min-h-11 bg-background text-sm"
         />
       </div>
     </div>

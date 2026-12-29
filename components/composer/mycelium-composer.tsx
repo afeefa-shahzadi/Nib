@@ -1,4 +1,5 @@
 "use client"
+import { Skeleton } from "@/components/ui/skeleton"
 import { ShortcutHelp, COMPOSER_SHORTCUTS } from "@/components/shortcut-help"
 import { textToParagraphHtml } from "@/lib/html"
 import { useCallback, useEffect, useRef, useState, useMemo, useSyncExternalStore } from "react"
@@ -168,6 +169,11 @@ export function MyceliumComposer({ pieceId }: Props) {
   const [savedAgo, setSavedAgo] = useState("—")
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  // Block and meta saves overlap; "saving" stays on until both are done.
+  const inFlight = useRef(0)
+  const beginSave = () => { inFlight.current++; if (mountedRef.current) setSaving(true) }
+  const endSave = () => { inFlight.current = Math.max(0, inFlight.current - 1); if (mountedRef.current && !inFlight.current) setSaving(false) }
+  const [saveFailed, setSaveFailed] = useState(false)
   const [showMeta, setShowMeta] = useState(false)
   const [showMinimap, setShowMinimap] = useState(false)
   // Guided Tour — only auto-starts once the piece actually loads, so it never
@@ -585,11 +591,13 @@ export function MyceliumComposer({ pieceId }: Props) {
   const blocksRef = useRef(blocks)
   useEffect(() => { blocksRef.current = blocks }, [blocks])
 
-  const flushBlocks = useCallback(async () => {
+  // Resolves true once the server holds the current blocks, false if it doesn't
+  // (offline or the save failed) so publish/schedule can stop.
+  const flushBlocks = useCallback(async (): Promise<boolean> => {
     // Paused while a version restore runs; blocksDirty stays set. Nothing new
     // to send: still wait for a save in flight, so callers (schedule, publish,
     // unmount) never outrun it.
-    if (!blocksDirty.current || saveQueue.paused) return saveQueue.idle()
+    if (!blocksDirty.current || saveQueue.paused) return saveQueue.idle().then(() => !blocksDirty.current)
     // Fix #4: read from ref so unmount flush always has the latest blocks
     const payload = blocksRef.current.map((b) => ({
       ...encodeBlock(b),
@@ -598,35 +606,36 @@ export function MyceliumComposer({ pieceId }: Props) {
     const ser = JSON.stringify(blocksRef.current.map(encodeBlock))
     if (ser === lastSerialized.current) {
       blocksDirty.current = false
-      return saveQueue.idle()
+      return saveQueue.idle().then(() => !blocksDirty.current)
     }
 
-    if (!navigator.onLine) {
-      if (mountedRef.current) setSavedAt(Date.now())
-      return // Needs server sync eventually, blocksDirty remains true
-    }
+    // Offline: nothing is sent, so don't claim a save. blocksDirty stays set
+    // and the reconnect effect sends it.
+    if (!navigator.onLine) return false
 
     blocksDirty.current = false // optimistic
     const dirtySet = new Set(dirtyBlocksRef.current)
     dirtyBlocksRef.current.clear()
 
-    if (mountedRef.current) setSaving(true)
+    beginSave()
+    let ok = false
     const run = saveQueue.enqueue(async () => {
       try {
         await saveBlocks({
           data: { content_object_id: pieceId, blocks: payload },
         })
         lastSerialized.current = ser
-        if (mountedRef.current) setSavedAt(Date.now())
+        ok = true
+        if (mountedRef.current) { setSavedAt(Date.now()); setSaveFailed(false) }
       } catch (e) {
         blocksDirty.current = true // revert
         // restore dirty blocks if failed
         dirtySet.forEach(uid => dirtyBlocksRef.current.add(uid))
-        if (mountedRef.current) toast.error((e as Error).message)
+        if (mountedRef.current) { setSaveFailed(true); toast.error((e as Error).message) }
       }
     })
-    // Fix #6: guard setSaving(false) with mountedRef
-    await run.finally(() => { if (mountedRef.current) setSaving(false) })
+    await run.finally(endSave)
+    return ok
   }, [pieceId, saveQueue])
 
   // Version restore fencing (see save-queue.ts): wait for the save in flight,
@@ -688,8 +697,11 @@ export function MyceliumComposer({ pieceId }: Props) {
     let lastCommittedSer = lastSerialized.current
     const t = setInterval(async () => {
       if (blocksRef.current.length === 0) return
-      const currentSer = JSON.stringify(blocksRef.current.map(encodeBlock))
-      if (currentSer !== lastCommittedSer) {
+      // Snapshot only what the server already holds: an unsent or failed save
+      // would otherwise record a version the piece never had.
+      if (blocksDirty.current || !navigator.onLine) return
+      const currentSer = lastSerialized.current
+      if (currentSer && currentSer !== lastCommittedSer) {
         try {
           await createPieceVersion({
             data: {
@@ -701,6 +713,7 @@ export function MyceliumComposer({ pieceId }: Props) {
           })
           lastCommittedSer = currentSer
         } catch (e) {
+          toast.error("Couldn't save the automatic version. Your edits are still saved.")
           console.error("Auto-commit failed", e)
         }
       }
@@ -711,7 +724,8 @@ export function MyceliumComposer({ pieceId }: Props) {
   const flushMeta = useCallback(
     async (extra: Record<string, unknown> = {}): Promise<boolean> => {
       if (!metaDirty.current && Object.keys(extra).length === 0) return true
-      setSaving(true)
+      if (!navigator.onLine) return false
+      beginSave()
       try {
         await updatePiece({
           data: {
@@ -737,13 +751,13 @@ export function MyceliumComposer({ pieceId }: Props) {
           },
         })
         metaDirty.current = false
-        if (mountedRef.current) setSavedAt(Date.now())
+        if (mountedRef.current) { setSavedAt(Date.now()); setSaveFailed(false) }
         return true
       } catch (e) {
-        if (mountedRef.current) toast.error((e as Error).message)
+        if (mountedRef.current) { setSaveFailed(true); toast.error((e as Error).message) }
         return false
       } finally {
-        if (mountedRef.current) setSaving(false)
+        endSave()
       }
     },
     [
@@ -807,6 +821,20 @@ export function MyceliumComposer({ pieceId }: Props) {
     }
   }, [pieceId])
 
+  // Closing the tab or reloading can't wait for a server action, so ask the
+  // browser to confirm while anything is unsent.
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (blocksDirty.current || metaDirty.current || inFlight.current) {
+        void flushBlocks()
+        void flushMeta()
+        e.preventDefault()
+      }
+    }
+    window.addEventListener("beforeunload", onBeforeUnload)
+    return () => window.removeEventListener("beforeunload", onBeforeUnload)
+  }, [flushBlocks, flushMeta])
+
   // flush on unmount
   useEffect(
     () => () => {
@@ -817,7 +845,10 @@ export function MyceliumComposer({ pieceId }: Props) {
   )
 
   const togglePublish = useCallback(async () => {
-    await flushBlocks()
+    if (!(await flushBlocks())) {
+      toast.error("Couldn't save your latest changes. Check your connection and try again before publishing.")
+      return
+    }
     const ok = await flushMeta({
       status: status === "published" ? "draft" : "published",
     })
@@ -948,7 +979,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       if (s) setSummary(s)
       if (t) setThesis(t)
       if (tg) setTags(tg)
-      toast.success("Suggested — review & autosave will commit")
+      toast.success("Suggestions added. Review them; they save automatically.")
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -1019,9 +1050,13 @@ export function MyceliumComposer({ pieceId }: Props) {
   }, [savedAt])
 
   const onDelete = async () => {
-    await deletePiece({ data: { id: pieceId } })
-    toast.success("Piece deleted")
-    router.push("/studio/drafts")
+    try {
+      await deletePiece({ data: { id: pieceId } })
+      toast.success("Piece deleted")
+      router.push("/studio/drafts")
+    } catch (e) {
+      toast.error((e as Error).message || "Couldn't delete the piece. Try again.")
+    }
   }
 
   // Scroll to active
@@ -1040,7 +1075,10 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const handleScheduleSubmit = useCallback(
     async (when: Date) => {
-      await flushBlocks()
+      if (!(await flushBlocks())) {
+        toast.error("Couldn't save your latest changes. Check your connection and try again before scheduling.")
+        return false
+      }
       const ok = await flushMeta({
         status: "scheduled",
         scheduled_for: when.toISOString(),
@@ -1052,14 +1090,25 @@ export function MyceliumComposer({ pieceId }: Props) {
   )
 
   if (q.isLoading)
-    return <div className="p-8 text-muted-foreground">Loading composer…</div>
+    return (
+      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-8" aria-busy="true" aria-label="Loading your piece">
+        <Skeleton className="h-12 w-3/4" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+    )
   if (q.isError)
     return (
-      <div className="p-8 text-destructive">
-        <h2 className="font-bold">Error loading piece:</h2>
-        <pre className="mt-4 whitespace-pre-wrap rounded bg-destructive/10 p-4 text-sm">
-          {q.error instanceof Error ? q.error.message : JSON.stringify(q.error, null, 2)}
-        </pre>
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        <h2 className="font-display text-xl text-foreground">Couldn&apos;t open this piece</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          It may have been deleted, or the connection dropped.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <Button className="min-h-11" onClick={() => q.refetch()}>Try again</Button>
+          <Button variant="outline" className="min-h-11" onClick={() => router.push("/studio/drafts")}>Back to drafts</Button>
+        </div>
       </div>
     )
   if (!q.data?.piece)
@@ -1135,6 +1184,8 @@ export function MyceliumComposer({ pieceId }: Props) {
         slug={slug}
         saving={saving}
         savedAgo={savedAgo}
+        offline={!isOnline}
+        saveFailed={saveFailed}
         previewMode={previewMode}
         setPreviewMode={setPreviewMode}
         readerPreview={readerPreview}
@@ -1194,10 +1245,10 @@ export function MyceliumComposer({ pieceId }: Props) {
         {/* Canvas & Overlay Wrapper */}
         <div id="tour-canvas" className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           {!wide && (
-            <div className="hairline-b flex shrink-0 items-center justify-between px-2 py-1">
+            <div className="hairline-b flex shrink-0 items-center justify-between px-2">
               <Sheet open={outlineSheet} onOpenChange={setOutlineSheet}>
                 <SheetTrigger asChild>
-                  <Button id="tour-outline-button" size="sm" variant="ghost">
+                  <Button id="tour-outline-button" variant="ghost" className="min-h-11">
                     <PanelLeft className="mr-1 size-4" /> Outline
                   </Button>
                 </SheetTrigger>
@@ -1208,7 +1259,7 @@ export function MyceliumComposer({ pieceId }: Props) {
               </Sheet>
               <Sheet open={inspectorSheet} onOpenChange={setInspectorSheet}>
                 <SheetTrigger asChild>
-                  <Button id="tour-inspector-button" size="sm" variant="ghost">
+                  <Button id="tour-inspector-button" variant="ghost" className="min-h-11">
                     Inspector <PanelRight className="ml-1 size-4" />
                   </Button>
                 </SheetTrigger>

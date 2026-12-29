@@ -124,7 +124,7 @@ export function ScheduleDialog({
                 </p>
               </div>
             </div>
-            <p className="text-[11px] text-muted-foreground w-full mt-4">
+            <p className="text-xs text-muted-foreground w-full mt-4">
               Current status: <span className="font-mono">{status}</span>
             </p>
           </div>
@@ -162,7 +162,7 @@ export function ScheduleDialog({
                 />
               </div>
             </div>
-            <p className="text-[11px] text-muted-foreground w-full">
+            <p className="text-xs text-muted-foreground w-full">
               Current status: <span className="font-mono">{status}</span>
             </p>
           </div>

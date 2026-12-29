@@ -88,7 +88,7 @@ export function SynthesisPane({ pieceId, blocks, scrollToBlock }: SynthesisPaneP
           size="sm"
           onClick={handleAnalyzeCentrality}
           disabled={isCentralityLoading}
-          className="w-full justify-start"
+          className="min-h-11 w-full justify-start"
         >
           {isCentralityLoading ? (
             <Loader2 className="mr-2 size-4 animate-spin" />
@@ -113,7 +113,7 @@ export function SynthesisPane({ pieceId, blocks, scrollToBlock }: SynthesisPaneP
                     <span className="text-xs font-medium text-foreground">
                       {item.keyTheme}
                     </span>
-                    <span className="text-[10px] text-primary">
+                    <span className="text-xs text-primary">
                       {Math.round(item.centralityScore * 100)}%
                     </span>
                   </div>
@@ -150,7 +150,7 @@ export function SynthesisPane({ pieceId, blocks, scrollToBlock }: SynthesisPaneP
           size="sm"
           onClick={handleSuggestLinks}
           disabled={isLinksLoading}
-          className="w-full justify-start"
+          className="min-h-11 w-full justify-start"
         >
           {isLinksLoading ? (
             <Loader2 className="mr-2 size-4 animate-spin" />
@@ -170,7 +170,7 @@ export function SynthesisPane({ pieceId, blocks, scrollToBlock }: SynthesisPaneP
                 <span className="text-xs font-medium text-foreground">
                   &quot;{item.sourceText}&quot;
                 </span>
-                <div className="mt-1 flex w-full items-center justify-between text-[10px] text-muted-foreground">
+                <div className="mt-1 flex w-full items-center justify-between text-xs text-muted-foreground">
                   <a
                     href={item.targetHandle ? `/u/${item.targetHandle}/${item.targetSlug}` : `/u/${item.targetSlug}`}
                     target="_blank"
