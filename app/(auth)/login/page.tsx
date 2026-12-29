@@ -64,6 +64,25 @@ function LoginPageContent() {
       )
   }
 
+  // Passwordless: Supabase emails a link that lands on /auth/confirm. Existing
+  // accounts only, so a typo can't create a new account.
+  const [linkSent, setLinkSent] = useState(false)
+  const [sendingLink, setSendingLink] = useState(false)
+  const emailLink = async () => {
+    setError("")
+    if (!/^\S+@\S+\.\S+$/.test(email)) return setError("Enter your email above and we'll send you a sign-in link.")
+    setSendingLink(true)
+    const next = encodeURIComponent(redirect || "/feed")
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/auth/confirm?next=${next}` },
+    })
+    setSendingLink(false)
+    if (error && !/signups? not allowed|not found/i.test(error.message)) return setError(error.message)
+    // Same answer whether or not the account exists, so emails can't be probed.
+    setLinkSent(true)
+  }
+
   const google = async () => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -127,6 +146,14 @@ function LoginPageContent() {
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? "Signing in…" : "Sign in"}
         </Button>
+        <Button type="button" variant="outline" className="w-full" onClick={emailLink} disabled={sendingLink}>
+          {sendingLink ? "Sending…" : "Email me a sign-in link"}
+        </Button>
+        {linkSent && (
+          <p role="status" className="text-sm text-muted-foreground">
+            If there&apos;s an account for <span className="text-foreground">{email}</span>, a sign-in link is on its way. Open it on this device.
+          </p>
+        )}
       </form>
     </AuthShell>
   )

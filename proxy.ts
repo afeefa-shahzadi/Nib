@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
+import { createClient } from "@supabase/supabase-js"
 
 // /org pages redirect anonymous users too; doing it here (HTTP 307) instead of
 // in the streamed page avoids a client-side swap to /login (CLS 0.31).
@@ -89,6 +90,20 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(feed)
   }
 
+  // Unknown profile or piece URLs: (main)/loading.tsx makes those pages stream,
+  // so a notFound() inside them can only send 200. Check existence here and
+  // rewrite to an unmatched path so the root not-found renders with a 404.
+  // Any row with the slug counts (drafts, DMCA-archived) - the page decides
+  // what to show; only a slug that never existed is a 404 here.
+  const missing = request.method === "GET" ? await missingPublicPath(pathname) : false
+  if (missing) {
+    const nf = request.nextUrl.clone()
+    nf.pathname = "/_not-found-rewrite"
+    const res = NextResponse.rewrite(nf, { status: 404 })
+    supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c))
+    return res
+  }
+
   // --- CUSTOM DOMAIN LOGIC ---
   const hostname = request.headers.get("host") || ""
   const rootDomain = process.env.NEXT_PUBLIC_SITE_URL
@@ -125,6 +140,32 @@ export async function proxy(request: NextRequest) {
   // --- END CUSTOM DOMAIN LOGIC ---
 
   return supabaseResponse
+}
+
+// /u/<handle> and /u/<handle>/<slug> (not the feed.xml or bundles routes).
+export function publicPathTarget(pathname: string): { handle: string; slug?: string } | null {
+  const m = /^\/u\/([^/]+)(?:\/([^/]+))?\/?$/.exec(pathname)
+  if (!m) return null
+  const [, handle, slug] = m
+  if (slug === "feed.xml" || slug === "bundles") return null
+  return { handle: decodeURIComponent(handle), slug: slug && decodeURIComponent(slug) }
+}
+
+async function missingPublicPath(pathname: string): Promise<boolean> {
+  const target = publicPathTarget(pathname)
+  if (!target) return false
+  try {
+    const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    })
+    const q = target.slug
+      ? admin.from("content_objects").select("id", { count: "exact", head: true }).eq("slug", target.slug)
+      : admin.from("profiles").select("id", { count: "exact", head: true }).eq("handle", target.handle)
+    const { count, error } = await q
+    return !error && count === 0
+  } catch {
+    return false // on any failure let the page render as before
+  }
 }
 
 export const config = {

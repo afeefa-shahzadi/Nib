@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { PieceRow } from "@/components/piece-row"
 import { Piece } from "@/lib/types/content"
+import { cachedDiscoverFeed } from "@/lib/public-cache"
 
 type Person = { id: string; handle: string; display_name: string; avatar_url: string | null; bio: string | null }
 
@@ -17,6 +18,26 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       ])
     : [[], []]
   const none = q && pieces.length === 0 && people.length === 0
+  // Empty search or no results: offer trending topics to browse instead.
+  const trending: { tag: string; count: number }[] =
+    !q || none ? ((await cachedDiscoverFeed().catch(() => null))?.trending ?? []).slice(0, 12) : []
+  const topics = trending.length > 0 && (
+    <section className="mt-10" aria-labelledby="trending-heading">
+      <h2 id="trending-heading" className="text-sm font-medium">Trending topics</h2>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {trending.map((t) => (
+          <li key={t.tag}>
+            <Link
+              href={`/feed?tag=${encodeURIComponent(t.tag)}`}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 text-sm transition-colors hover:bg-accent lg:min-h-8"
+            >
+              {t.tag} <span className="text-muted-foreground">{t.count}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 
   return (
     <main className="container-wide pt-16 pb-16 md:pt-24 md:pb-24">
@@ -36,6 +57,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       </form>
 
       {!q && <p className="mt-6 text-muted-foreground">Find pieces by title or idea, and writers by name or handle.</p>}
+      {!q && topics}
 
       {none && (
         <div className="hairline-t hairline-b mt-12 py-12">
@@ -47,6 +69,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             </Link>
             .
           </p>
+          {topics}
         </div>
       )}
 

@@ -10,9 +10,10 @@ const date = (iso: string) =>
 
 export function PieceRow({ p, pinned }: { p: Piece; pinned?: boolean }) {
   const a = p.author
+  const tags = p.tags?.slice(0, 3) ?? []
   return (
     <li className="hairline-t last:hairline-b">
-      <Link href={`/u/${a?.handle ?? "_"}/${p.slug}`} className="group flex gap-5 py-6">
+      <Link href={`/u/${a?.handle ?? "_"}/${p.slug}`} className={`group flex gap-5 pt-6 ${tags.length ? "pb-1" : "pb-6"}`}>
         <article className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             {a && (
@@ -30,9 +31,6 @@ export function PieceRow({ p, pinned }: { p: Piece; pinned?: boolean }) {
           </div>
           <h2 className="mt-2 font-display text-xl leading-snug group-hover:text-primary">{p.title}</h2>
           {p.summary && <p className="mt-1 line-clamp-2 text-muted-foreground">{p.summary}</p>}
-          {p.tags && p.tags.length > 0 && (
-            <p className="mt-2 text-sm text-muted-foreground">{p.tags.slice(0, 3).join(" · ")}</p>
-          )}
         </article>
         {p.cover_image_url && (
           <Image
@@ -45,6 +43,18 @@ export function PieceRow({ p, pinned }: { p: Piece; pinned?: boolean }) {
           />
         )}
       </Link>
+      {/* Outside the row link: links can't nest. Each opens the feed filtered to that topic. */}
+      {tags.length > 0 && (
+        <ul className="flex flex-wrap gap-x-3 pb-4 text-sm text-muted-foreground" aria-label="Topics">
+          {tags.map((t) => (
+            <li key={t}>
+              <Link href={`/feed?tag=${encodeURIComponent(t)}`} className="inline-flex min-h-11 items-center hover:text-primary hover:underline lg:min-h-8">
+                #{t}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   )
 }

@@ -61,6 +61,7 @@ function SignupPageContent() {
   const [role, setRole] = useState<AccountRole>(
     roleParam && roleParam in COPY ? roleParam : "creator"
   )
+  const [picked, setPicked] = useState(!!roleParam && roleParam in COPY)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [orgType, setOrgType] = useState("educational_institution")
@@ -141,7 +142,9 @@ function SignupPageContent() {
     if (error) toast.error("Google sign-in didn't work. Try again, or use your email.")
   }
 
-  const copy = COPY[role]
+  // Until a role is picked (or given in the URL) the heading stays neutral, so a
+  // reader isn't greeted with "Start your studio".
+  const copy = picked ? COPY[role] : { ...COPY[role], title: "Create your account" }
   // The tab follows the chosen role (layout metadata covers the first paint).
   useEffect(() => {
     document.title = `${sent ? "Check your email" : copy.title} — Nib`
@@ -175,7 +178,7 @@ function SignupPageContent() {
   return (
     <AuthShell title={copy.title} intro={copy.intro} points={copy.points} aside={signIn}>
       <form onSubmit={onSubmit} className="space-y-5">
-        <RolePicker value={role} onChange={setRole} label="I'm joining as" />
+        <RolePicker value={role} onChange={(r) => { setRole(r); setPicked(true) }} label="I'm joining as" />
 
         {process.env.NEXT_PUBLIC_GOOGLE_AUTH === "1" && (
           <>

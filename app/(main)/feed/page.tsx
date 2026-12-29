@@ -25,11 +25,15 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
         <header className="mb-8">
           <h1 className="font-display text-4xl leading-[1.05] sm:text-5xl">What&apos;s new on Nib</h1>
           <p className="mt-4 max-w-[38rem] text-lg leading-relaxed text-muted-foreground">
-            New pieces from writers you follow, and from everyone else.
+            {signedIn
+              ? "New pieces from writers you follow, and from everyone else."
+              : "New pieces from writers on Nib. Sign in to follow the ones you like."}
           </p>
         </header>
 
+        {/* key: a topic link to /feed?tag=x from a card remounts with the new tag. */}
         <FeedClient
+          key={tag ?? ""}
           signedIn={signedIn}
           initialTag={tag}
           initialFollowing={

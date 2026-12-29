@@ -2,6 +2,7 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
+import { toTsQuery, titlePattern, profileQuery } from "@/lib/search-query"
 import { embed } from "ai"
 import { createMistral } from "@ai-sdk/mistral"
 
@@ -15,13 +16,7 @@ export async function searchPieces(args: { data?: any } = {}) {
     const q = data.q.trim()
     if (!q) return []
 
-    // Build a tsquery-safe string: split on whitespace, sanitize, OR-join with :*
-    const tsq = q
-      .split(/\s+/)
-      .map((t: string) => t.replace(/[^a-zA-Z0-9_-]/g, ""))
-      .filter((t: string) => t.length > 0)
-      .map((t: string) => `${t}:*`)
-      .join(" & ")
+    const tsq = toTsQuery(q)
 
     let rows: Array<{
       id: string
@@ -55,11 +50,29 @@ export async function searchPieces(args: { data?: any } = {}) {
           .eq("status", "published")
           .eq("visibility", "public")
       )
-        .ilike("title", `%${q.replace(/[%_]/g, "")}%`)
+        .ilike("title", titlePattern(q))
         .order("published_at", { ascending: false })
         .limit(30)
       const seen = new Set(rows.map((r: { id: string }) => r.id))
       for (const r of ilikeData ?? []) if (!seen.has(r.id)) rows.push(r)
+    }
+
+    // Typo tolerance (pg_trgm, migration 20261229120000_fuzzy_search). Skipped
+    // silently if the function isn't there yet.
+    if (rows.length < 5) {
+      const { data: ids } = await supabaseAdmin.rpc("search_pieces_fuzzy", { q, lim: 20 })
+      const seen = new Set(rows.map((r: { id: string }) => r.id))
+      const fresh = ((ids as string[] | null) ?? []).filter((id) => !seen.has(id))
+      if (fresh.length) {
+        const { data: fuzzy } = await excludeNsfw(
+          supabaseAdmin
+            .from("content_objects")
+            .select("id, title, slug, summary, author_id, published_at, tags, cover_image_url")
+            .in("id", fresh)
+        )
+        const byId = new Map((fuzzy ?? []).map((r: { id: string }) => [r.id, r]))
+        for (const id of fresh) if (byId.has(id)) rows.push(byId.get(id) as (typeof rows)[number])
+      }
     }
 
     const authorIds = Array.from(
@@ -162,8 +175,7 @@ export async function searchProfiles(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
 
   const __handler = async ({ data }: { data: { q: string } }) => {
-    // Commas, brackets and wildcards would break or widen the .or() filter.
-    const q = data.q.trim().replace(/[,()%*_\\]/g, " ").trim()
+    const q = profileQuery(data.q)
     if (!q) return []
 
     const { data: profiles } = await supabaseAdmin
@@ -175,6 +187,10 @@ export async function searchProfiles(args: { data?: any } = {}) {
       .eq("content_objects.status", "published")
       .or(`handle.ilike.%${q}%,display_name.ilike.%${q}%`)
       .limit(10)
+
+    // Exact handle first ("nib" -> @nib), then the rest as returned.
+    const lower = q.toLowerCase()
+    profiles?.sort((a, b) => Number(b.handle?.toLowerCase() === lower) - Number(a.handle?.toLowerCase() === lower))
 
     // Strip out the content_objects field from the response
     return (profiles || []).map((p) => ({
