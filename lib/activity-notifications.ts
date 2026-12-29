@@ -16,6 +16,7 @@ export const NOTIFICATION_TYPES = [
   { type: "response", label: "Responses", help: "Someone responds to your piece." },
   { type: "clap", label: "Claps", help: "Readers clap for your piece, grouped per piece." },
   { type: "new_follower", label: "New followers", help: "Someone follows you." },
+  { type: "recommended", label: "Recommendations", help: "A writer recommends you on their profile." },
   { type: "new_piece", label: "New pieces", help: "A writer you follow publishes." },
 ] as const
 export const MUTABLE_TYPES: readonly string[] = NOTIFICATION_TYPES.map((t) => t.type)

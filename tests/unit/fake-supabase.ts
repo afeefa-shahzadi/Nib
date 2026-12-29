@@ -11,6 +11,7 @@ export type ResolveCtx = {
   op: "select" | "insert" | "update" | "delete" | "upsert" | "rpc"
   filters: [string, any][] // every .eq(col,val) seen on this chain
   payload: any // rows for insert, values for update
+  columns?: string // the .select() column list, when one was given
 }
 export type Result = { data?: any; error?: any }
 export type FakeCall =
@@ -32,13 +33,17 @@ export function makeFakeClient(
       op: "select" as ResolveCtx["op"],
       payload: undefined as any,
       filters: [] as [string, any][],
+      columns: undefined as string | undefined,
     }
     const settle = () =>
       Promise.resolve(
-        resolve({ table, op: state.op, filters: state.filters, payload: state.payload })
+        resolve({ table, op: state.op, filters: state.filters, payload: state.payload, columns: state.columns })
       )
     const stub: any = {
-      select: () => stub,
+      select: (cols?: string) => {
+        if (typeof cols === "string") state.columns = cols
+        return stub
+      },
       eq: (col: string, val: any) => {
         state.filters.push([col, val])
         return stub

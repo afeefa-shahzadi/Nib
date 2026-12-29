@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
-import { Bell, Check, FileText, IndianRupee, UserPlus } from "lucide-react"
+import { Bell, Check, FileText, IndianRupee, ThumbsUp, UserPlus } from "lucide-react"
 import {
   listNotifications,
   markAllNotificationsRead,
@@ -19,7 +19,7 @@ import { Actor, Notif } from "@/lib/types/content"
 
 type Filter = "all" | "unread" | "money" | "readers"
 const MONEY = new Set(["sale", "curator_sale", "tip_received"])
-const READERS = new Set(["clap", "response", "reply", "mention", "new_follower"])
+const READERS = new Set(["clap", "response", "reply", "mention", "new_follower", "recommended"])
 const PAGE = 50
 
 function relTime(iso: string) {
@@ -43,7 +43,7 @@ const EMPTY: Record<Filter, string> = {
   all: "No notifications yet.",
   unread: "You're all caught up.",
   money: "No sales or tips yet.",
-  readers: "No claps, responses, mentions or followers yet.",
+  readers: "No claps, responses, mentions, followers or recommendations yet.",
 }
 
 // The notification list shared by /notifications and Studio, so every type
@@ -285,6 +285,15 @@ function NotificationRow({ n, actors, onRead }: { n: Notif; actors: Record<strin
       <Row href={`/u/${fol?.handle ?? "_"}`} unread={unread} onRead={onRead} icon={UserPlus} when={when}>
         <span className="font-medium">{fol?.display_name ?? "Someone"}</span>{" "}
         <span className="text-muted-foreground">started following you</span>
+      </Row>
+    )
+  }
+  if (n.type === "recommended") {
+    const by = p.sender_id ? actors[p.sender_id] : undefined
+    return (
+      <Row href={`/u/${by?.handle ?? "_"}`} unread={unread} onRead={onRead} icon={ThumbsUp} when={when}>
+        <span className="font-medium">{by?.display_name ?? "Someone"}</span>{" "}
+        <span className="text-muted-foreground">recommended you on their profile</span>
       </Row>
     )
   }
