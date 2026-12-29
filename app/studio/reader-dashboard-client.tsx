@@ -27,8 +27,9 @@ export function ReaderDashboardClient({
       icon: Users
     },
     {
-      label: "New pieces",
-      value: feed?.pieces?.length ?? "—",
+      label: "New this week",
+      // eslint-disable-next-line react-hooks/purity -- a render-time "now" is fine for a weekly count
+      value: feed ? feed.pieces.filter((p) => p.published_at && Date.now() - Date.parse(p.published_at) < 7 * 864e5).length : "—",
       icon: Sparkles,
     }
   ]
