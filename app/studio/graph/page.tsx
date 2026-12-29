@@ -27,7 +27,8 @@ export default function GraphPage() {
       <div className="mb-6">
         <h1 className="font-display text-3xl text-foreground">Content graph</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          How your pieces connect: links between pieces, branches and reposts.
+          How your pieces connect: links between pieces, branches and reposts. Members-only and private work
+          shows here too, marked, but not on your public profile.
         </p>
       </div>
 
@@ -68,7 +69,7 @@ export default function GraphPage() {
               <div>
                 <p className="text-sm font-medium text-foreground">Connect your pieces</p>
                 <p className="text-sm text-muted-foreground">
-                  Link one piece to another in the composer, or add a branch to a piece.
+                  Add a branch to a piece to see how your ideas fork.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">

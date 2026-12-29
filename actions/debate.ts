@@ -556,25 +556,29 @@ export async function searchInvitableUsers(args: { data?: any } = {}) {
 }
 
 // PUBLIC: graph for an author (pieces + branches + relationships)
-export async function getAuthorGraph(args: { data?: any } = {}) {
+// `all` adds members-only and private published work; only the author's own
+// Studio graph (getMyAuthorGraph) passes it, never a caller-supplied value.
+async function authorGraph(authorId: string, all: boolean) {
   const supabaseAdmin = await createAdminClient()
 
   const __handler = async ({ data }: { data: { author_id: string } }) => {
-    const { data: pieces } = await supabaseAdmin
+    let pq = supabaseAdmin
       .from("content_objects")
       .select("id, title, slug, status, visibility, reposted_from, published_at")
       .eq("author_id", data.author_id)
       .eq("status", "published")
-      .eq("visibility", "public")
+    if (!all) pq = pq.eq("visibility", "public")
+    const { data: pieces } = await pq
     const ids = (pieces ?? []).map((p: { id: string }) => p.id)
     if (ids.length === 0) return { pieces: [], branches: [], relationships: [] }
+    let bq = supabaseAdmin
+      .from("branches")
+      .select("id, parent_object_id, type, purpose, summary, created_at, visibility")
+      .in("parent_object_id", ids)
+      .eq("state", "published")
+    if (!all) bq = bq.eq("visibility", "public")
     const [{ data: branches }, { data: rels }] = await Promise.all([
-      supabaseAdmin
-        .from("branches")
-        .select("id, parent_object_id, type, purpose, summary, created_at")
-        .in("parent_object_id", ids)
-        .eq("state", "published")
-        .eq("visibility", "public"),
+      bq,
       supabaseAdmin
         .from("relationships")
         .select("id, from_object_id, to_object_id, type")
@@ -589,6 +593,9 @@ export async function getAuthorGraph(args: { data?: any } = {}) {
         .from("content_objects")
         .select("id, title, slug, status, visibility, author_id, published_at")
         .in("id", repostedIds)
+        // Reposted originals belong to other writers: public and published only.
+        .eq("status", "published")
+        .eq("visibility", "public")
       
       let targetAuthors: Record<string, unknown>[] = []
       if (targets && targets.length > 0) {
@@ -629,18 +636,23 @@ export async function getAuthorGraph(args: { data?: any } = {}) {
 
     return {
       pieces: allPieces,
-      branches: (branches ?? []).map((b: { id: string, parent_object_id: string, type: string, purpose: string | null, summary: string | null, created_at: string | null }) => ({
+      branches: (branches ?? []).map((b: { id: string, parent_object_id: string, type: string, purpose: string | null, summary: string | null, created_at: string | null, visibility?: string }) => ({
         id: b.id,
         parent_object_id: b.parent_object_id,
         branch_type: b.type,
         purpose: b.purpose,
         summary: b.summary,
         created_at: b.created_at,
+        visibility: b.visibility,
       })),
       relationships: [...(rels ?? []), ...syntheticRels],
     }
   }
-  return await __handler({ data: args?.data as { author_id: string } })
+  return await __handler({ data: { author_id: authorId } })
+}
+
+export async function getAuthorGraph(args: { data?: any } = {}) {
+  return authorGraph(String(args?.data?.author_id ?? ""), false)
 }
 
 export async function getMyAuthorGraph() {
@@ -648,5 +660,5 @@ export async function getMyAuthorGraph() {
   if (!_auth?.user?.id) {
     throw new Error("Unauthorized")
   }
-  return getAuthorGraph({ data: { author_id: _auth.user.id } })
+  return authorGraph(_auth.user.id, true)
 }
