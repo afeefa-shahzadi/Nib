@@ -275,7 +275,16 @@ export function NotificationsBell() {
               </p>
             </div>
           )}
-          {notifs.map(renderNotif)}
+          {notifs.slice(0, 5).map(renderNotif)}
+        </div>
+        <div className="hairline-t">
+          <Link
+            href="/notifications"
+            onClick={() => setOpen(false)}
+            className="flex min-h-11 items-center justify-center text-sm text-primary hover:underline"
+          >
+            See all notifications
+          </Link>
         </div>
       </PopoverContent>
     </Popover>

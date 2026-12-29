@@ -1,4 +1,5 @@
 "use client"
+import { ShortcutHelp, COMPOSER_SHORTCUTS } from "@/components/shortcut-help"
 import { textToParagraphHtml } from "@/lib/html"
 import { useCallback, useEffect, useRef, useState, useMemo, useSyncExternalStore } from "react"
 import { ChevronLeft, PanelLeft, PanelRight } from "lucide-react"
@@ -1108,6 +1109,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       className="flex h-screen flex-col bg-background"
       data-prose-only={proseOnly || undefined}
     >
+      <ShortcutHelp shortcuts={COMPOSER_SHORTCUTS} />
       <ComposerHeader
         status={status}
         slug={slug}

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
+import { ShortcutHelp, READER_SHORTCUTS } from "@/components/shortcut-help"
 import { useRouter, useSearchParams } from "next/navigation"
 import Image from "next/image"
 import { tickReadingStreak } from "@/actions/monetization"
@@ -451,6 +452,7 @@ export function ReaderClient({
           })
         }}
       />
+      <ShortcutHelp shortcuts={READER_SHORTCUTS} />
       <HighlightBubble
         containerRef={articleRef}
         pieceTitle={piece.title}

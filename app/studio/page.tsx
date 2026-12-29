@@ -3,7 +3,10 @@ import { getStudioStats, getRecentActivity, getMyRole, getMyProfile } from "@/ac
 import { StudioSkeleton } from "@/components/studio/studio-skeleton"
 import { getFollowingFeed, listFollowing } from "@/actions/social"
 import { getAllMyHighlights } from "@/actions/highlights"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
+import { redirect } from "next/navigation"
+import { getContinueReading } from "@/lib/reading-history.server"
+import { ContinueReading } from "@/components/continue-reading"
 import { AuthorDashboardClient } from "./author-dashboard-client"
 import { ReaderDashboardClient } from "./reader-dashboard-client"
 import { ActivationChecklist } from "./activation-checklist"
@@ -32,16 +35,18 @@ async function ReaderDashboardServer() {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const [feed, follows, highlights] = await Promise.all([
+  const [feed, follows, highlights, recentReads] = await Promise.all([
     getFollowingFeed(),
     listFollowing({ data: { follower_id: user?.id } }),
-    getAllMyHighlights()
+    getAllMyHighlights(),
+    getContinueReading(await createAdminClient(), user?.id ?? null).catch(() => []),
   ])
   return (
     <ReaderDashboardClient
       feed={feed}
       follows={follows}
       highlights={highlights}
+      continueReading={<ContinueReading items={recentReads} />}
     />
   )
 }
@@ -50,6 +55,9 @@ export default async function Dashboard(props: {
   searchParams: Promise<{ org?: string }>
 }) {
   const searchParams = await props.searchParams
+  // First visit after sign-up: pick writers to follow before the desk.
+  const me = (await getMyProfile().catch(() => null)) as { onboarded_at?: string | null } | null
+  if (me && me.onboarded_at === null) redirect("/welcome")
   const { primary } = await getMyRole()
   const isAuthor = primary === "admin" || primary === "creator"
 
