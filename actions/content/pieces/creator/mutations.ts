@@ -489,8 +489,18 @@ export async function discardEmptyDraft(args: { data?: any } = {}) {
   if (!piece || piece.author_id !== userId || piece.status !== "draft" || piece.reposted_from) return { deleted: false }
   const { data: blocks, error } = await supabase.from("blocks").select("type, content").eq("content_object_id", id)
   if (error || !isUntouchedDraft(piece.title, blocks ?? [])) return { deleted: false }
-  const { error: delError } = await supabase.from("content_objects").delete().eq("id", id).eq("author_id", userId)
-  if (delError) return { deleted: false }
+  // content_objects has no DELETE policy for users, so the user client deletes
+  // nothing. Every check above ran in code; delete with the service role, still
+  // pinned to this author and to an untouched draft.
+  const svc = await createServiceRoleClient()
+  const { data: gone, error: delError } = await svc
+    .from("content_objects")
+    .delete()
+    .eq("id", id)
+    .eq("author_id", userId)
+    .eq("status", "draft")
+    .select("id")
+  if (delError || !gone?.length) return { deleted: false }
   revalidatePath("/studio", "layout")
   return { deleted: true }
 }

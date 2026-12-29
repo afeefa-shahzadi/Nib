@@ -273,7 +273,7 @@ export function InteractiveExercise({
 
       {hint && (
         <details className="mb-4 text-sm text-muted-foreground">
-          <summary className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 hover:text-foreground">
             <Info className="size-3" /> Show hint
           </summary>
           <div className="mt-2 rounded-md bg-muted/30 p-3 text-sm italic">
@@ -289,7 +289,7 @@ export function InteractiveExercise({
           <Button
             onClick={submit}
             disabled={isAnswerEmpty()}
-            className="w-full gap-2 sm:w-auto"
+            className="min-h-11 w-full gap-2 sm:w-auto lg:h-11"
           >
             <Check className="size-4" />
             {isPoll ? "Submit vote" : "Check answer"}
@@ -307,7 +307,7 @@ export function InteractiveExercise({
                 variant="outline"
                 size="sm"
                 onClick={() => setIsCommitted(false)}
-                className="gap-2 text-muted-foreground"
+                className="h-11 gap-2 text-muted-foreground"
               >
                 <Edit2 className="size-3" />
                 {isPoll ? "Change vote" : "Revise answer"}
