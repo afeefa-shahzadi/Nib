@@ -162,3 +162,26 @@ Composer / publish flow, Studio author dashboard, Settings (incl. author-mode to
 2. Re-run QA on the "not reached" list above.
 3. Clear the copy items (#6, #9, #10) and the login friction (#7).
 4. Decide on dead code #8 (remove vs wire).
+
+## December pass (29 Dec 2026, branch `qa/untested-flows-dec`)
+
+**Database:** none usable. Port 54321 was serving another project's local Supabase (`wedding-studio`); Nib's local stack wasn't running. Nothing was written through the app. This pass is code review plus unit tests only. No browser flows were run.
+
+**Covered since 10 Oct by later work (verified in the browser at the time, per those commits):** Studio dashboard, Settings (sectioned page, handle check), claps (rebuilt hold-to-clap, totals), debate rooms (room UI, paragraph anchors, Studio debates), bundles (buy page and Studio), memberships (redesign and billing), Studio branches.
+
+**Fixed (each with a regression test in tests/unit/qa-dec-guards.test.ts):**
+1. `bulkUpdatePieces` passed the client's patch straight to `.update()`. RLS lets co-authors and org members update the row and has no WITH CHECK, so one of them could set `author_id` to themselves and take over the piece (or change price or org). The patch is now limited to status, visibility and tags.
+2. Scheduling a piece (`status: "scheduled"`) skipped the parental-consent and restriction gates, and the publish cron re-checks only the restriction. Scheduling now runs both gates in `updatePiece` and `bulkUpdatePieces`.
+3. An author could sponsor their own piece, washing money into their earnings. A non-integer or NaN amount also passed the minimum check. Both are now refused.
+4. Poll options and tallies in a paid block were readable by anyone without access. They now follow `viewerHasAuthorAccess`.
+5. The Razorpay webhook never settled sponsorships, so a sponsor who closed the tab before the client confirm stayed pending and the author was never credited. Activation moved to a shared `activateSponsorship` helper (pending to active once, credits once), which the webhook now calls.
+6. Org subscription `seats` came from the client unchecked. It must now be a whole number from 1 to 10,000.
+
+**Open questions (product or DB decisions, not changed):**
+- Sponsorship refunds and disputes: `reversePaidPurchase` only reverses `purchases`, so a refunded sponsorship keeps the author's credit. Should it claw back, and end the sponsorship early?
+- content_objects UPDATE policy has USING but no WITH CHECK. The code path is fixed, but a migration adding WITH CHECK (or a trigger blocking `author_id` changes) would close it at the DB level. The user runs remote migrations.
+- Check the content_objects DELETE policy: if it covers co-authors or org members, they can delete the author's piece through `deletePiece`.
+- `createAnnotation` (actions/highlights.ts) skips `assertCanPost`. Notes are private, so impact is low.
+- `getPieceClapStats` returns totals for draft pieces (counts only).
+
+**Still untested end to end:** composer and publish flow, Settings author-mode toggle, Org workspace, Admin, tip (Razorpay test mode), annotations and highlights, boosts, and Open room on a published piece. Re-run these once Nib's local Supabase is running on its own ports.
