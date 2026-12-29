@@ -76,8 +76,14 @@ export function makeFakeClient(
         state.filters.push([`lt.${col}`, val])
         return stub
       },
-      gt: () => stub,
-      gte: () => stub,
+      gt: (col: string, val: any) => {
+        state.filters.push([`gt.${col}`, val])
+        return stub
+      },
+      gte: (col: string, val: any) => {
+        state.filters.push([`gte.${col}`, val])
+        return stub
+      },
       or: () => stub,
       order: () => stub,
       limit: () => stub,

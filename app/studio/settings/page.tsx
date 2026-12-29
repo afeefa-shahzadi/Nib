@@ -1029,8 +1029,8 @@ function DataSection() {
       />
       <ProfileSwitch
         field="hide_from_leaderboard"
-        title="Hide me from the readers leaderboard"
-        help="You still earn points; you just aren't listed."
+        title="Hide me from leaderboards"
+        help="You still earn points and XP; you just aren't listed on the public or Studio leaderboards."
       />
       <MentionPolicyRow />
       <Row title="Saved pieces" help="Your saved list is private. Only collections you make public appear on your profile.">

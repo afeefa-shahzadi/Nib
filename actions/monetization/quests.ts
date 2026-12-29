@@ -496,13 +496,39 @@ export async function claimReward(itemId: string, type: "quest" | "achievement")
   }
 }
 
+// All-time XP ranking for Studio. Leaves out people who chose to hide from
+// leaderboards and people with no XP; `me` is your rank even past the top 100.
 export async function monthlyLeaderboard() {
   const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await (await createClient()).auth.getUser()
+  const myId = _auth?.user?.id
   const { data: rows } = await supabaseAdmin
     .from("profiles")
     .select("id, handle, display_name, avatar_url, xp, level")
+    .eq("hide_from_leaderboard", false)
+    .gt("xp", 0)
     .order("xp", { ascending: false })
     .limit(100)
+
+  let me: { rank: number | null; points: number; hidden: boolean } | null = null
+  if (myId) {
+    const { data: mine } = await supabaseAdmin
+      .from("profiles")
+      .select("xp, hide_from_leaderboard")
+      .eq("id", myId)
+      .maybeSingle()
+    const points = Number(mine?.xp ?? 0)
+    const hidden = !!mine?.hide_from_leaderboard
+    if (hidden || points <= 0) me = { rank: null, points, hidden }
+    else {
+      const { count } = await supabaseAdmin
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("hide_from_leaderboard", false)
+        .gt("xp", points)
+      me = { rank: (count ?? 0) + 1, points, hidden }
+    }
+  }
 
   return {
     entries: (rows || []).map((p, i) => ({
@@ -512,38 +538,64 @@ export async function monthlyLeaderboard() {
       level: p.level || 1,
       handle: p.handle,
       displayName: p.display_name || "Anonymous",
-      avatarUrl: p.avatar_url
-    }))
+      avatarUrl: p.avatar_url,
+    })),
+    me,
   }
 }
 
+// Current streaks, counted only for people active today or yesterday (a streak
+// is only reset when its owner next shows up, so older ones are already broken).
 export async function streakLeaderboard() {
   const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await (await createClient()).auth.getUser()
+  const myId = _auth?.user?.id
+  const today = utcDay()
+  const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)
 
-  // Join user_stats with profiles to get streak data + display info
   const { data: rows } = await supabaseAdmin
     .from("user_stats")
-    .select("user_id, current_streak, longest_streak, last_active_date, profiles(handle, display_name, avatar_url)")
+    .select("user_id, current_streak, longest_streak, last_active_date, profiles!inner(handle, display_name, avatar_url, hide_from_leaderboard)")
+    .eq("profiles.hide_from_leaderboard", false)
+    .gte("last_active_date", yesterday)
+    .gt("current_streak", 0)
     .order("current_streak", { ascending: false })
     .limit(50)
 
-  const today = new Date().toISOString().slice(0, 10)
+  let me: { rank: number | null; points: number; hidden: boolean } | null = null
+  if (myId) {
+    const [{ data: mine }, { data: prof }] = await Promise.all([
+      supabaseAdmin.from("user_stats").select("current_streak, last_active_date").eq("user_id", myId).maybeSingle(),
+      supabaseAdmin.from("profiles").select("hide_from_leaderboard").eq("id", myId).maybeSingle(),
+    ])
+    const live = mine && (mine.last_active_date ?? "") >= yesterday ? Number(mine.current_streak ?? 0) : 0
+    const hidden = !!prof?.hide_from_leaderboard
+    if (hidden || live <= 0) me = { rank: null, points: live, hidden }
+    else {
+      const { count } = await supabaseAdmin
+        .from("user_stats")
+        .select("user_id, profiles!inner(hide_from_leaderboard)", { count: "exact", head: true })
+        .eq("profiles.hide_from_leaderboard", false)
+        .gte("last_active_date", yesterday)
+        .gt("current_streak", live)
+      me = { rank: (count ?? 0) + 1, points: live, hidden }
+    }
+  }
 
   return {
     entries: (rows || []).map((r, i) => {
       const p = r.profiles as { handle?: string; display_name?: string; avatar_url?: string } | null
-      // Mark as "active today" if last_active_date is today
-      const isActiveToday = r.last_active_date === today
       return {
         rank: i + 1,
         userId: r.user_id,
         currentStreak: r.current_streak || 0,
         longestStreak: r.longest_streak || 0,
-        isActiveToday,
+        isActiveToday: r.last_active_date === today,
         handle: p?.handle,
         displayName: p?.display_name || "Anonymous",
-        avatarUrl: p?.avatar_url
+        avatarUrl: p?.avatar_url,
       }
-    })
+    }),
+    me,
   }
 }
