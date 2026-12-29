@@ -245,7 +245,7 @@ export function SiteHeader() {
         <SheetContent side="right" className="flex w-80 max-w-[85vw] flex-col gap-0 p-0">
           <div className="hairline-b flex h-16 shrink-0 items-center px-6">
             <SheetTitle asChild>
-              <Link prefetch={false} href="/" onClick={close} aria-label="Nib home" className="flex items-center gap-1.5">
+              <Link prefetch={false} href="/" onClick={close} aria-label="Nib home" className="flex min-h-11 items-center gap-1.5">
                 <NibLogo />
               </Link>
             </SheetTitle>

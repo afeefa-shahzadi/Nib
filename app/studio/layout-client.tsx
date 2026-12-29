@@ -63,7 +63,7 @@ function SettingsNav({ section, onPick }: { section: SettingsSectionId; onPick: 
       <Link
         href="/studio"
         onClick={onPick}
-        className="flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground lg:min-h-9"
+        className="flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden /> Back to studio
       </Link>
@@ -77,7 +77,7 @@ function SettingsNav({ section, onPick }: { section: SettingsSectionId; onPick: 
               href={`#${id}`}
               onClick={onPick}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-all duration-150 lg:min-h-9 ${
+              className={`flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-all duration-150 ${
                 active
                   ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-sm"
                   : id === "delete"
@@ -253,7 +253,7 @@ export default function StudioLayoutClient({
     <div className="flex h-full scrollbar-thumb-sidebar-accent scrollbar-track-sidebar flex-col bg-sidebar text-sidebar-foreground">
       {/* Branding */}
       <div className="flex shrink-0 flex-col gap-3 border-b border-sidebar-border px-6 py-4">
-        <Link href="/" className="group flex items-center gap-1.5">
+        <Link href="/" className="group flex min-h-11 items-center gap-1.5">
           <NibLogo />
           <span className="font-display text-lg leading-none tracking-tight text-muted-foreground">
             studio
@@ -273,7 +273,7 @@ export default function StudioLayoutClient({
           >
             <SelectTrigger
               aria-label="Select organization"
-              className="h-8 w-full rounded border-sidebar-border bg-sidebar-accent px-2 text-xs text-sidebar-foreground"
+              className="h-11 w-full rounded border-sidebar-border bg-sidebar-accent px-2 text-xs text-sidebar-foreground"
             >
               <SelectValue />
             </SelectTrigger>
@@ -299,7 +299,7 @@ export default function StudioLayoutClient({
         ) : groups.map((group, idx) => (
           <div key={idx} className="space-y-1">
             {group.title && (
-              <p className="mb-2 px-3 text-[10px] font-semibold text-muted-foreground">
+              <p className="mb-2 px-3 text-xs font-semibold text-muted-foreground">
                 {group.title}
               </p>
             )}
@@ -313,7 +313,7 @@ export default function StudioLayoutClient({
                     href={link.href}
                     data-active={isActive}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-all duration-150 ${isActive
+                    className={`flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-all duration-150 ${isActive
                       ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-sm"
                       : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
                       }`}
@@ -323,7 +323,7 @@ export default function StudioLayoutClient({
                     />
                     <span className="flex-1 truncate">{link.label}</span>
                     {link.badge !== undefined && link.badge > 0 && (
-                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
                         {link.badge > 99 ? "99+" : link.badge}
                       </span>
                     )}
@@ -362,16 +362,16 @@ export default function StudioLayoutClient({
                 <p className="truncate text-xs leading-tight font-semibold text-sidebar-foreground">
                   {profile.display_name}
                 </p>
-                <span className="inline-flex shrink-0 items-center rounded-sm bg-primary/10 px-1 text-[9px] font-bold uppercase tracking-widest text-primary">
-                  LVL {profile.level || 1}
+                <span className="inline-flex shrink-0 items-center rounded-sm bg-primary/10 px-1 text-xs font-bold text-primary">
+                  Level {profile.level || 1}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-1 mt-1">
-                <p className="truncate text-[10px] text-muted-foreground">
+                <p className="truncate text-xs text-muted-foreground">
                   @{profile.handle}
                 </p>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-medium text-note">
+                  <span className="text-xs font-medium text-note">
                     {profile.xp || 0} XP
                   </span>
                 </div>
@@ -379,7 +379,7 @@ export default function StudioLayoutClient({
             </div>
             <button
               onClick={signOut}
-              className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               title="Sign out"
               aria-label="Sign out"
             >
@@ -392,7 +392,7 @@ export default function StudioLayoutClient({
         <div className="mt-3">
           <Link
             href="/"
-            className="flex items-center justify-center gap-2 rounded-md border border-sidebar-border py-1.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-md border border-sidebar-border text-xs font-semibold text-muted-foreground transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
           >
             <Globe className="size-3" />
             <span>Go to main site</span>
@@ -413,7 +413,7 @@ export default function StudioLayoutClient({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Header (Sticky top, only visible on small viewports) */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-background px-4 lg:hidden">
-          <Link href="/" className="group flex items-center gap-1.5">
+          <Link href="/" aria-label="Nib home" className="group flex min-h-11 items-center gap-1.5">
             <NibLogo />
           </Link>
 
