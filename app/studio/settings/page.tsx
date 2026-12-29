@@ -85,7 +85,7 @@ function Row({
     <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
       <div className="min-w-0">
         <Label htmlFor={htmlFor} className="text-base">{title}</Label>
-        {help && <p className="mt-1 text-sm text-muted-foreground">{help}</p>}
+        {help && <div className="mt-1 text-sm text-muted-foreground">{help}</div>}
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -176,6 +176,7 @@ function ProfileSection() {
   const dirty = JSON.stringify(form) !== JSON.stringify(base)
 
   // Live handle check, debounced.
+  const [handleFix, setHandleFix] = useState(false)
   const [handleState, setHandleState] = useState<{ ok: boolean; reason?: string } | null>(null)
   useEffect(() => {
     if (form.handle === base.handle) return void requestAnimationFrame(() => setHandleState(null))
@@ -279,7 +280,11 @@ function ProfileSection() {
               id="set-handle"
               className="mt-2 min-h-11"
               value={form.handle}
-              onChange={(e) => set("handle")(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
+              onChange={(e) => {
+                const clean = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "")
+                setHandleFix(clean !== e.target.value)
+                set("handle")(clean)
+              }}
               required
               maxLength={30}
               aria-invalid={handleState?.ok === false || undefined}
@@ -292,6 +297,11 @@ function ProfileSection() {
                   ? `Available · /u/${form.handle}`
                   : `Your profile: /u/${form.handle || "…"}`}
             </p>
+            {handleFix && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Handles use lowercase letters, numbers and underscores — we changed it to {form.handle || "…"}.
+              </p>
+            )}
           </div>
         </div>
 
@@ -318,7 +328,7 @@ function ProfileSection() {
           </div>
           <div className="min-w-0">
             <Label htmlFor="set-pinned">Pinned piece</Label>
-            <Select value={form.pinned} onValueChange={set("pinned")}>
+            <Select value={form.pinned} onValueChange={set("pinned")} disabled={published.length === 0 && form.pinned === "none"}>
               <SelectTrigger id="set-pinned" className="mt-2 min-h-11 w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -329,7 +339,9 @@ function ProfileSection() {
                 ))}
               </SelectContent>
             </Select>
-            <p className="mt-1 text-sm text-muted-foreground">Shown first on your profile.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {published.length === 0 && form.pinned === "none" ? "Publish a piece to pin it." : "Shown first on your profile."}
+            </p>
           </div>
         </div>
 
@@ -786,9 +798,31 @@ function WritingSection() {
 
   return (
     <Section title="Writing and AI">
-      <Row title="Author mode" htmlFor="set-author" help="Write and publish pieces, manage branches, set up tiers and receive tips and sales.">
+      <Row
+        title="Author mode"
+        htmlFor="set-author"
+        help={
+          <>
+            Turning it on adds to your studio:
+            <ul className="mt-1 list-disc pl-5">
+              <li>Pieces: write, schedule and publish</li>
+              <li>Branches: manage versions of your work</li>
+              <li>Tiers: offer paid subscriptions</li>
+              <li>Tips and sales from your readers</li>
+            </ul>
+            <span className="mt-1 block">You keep your reading desk, follows and saved pieces.</span>
+          </>
+        }
+      >
         <Switch id="set-author" checked={isCreator} onCheckedChange={toggleAuthor} disabled={toggling || !roleQ.data} />
       </Row>
+      {isCreator && (
+        <div className="flex flex-wrap gap-3 pb-5">
+          <Button className="min-h-11" asChild>
+            <Link href="/studio">Go to your studio</Link>
+          </Button>
+        </div>
+      )}
       {isCreator && (
         <div className="space-y-4 py-5">
           <div>
