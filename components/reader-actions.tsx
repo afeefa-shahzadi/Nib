@@ -91,7 +91,7 @@ type Props = {
 }
 
 // 44px touch targets below lg; icon-only below sm.
-const ACTION = "h-11 min-w-11 px-2 text-muted-foreground hover:text-foreground sm:px-3"
+const ACTION = "h-11 lg:h-11 min-w-11 px-2 text-muted-foreground hover:text-foreground sm:px-3"
 const LABEL = "hidden md:inline lg:hidden 2xl:inline" // only where the mode chips still fit beside them (not at 1280)
 const ITEM = "min-h-11 w-full"
 
