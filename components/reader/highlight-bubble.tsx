@@ -118,7 +118,7 @@ export function HighlightBubble({
           setPos(null)
           toast.success("Highlighted")
         }}
-        className="inline-flex h-11 items-center gap-1.5 rounded px-2.5 text-sm hover:bg-accent max-sm:w-11 max-sm:justify-center lg:h-8"
+        className="inline-flex h-11 items-center gap-1.5 rounded px-2.5 text-sm hover:bg-accent max-sm:w-11 max-sm:justify-center"
         title="Highlight"
       >
         <Highlighter className="size-3.5 text-note" /> <span className="max-sm:sr-only">Highlight</span>
@@ -129,7 +129,7 @@ export function HighlightBubble({
           if (activeRect) onAnnotate?.(text, activeRect)
           setPos(null)
         }}
-        className="inline-flex h-11 items-center gap-1.5 rounded px-2.5 text-sm hover:bg-accent max-sm:w-11 max-sm:justify-center lg:h-8"
+        className="inline-flex h-11 items-center gap-1.5 rounded px-2.5 text-sm hover:bg-accent max-sm:w-11 max-sm:justify-center"
         title="Add an annotation"
       >
         <PenLine className="size-3.5 text-info" /> <span className="max-sm:sr-only">Annotate</span>
@@ -140,7 +140,7 @@ export function HighlightBubble({
           if (activeRect) onComment?.(text, activeRect)
           setPos(null)
         }}
-        className="inline-flex h-11 items-center gap-1.5 rounded px-2.5 text-sm hover:bg-accent max-sm:w-11 max-sm:justify-center lg:h-8"
+        className="inline-flex h-11 items-center gap-1.5 rounded px-2.5 text-sm hover:bg-accent max-sm:w-11 max-sm:justify-center"
         title="Start a discussion"
       >
         <MessageCircle className="size-3.5 text-info" /> <span className="max-sm:sr-only">Comment</span>
@@ -150,7 +150,7 @@ export function HighlightBubble({
         onClick={() => {
           void shareQuote()
         }}
-        className="inline-flex h-11 items-center gap-1.5 rounded px-2.5 text-sm hover:bg-accent max-sm:w-11 max-sm:justify-center lg:h-8"
+        className="inline-flex h-11 items-center gap-1.5 rounded px-2.5 text-sm hover:bg-accent max-sm:w-11 max-sm:justify-center"
         title="Share quote"
       >
         <Share2 className="size-3.5" /> <span className="max-sm:sr-only">Quote</span>

@@ -49,7 +49,7 @@ function ThemeToggle() {
       size="icon"
       variant="ghost"
       aria-label="Toggle theme"
-      className="size-11 lg:size-9"
+      className="size-11"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
       <Sun className="hidden size-4 dark:block" />
@@ -156,13 +156,13 @@ export function SiteHeader() {
         <Link prefetch={false} href="/" aria-label="Nib home" className="group -my-2 flex items-center gap-1.5 py-3">
           <NibLogo />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-6 text-sm lg:flex">
+        <nav aria-label="Main" className="hidden items-center gap-2 text-sm lg:flex">
           {NAV.map((l) => (
             <Link prefetch={false}
               key={l.href}
               href={l.href}
               aria-current={isActive(path, l.href) ? "page" : undefined}
-              className="text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground"
             >
               {l.label}
             </Link>
@@ -174,7 +174,7 @@ export function SiteHeader() {
             variant="ghost"
             aria-label="Search (Ctrl K)"
             title="Search (Ctrl K)"
-            className="size-11 lg:size-9"
+            className="size-11"
             onClick={openSearch}
           >
             <Search className="size-4" />
@@ -189,7 +189,7 @@ export function SiteHeader() {
                 <DropdownMenuTrigger asChild>
                   <button
                     aria-label="Account menu"
-                    className="inline-flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-9"
+                    className="inline-flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <Avatar className="size-8">
                       {me.avatar && <AvatarImage src={me.avatar} alt="" />}
@@ -373,7 +373,7 @@ export function SiteFooter() {
                     aria-label={label}
                     target={href.startsWith("http") ? "_blank" : undefined}
                     rel={href.startsWith("http") ? "noreferrer noopener" : undefined}
-                    className="inline-flex size-11 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground lg:size-9"
+                    className="inline-flex size-11 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
                   >
                     <Icon className="size-4" />
                   </Link>

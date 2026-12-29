@@ -151,7 +151,7 @@ export default function AuthorClient({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors lg:min-h-8",
+        "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
         active ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-accent"
       )}
     >
@@ -194,7 +194,7 @@ export default function AuthorClient({
                   href={url!}
                   target="_blank"
                   rel="noopener noreferrer me"
-                  className="-my-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 py-1 text-sm text-primary hover:underline hover:underline-offset-4 lg:min-h-8"
+                  className="-my-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 py-1 text-sm text-primary hover:underline hover:underline-offset-4"
                 >
                   {(() => {
                     if (i === 0 && author.website) return <Globe className="size-4" aria-hidden />
@@ -207,7 +207,7 @@ export default function AuthorClient({
           <li>
             <a
               href={`/u/${author.handle}/feed.xml`}
-              className="-my-1 inline-flex min-h-11 items-center gap-2 py-1 text-sm text-muted-foreground hover:text-foreground lg:min-h-8"
+              className="-my-1 inline-flex min-h-11 items-center gap-2 py-1 text-sm text-muted-foreground hover:text-foreground"
             >
               <Rss className="size-4" aria-hidden />
               RSS
@@ -290,7 +290,7 @@ export default function AuthorClient({
                     {activeTag && !shownTags.some(([t]) => t === activeTag) && chip(activeTag, true, () => setActiveTag(null))}
                     {shownTags.map(([t, n]) => chip(t, activeTag === t, () => setActiveTag(activeTag === t ? null : t), n))}
                     {tags.length > TAGS_COLLAPSED && (
-                      <Button variant="ghost" className="hidden shrink-0 sm:inline-flex lg:h-8" onClick={() => setAllTagsOpen(!allTagsOpen)}>
+                      <Button variant="ghost" className="hidden shrink-0 sm:inline-flex" onClick={() => setAllTagsOpen(!allTagsOpen)}>
                         {allTagsOpen ? "Fewer" : `${tags.length - TAGS_COLLAPSED} more`}
                       </Button>
                     )}

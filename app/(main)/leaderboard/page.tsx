@@ -234,7 +234,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
         )}
 
         <details className="group mt-6">
-          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium lg:min-h-8">How scores work</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">How scores work</summary>
           <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
             {HOW[who].filter((l) => !(launchFree && l.startsWith("Earnings"))).map((l) => (
               <li key={l}>{l}</li>
@@ -243,7 +243,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
         </details>
         <Link
           href="/earn"
-          className="-my-1 inline-flex min-h-11 items-center py-1 text-sm text-primary hover:underline hover:underline-offset-4 lg:min-h-8"
+          className="-my-1 inline-flex min-h-11 items-center py-1 text-sm text-primary hover:underline hover:underline-offset-4"
         >
           See all the ways to earn
         </Link>
@@ -291,14 +291,14 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                 <th scope="col" className="py-2 text-left font-normal">{who === "pieces" ? "Piece" : "Member"}</th>
                 {board.cols.map((c) => (
                   <th key={c.key} scope="col" className="py-2 text-right font-normal">
-                    <Link href={sortHref(c.key)} className="inline-flex min-h-11 min-w-11 items-center justify-end gap-1 hover:text-foreground lg:min-h-8">
+                    <Link href={sortHref(c.key)} className="inline-flex min-h-11 min-w-11 items-center justify-end gap-1 hover:text-foreground">
                       {c.label}
                       {arrow(c.key)}
                     </Link>
                   </th>
                 ))}
                 <th scope="col" className="py-2 text-right font-normal">
-                  <Link href={sortHref()} className="inline-flex min-h-11 min-w-11 items-center justify-end gap-1 hover:text-foreground lg:min-h-8">
+                  <Link href={sortHref()} className="inline-flex min-h-11 min-w-11 items-center justify-end gap-1 hover:text-foreground">
                     {board.unit === "earned" ? "Earned" : board.unit === "score" ? "Score" : board.unit[0].toUpperCase() + board.unit.slice(1)}
                     {arrow()}
                   </Link>

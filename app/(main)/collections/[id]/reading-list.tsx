@@ -68,7 +68,7 @@ export function ReadingList({ collectionId, items }: { collectionId: string; ite
               aria-label={`Mark “${p.title}” as read`}
              
               className={cn(
-                "grid size-11 shrink-0 place-items-center rounded-full border transition-colors lg:size-9",
+                "grid size-11 shrink-0 place-items-center rounded-full border transition-colors",
                 done[p.id] ? "border-primary bg-primary text-primary-foreground" : "border-border text-transparent hover:text-muted-foreground"
               )}
             >

@@ -113,7 +113,7 @@ export function HighlightHoverTrash({ viewerId, highlights, onDelete }: Props) {
             onDelete(state.highlightId)
             setState(null)
           }}
-          className="inline-flex size-11 shrink-0 items-center justify-center text-destructive transition-colors hover:text-destructive/70 lg:size-7"
+          className="inline-flex size-11 shrink-0 items-center justify-center text-destructive transition-colors hover:text-destructive/70"
           title="Delete highlight"
           aria-label="Delete highlight"
         >

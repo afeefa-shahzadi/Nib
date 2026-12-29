@@ -135,7 +135,7 @@ function LoginPageContent() {
             <Label htmlFor="password">Password</Label>
             <Link
               href="/forgot-password"
-              className="-my-2 inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground lg:min-h-8"
+              className="-my-2 inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground"
             >
               Forgot password?
             </Link>
