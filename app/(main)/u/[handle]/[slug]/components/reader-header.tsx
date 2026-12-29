@@ -80,7 +80,7 @@ export function ReaderHeader({
             </span>
           </Link>
           {!isAuthor && (
-            <FollowButton authorId={piece.author_id} authorHandle={author.handle} size="sm" className="ml-auto" />
+            <FollowButton authorId={piece.author_id} authorHandle={author.handle} size="sm" className="ml-auto min-h-11" />
           )}
         </div>
       )}

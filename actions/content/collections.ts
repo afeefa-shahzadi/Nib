@@ -159,6 +159,15 @@ export async function savePiece(args: { data?: any } = {}) {
   })
 }
 
+// One-tap save: into the reader's own Saved list, created on first use.
+export async function saveToSaved(args: { data?: any } = {}) {
+  const content_object_id = args?.data?.content_object_id as string
+  if (!content_object_id) throw new Error("Missing piece")
+  const { id } = await ensurePersonalCollection()
+  await savePiece({ data: { content_object_id, collection_id: id } })
+  return { collection_id: id }
+}
+
 export async function unsavePiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()

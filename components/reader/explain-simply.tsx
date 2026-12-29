@@ -72,6 +72,7 @@ export function ExplainSimply({ authed, blocks, articleRef }: Props) {
         <Button
           variant="outline"
           size="sm"
+          className="min-h-11"
           onClick={open ? () => setOpen(false) : explain}
         >
           <Sparkles /> {open ? "Hide" : "Explain simply"}

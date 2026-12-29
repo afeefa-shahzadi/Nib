@@ -77,3 +77,24 @@ test("savePiece into someone else's collection writes nothing", async () => {
     "the saves row (later trusted by unsave) must not be written before the curator check"
   )
 })
+
+test("saveToSaved saves into the caller's own Saved list", async () => {
+  currentFake = makeFakeClient((ctx) => {
+    if (ctx.table === "collections" && ctx.op === "select") {
+      if (ctx.filters.some(([c]) => c === "is_personal")) return { data: { id: "my-saved" } }
+      return { data: { curator_id: "u1" } }
+    }
+    if (ctx.table === "content_objects")
+      return { data: { id: "p1", status: "published", visibility: "public", author_id: "a1" } }
+    return { data: null, error: null }
+  })
+  const r = await col.saveToSaved({ data: { content_object_id: "p1" } })
+  assert.equal(r.collection_id, "my-saved")
+  const ins = currentFake.calls.find((c) => c.table === "saves" && c.op === "insert")
+  assert.equal((ins as any)?.rows?.collection_id, "my-saved")
+})
+
+test("saveToSaved needs a signed-in reader", async () => {
+  currentFake = makeFakeClient(() => ({ data: null }), null)
+  await assert.rejects(col.saveToSaved({ data: { content_object_id: "p1" } }), /Unauthorized/)
+})
