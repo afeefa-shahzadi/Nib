@@ -253,6 +253,9 @@ export async function createOrgSubscription(args: { data?: any } = {}) {
     data: { org_id: string; seats: number; currency: CurrencyCode }
     context: ActionContext
   }) => {
+    // Seats become organizations.seats on activation and set the charge.
+    if (!Number.isInteger(data.seats) || data.seats < 1 || data.seats > 10000)
+      throw new Error("Choose between 1 and 10,000 seats.")
     const { data: m } = await supabaseAdmin
       .from("org_members")
       .select("role")
