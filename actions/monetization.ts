@@ -35,4 +35,6 @@ export {
   listPublicCollections,
   getCollection,
   myCollections,
+  updateCollection,
+  deleteCollection,
 } from "./monetization/collections"
