@@ -72,7 +72,7 @@ export function RetrievalAssistant({
   return (
     <div className="flex h-full flex-col">
       <div className="hairline-b flex items-center justify-between px-3 py-2">
-        <div className="flex items-center gap-2 text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <BookOpen className="size-3.5" /> Archive
         </div>
         {onClose && (
@@ -93,11 +93,11 @@ export function RetrievalAssistant({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search prior blocks…"
-            className="h-8 pl-7 text-sm"
+            className="min-h-11 pl-7 text-sm"
             autoFocus
           />
         </div>
-        <p className="mt-2 text-[10px] leading-snug text-muted-foreground">
+        <p className="mt-2 text-xs leading-snug text-muted-foreground">
           Search your own drafts and published pieces. Insert any block as a
           citation or pulled quote.
         </p>
@@ -126,10 +126,10 @@ export function RetrievalAssistant({
             className="rounded-md border border-border p-2 transition-colors hover:bg-accent/30"
           >
             <div className="mb-1 flex items-center justify-between gap-2">
-              <span className="truncate text-[10px] tracking-wider text-muted-foreground uppercase">
+              <span className="truncate text-xs text-muted-foreground">
                 {h.piece_title}
               </span>
-              <span className="shrink-0 text-[9px] tracking-wider text-muted-foreground uppercase">
+              <span className="shrink-0 text-xs text-muted-foreground">
                 {h.piece_status} · {h.type}
               </span>
             </div>
@@ -140,7 +140,7 @@ export function RetrievalAssistant({
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-7 px-2 text-[11px]"
+                className="min-h-11 px-2 text-xs"
                 onClick={() => insertAsCitation(h)}
                 title="Insert as a citation block linking to the source piece"
               >
@@ -150,7 +150,7 @@ export function RetrievalAssistant({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-7 px-2 text-[11px]"
+                  className="min-h-11 px-2 text-xs"
                   onClick={() => insertAsQuote(h)}
                   title="Insert as a pulled-quote block"
                 >

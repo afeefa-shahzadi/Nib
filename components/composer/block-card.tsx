@@ -11,6 +11,7 @@ import {
   Quote as QuoteIcon,
   Wand2,
   EyeOff,
+  MoreHorizontal,
 } from "lucide-react"
 import { useState, memo, useEffect, useMemo } from "react"
 import { RichBlockEditor } from "./rich-block-editor"
@@ -44,6 +45,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -248,6 +251,17 @@ export const BlockCard = memo(function BlockCard({
   }
 
 
+  const modeLabel = localMode.charAt(0).toUpperCase() + localMode.slice(1)
+  const modeDots = MODES.map((m) => (
+    <span
+      key={m}
+      title={m}
+      className={`size-2 rounded-full ${
+        block.modeVisibility[m] ? "bg-primary" : "bg-border"
+      }`}
+    />
+  ))
+
   return (
     <div
       data-block-uid={block.uid}
@@ -269,42 +283,47 @@ export const BlockCard = memo(function BlockCard({
       )}
 
       {/* Left rail: handle + plus */}
-      <div className="absolute top-1 -left-10 hidden flex-col gap-0.5 opacity-70 group-hover:flex">
+      <div className="absolute top-1 -left-12 hidden flex-col gap-0.5 opacity-70 group-hover:flex">
         <button
+          type="button"
           draggable
           onDragStart={onDragStart}
           onDragEnd={onDragEnd}
           title="Drag to reorder"
-          className="inline-flex size-6 cursor-grab items-center justify-center rounded hover:bg-accent active:cursor-grabbing"
+          aria-label="Drag to reorder"
+          className="inline-flex size-11 cursor-grab items-center justify-center rounded-md hover:bg-accent active:cursor-grabbing"
         >
-          <GripVertical className="size-3.5" />
+          <GripVertical className="size-4" />
         </button>
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation()
             onAddBelow()
           }}
           title="Add block below"
-          className="inline-flex size-6 items-center justify-center rounded hover:bg-accent"
+          aria-label="Add block below"
+          className="inline-flex size-11 items-center justify-center rounded-md hover:bg-accent"
         >
-          <Plus className="size-3.5" />
+          <Plus className="size-4" />
         </button>
       </div>
 
-      {/* Header chip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2 text-[11px] text-muted-foreground">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+      {/* Header toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-1 px-2 pt-1 text-xs text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                className="-m-1 flex items-center gap-1.5 rounded p-1 transition-colors hover:bg-accent/50"
+                type="button"
+                className="flex min-h-11 items-center gap-2 rounded-md px-2 transition-colors hover:bg-accent/50"
                 title="Change block type"
               >
-                <span className="inline-flex size-4 items-center justify-center rounded bg-muted text-[10px]">
+                <span className="inline-flex size-5 items-center justify-center rounded bg-muted text-xs">
                   {meta.icon}
                 </span>
                 {meta.label}
-                <ChevronDown className="size-3" />
+                <ChevronDown className="size-4" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -318,9 +337,9 @@ export const BlockCard = memo(function BlockCard({
                     e.stopPropagation()
                     onUpdate({ kind: k as BlockKind })
                   }}
-                  className="flex items-center gap-2 text-xs"
+                  className="flex min-h-11 items-center gap-2 text-sm"
                 >
-                  <span className="inline-flex size-4 items-center justify-center rounded bg-muted text-[10px]">
+                  <span className="inline-flex size-5 items-center justify-center rounded bg-muted text-xs">
                     {m.icon}
                   </span>
                   {m.label}
@@ -330,99 +349,86 @@ export const BlockCard = memo(function BlockCard({
           </DropdownMenu>
 
           {block.semanticRole && block.semanticRole !== block.kind && (
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px]">
+            <span className="rounded bg-muted px-2 py-0.5 text-xs">
               {block.semanticRole}
             </span>
           )}
           {block.monetizationEligible && (
-            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
-              gated
+            <span className="rounded bg-primary/10 px-2 py-0.5 text-xs text-primary">
+              Gated
             </span>
           )}
 
           <button
+            type="button"
+            aria-pressed={isLocalPreview}
             onClick={(e) => {
               e.stopPropagation()
               setIsLocalPreview(!isLocalPreview)
             }}
-            className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${isLocalPreview ? "bg-primary/20 text-primary hover:bg-primary/30" : "bg-transparent text-muted-foreground hover:bg-accent/50"}`}
+            className={`hidden min-h-11 rounded-md px-3 text-xs font-medium transition-colors sm:inline-flex sm:items-center ${isLocalPreview ? "bg-primary/20 text-primary hover:bg-primary/30" : "bg-transparent text-muted-foreground hover:bg-accent/50"}`}
           >
             {isLocalPreview ? "Edit" : "Preview"}
           </button>
 
           <button
+            type="button"
+            aria-pressed={!!block.isNsfw}
             onClick={(e) => {
               e.stopPropagation()
               onUpdate({ isNsfw: !block.isNsfw })
             }}
-            className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${block.isNsfw ? "bg-destructive/20 text-destructive hover:bg-destructive/30" : "bg-transparent text-muted-foreground hover:bg-accent/50"}`}
+            className={`hidden min-h-11 rounded-md px-3 text-xs font-medium transition-colors sm:inline-flex sm:items-center ${block.isNsfw ? "bg-destructive/20 text-destructive hover:bg-destructive/30" : "bg-transparent text-muted-foreground hover:bg-accent/50"}`}
             title="Mark as explicit (18+ only)"
           >
             {block.isNsfw ? "18+" : "NSFW"}
           </button>
-          {/* Mobile mode dots (after NSFW) */}
-          <span
-            className="mode-chrome mr-1 flex sm:hidden items-center gap-0.5"
-            title="Mode visibility"
-          >
-            {MODES.map((m) => (
-              <span
-                key={m}
-                title={m}
-                className={`size-1.5 rounded-full ${
-                  block.modeVisibility[m] ? "bg-primary" : "bg-border"
-                }`}
-              />
-            ))}
-          </span>
         </div>
-        <div className="flex shrink-0 items-center gap-1 ml-auto">
-          {/* Desktop mode dots */}
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {/* Mode visibility dots (sm+) */}
           <span
-            className="mode-chrome mr-1 hidden sm:flex items-center gap-0.5"
+            className="mode-chrome mr-1 hidden items-center gap-1 sm:flex"
             title="Mode visibility"
           >
-            {MODES.map((m) => (
-              <span
-                key={m}
-                title={m}
-                className={`size-1.5 rounded-full ${
-                  block.modeVisibility[m] ? "bg-primary" : "bg-border"
-                }`}
-              />
-            ))}
+            {modeDots}
           </span>
 
-          <div className="mode-chrome flex items-center bg-muted/30 rounded border border-border/50">
-            <button 
+          <div className="mode-chrome hidden items-center rounded-md border border-border/50 bg-muted/30 sm:flex">
+            <button
+              type="button"
               onClick={(e) => { e.stopPropagation(); switchMode(-1); }}
-              className="p-1 hover:bg-accent rounded-l text-muted-foreground hover:text-foreground transition-colors"
+              className="inline-flex size-11 items-center justify-center rounded-l-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               title="Previous mode variant"
+              aria-label="Previous mode variant"
             >
-              <ChevronLeft className="size-3" />
+              <ChevronLeft className="size-4" />
             </button>
-            <span className="text-[10px] uppercase font-medium w-15 text-center tracking-wider text-muted-foreground select-none" title="Currently editing variant">
-              {localMode}
+            <span className="w-18 text-center text-xs font-medium text-muted-foreground select-none" title="Currently editing variant">
+              {modeLabel}
             </span>
-            <button 
+            <button
+              type="button"
               onClick={(e) => { e.stopPropagation(); switchMode(1); }}
-              className="p-1 hover:bg-accent rounded-r text-muted-foreground hover:text-foreground transition-colors"
+              className="inline-flex size-11 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               title="Next mode variant"
+              aria-label="Next mode variant"
             >
-              <ChevronRight className="size-3" />
+              <ChevronRight className="size-4" />
             </button>
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                className="mode-chrome inline-flex size-5 items-center justify-center rounded text-primary hover:bg-primary/10"
-                title="Generate AI Variant"
+                type="button"
+                className="mode-chrome inline-flex size-11 items-center justify-center rounded-md text-primary hover:bg-primary/10"
+                title="Generate AI variant"
+                aria-label="Generate AI variant"
                 onClick={(e) => e.stopPropagation()}
               >
-                <Wand2 className="size-3" />
+                <Wand2 className="size-4" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-32">
+            <DropdownMenuContent align="end" className="w-40">
               {MODES.filter((m) => m !== "standard").map((m) => (
                 <DropdownMenuItem
                   key={m}
@@ -430,44 +436,117 @@ export const BlockCard = memo(function BlockCard({
                     e.stopPropagation()
                     onGenerateVariant?.(m)
                   }}
-                  className="text-xs"
+                  className="min-h-11 text-sm"
                 >
-                  {m.charAt(0).toUpperCase() + m.slice(1)} Mode
+                  {m.charAt(0).toUpperCase() + m.slice(1)} mode
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
 
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation()
               onMove(-1)
             }}
-            className="inline-flex size-5 items-center justify-center rounded hover:bg-accent"
+            className="hidden size-11 items-center justify-center rounded-md hover:bg-accent sm:inline-flex"
             title="Move up"
+            aria-label="Move up"
           >
-            <ChevronUp className="size-3" />
+            <ChevronUp className="size-4" />
           </button>
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation()
               onMove(1)
             }}
-            className="inline-flex size-5 items-center justify-center rounded hover:bg-accent"
+            className="hidden size-11 items-center justify-center rounded-md hover:bg-accent sm:inline-flex"
             title="Move down"
+            aria-label="Move down"
           >
-            <ChevronDown className="size-3" />
+            <ChevronDown className="size-4" />
           </button>
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation()
               onRemove()
             }}
-            className="inline-flex size-5 items-center justify-center rounded hover:bg-destructive/10 hover:text-destructive"
+            className="hidden size-11 items-center justify-center rounded-md hover:bg-destructive/10 hover:text-destructive sm:inline-flex"
             title="Delete"
+            aria-label="Delete block"
           >
-            <Trash2 className="size-3" />
+            <Trash2 className="size-4" />
           </button>
+
+          {/* Mobile: everything else in one menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex size-11 items-center justify-center rounded-md hover:bg-accent sm:hidden"
+                aria-label="More block actions"
+                title="More block actions"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <MoreHorizontal className="size-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56" onClick={(e) => e.stopPropagation()}>
+              <DropdownMenuCheckboxItem
+                checked={isLocalPreview}
+                onCheckedChange={() => setIsLocalPreview(!isLocalPreview)}
+                className="min-h-11 text-sm"
+              >
+                Preview
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={!!block.isNsfw}
+                onCheckedChange={() => onUpdate({ isNsfw: !block.isNsfw })}
+                className="min-h-11 text-sm"
+              >
+                NSFW (18+ only)
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuSeparator />
+              <div className="mode-chrome flex min-h-11 items-center justify-between gap-2 px-2 text-sm text-muted-foreground">
+                Visible in
+                <span className="flex items-center gap-1" title="Mode visibility">{modeDots}</span>
+              </div>
+              <div className="mode-chrome flex items-center justify-between px-1">
+                <DropdownMenuItem
+                  onSelect={(e) => { e.preventDefault(); switchMode(-1) }}
+                  className="size-11 justify-center"
+                  aria-label="Previous mode variant"
+                >
+                  <ChevronLeft className="size-4" />
+                </DropdownMenuItem>
+                <span className="text-sm font-medium" title="Currently editing variant">{modeLabel}</span>
+                <DropdownMenuItem
+                  onSelect={(e) => { e.preventDefault(); switchMode(1) }}
+                  className="size-11 justify-center"
+                  aria-label="Next mode variant"
+                >
+                  <ChevronRight className="size-4" />
+                </DropdownMenuItem>
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => onMove(-1)} className="min-h-11 gap-2 text-sm">
+                <ChevronUp className="size-4" /> Move up
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onMove(1)} className="min-h-11 gap-2 text-sm">
+                <ChevronDown className="size-4" /> Move down
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => onRemove()}
+                className="min-h-11 gap-2 text-sm text-destructive focus:bg-destructive/10 focus:text-destructive"
+              >
+                <Trash2 className="size-4" /> Delete block
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -482,8 +561,8 @@ export const BlockCard = memo(function BlockCard({
             <div className="mt-4 flex flex-col gap-4">
               {["paragraph", "code", "heading", "quote"].includes(block.kind) ? (
                 <div className="rounded border border-primary/20 bg-background/50 p-3 shadow-inner">
-                  <p className="mb-2 text-[10px] tracking-widest text-primary uppercase">
-                    AI Variant Diff ({diffMode})
+                  <p className="mb-2 text-xs font-medium text-primary">
+                    AI variant diff ({diffMode})
                   </p>
                   <DiffViewer
                     originalText={block.content.text || ""}
@@ -494,7 +573,7 @@ export const BlockCard = memo(function BlockCard({
               ) : (
                 <>
                   <div className="rounded border border-border bg-muted/20 p-3 opacity-60">
-                    <p className="mb-2 text-[10px] tracking-widest text-muted-foreground uppercase">
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">
                       Original
                     </p>
                     <div className="pointer-events-none">
@@ -502,8 +581,8 @@ export const BlockCard = memo(function BlockCard({
                     </div>
                   </div>
                   <div className="rounded border border-primary/30 bg-primary/5 p-3">
-                    <p className="mb-2 text-[10px] tracking-widest text-primary uppercase">
-                      AI Variant ({diffMode})
+                    <p className="mb-2 text-xs font-medium text-primary">
+                      AI variant ({diffMode})
                     </p>
                     <div className="pointer-events-none">
                       <BlockView 
@@ -517,14 +596,14 @@ export const BlockCard = memo(function BlockCard({
                 </>
               )}
             </div>
-            <div className="flex items-center justify-end gap-2">
-              <Button size="sm" variant="ghost" onClick={onDiscardDiff}>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button size="sm" className="min-h-11" variant="ghost" onClick={onDiscardDiff}>
                 Dismiss
               </Button>
-              <Button size="sm" variant="outline" onClick={() => onGenerateVariant?.(diffMode)}>
-                <Wand2 className="mr-1 size-3" /> Regenerate
+              <Button size="sm" className="min-h-11" variant="outline" onClick={() => onGenerateVariant?.(diffMode)}>
+                <Wand2 className="size-4" /> Regenerate
               </Button>
-              <Button size="sm" onClick={onAcceptDiff}>
+              <Button size="sm" className="min-h-11" onClick={onAcceptDiff}>
                 Apply
               </Button>
             </div>
@@ -540,7 +619,7 @@ export const BlockCard = memo(function BlockCard({
                     e.stopPropagation()
                     handleUpdateContent({ level: lvl })
                   }}
-                  className={`px-2 py-1 text-[11px] font-medium ${
+                  className={`min-h-11 min-w-11 px-3 text-xs font-medium ${
                     (Number(activeContent.level) || 2) === lvl
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:bg-accent"
@@ -581,13 +660,13 @@ export const BlockCard = memo(function BlockCard({
         ) : block.kind === "citation" ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                <QuoteIcon className="size-3" /> Citation
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                <QuoteIcon className="size-4" /> Citation
               </span>
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-[11px]"
+                className="min-h-11 text-xs"
                 onClick={(e) => {
                   e.stopPropagation()
                   onCitationPickerOpen?.()
@@ -602,7 +681,7 @@ export const BlockCard = memo(function BlockCard({
               <blockquote className="border-l-2 border-border pl-3 text-sm italic">
                 {activeContent.quote && <p>“{activeContent.quote}”</p>}
                 {(activeContent.source || activeContent.url) && (
-                  <footer className="mt-1 text-[11px] text-muted-foreground not-italic">
+                  <footer className="mt-1 text-xs text-muted-foreground not-italic">
                     {/* source is stored as "" when blank (?? won't fall back),
                         and new URL() throws on legacy/AI-written junk — both took
                         down the canvas. Use || and a guarded parse. */}
@@ -721,7 +800,7 @@ export const BlockCard = memo(function BlockCard({
       </div>
 
       {/* Number ribbon */}
-      <span className="absolute top-3 -left-6 text-[10px] text-muted-foreground tabular-nums select-none">
+      <span className="absolute top-3 -left-6 text-xs group-hover:hidden text-muted-foreground tabular-nums select-none">
         {String(index + 1).padStart(2, "0")}
       </span>
     </div>

@@ -172,7 +172,7 @@ function FlowchartEditor({
     <div className="flex h-100 w-full overflow-hidden rounded-md border border-border bg-background">
       {/* Sidebar for Drag & Drop */}
       <div className="hidden w-40 flex-col gap-3 border-r border-border bg-muted/20 p-4 md:flex">
-        <div className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+        <div className="mb-2 text-xs font-semibold text-muted-foreground">
           Toolbox
         </div>
         <div
@@ -203,7 +203,7 @@ function FlowchartEditor({
           <div className="h-8 w-full rounded border border-border bg-card opacity-80" />
           Secondary Node
         </div>
-        <p className="mt-auto text-[10px] leading-relaxed text-muted-foreground">
+        <p className="mt-auto text-xs leading-relaxed text-muted-foreground">
           Drag nodes onto the canvas to add them. Connect handles to link nodes.
         </p>
       </div>
@@ -238,13 +238,13 @@ function FlowchartEditor({
           {/* Mobile Toolbar (Visible only on small screens) */}
           <Panel position="top-right" className="md:hidden">
             <div className="flex flex-col gap-2 rounded border border-border bg-background p-2 shadow-md">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase">
+              <span className="text-xs font-bold text-muted-foreground">
                 Add Node
               </span>
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-xs"
+                className="min-h-11 text-xs"
                 onClick={() => addNodeAtCenter("sitemap")}
               >
                 + Add Node

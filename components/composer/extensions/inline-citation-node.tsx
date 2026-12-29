@@ -67,7 +67,7 @@ export const InlineCitationNode = Node.create<InlineCitationOptions>({
           "data-citation": "true",
           "data-label": label,
           "data-url": url,
-          class: "inline-flex items-center justify-center rounded-sm bg-primary/10 px-[3px] py-[1px] align-super text-[10px] font-semibold text-primary no-underline transition-colors hover:bg-primary/20 cursor-pointer not-italic",
+          class: "inline-flex items-center justify-center rounded-sm bg-primary/10 px-[3px] py-[1px] align-super text-xs font-semibold text-primary no-underline transition-colors hover:bg-primary/20 cursor-pointer not-italic",
         },
         HTMLAttributes
       ),
@@ -180,12 +180,12 @@ function InlineCitationComponent(props: {
             href={url || "#"}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center rounded-sm bg-primary/10 px-0.75 py-px align-super text-[10px] font-semibold text-primary no-underline transition-colors hover:bg-primary/20"
+            className="inline-flex items-center justify-center rounded-sm bg-primary/10 px-0.75 py-px align-super text-xs font-semibold text-primary no-underline transition-colors hover:bg-primary/20"
           >
             {displayLabel}
           </Link>
         </HoverCardTrigger>
-        <HoverCardContent side="top" className="w-80">
+        <HoverCardContent side="top" className="w-[min(20rem,calc(100vw-2rem))]">
           <LinkPreview url={url || "#"} displayLabel={displayLabel} />
         </HoverCardContent>
       </HoverCard>

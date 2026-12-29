@@ -69,7 +69,7 @@ export function CitationPickerPopover({
       <PopoverTrigger asChild>
         {children}
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-3 shadow-xl" side="bottom" align="center" sideOffset={8}>
+      <PopoverContent className="w-[min(20rem,calc(100vw-2rem))] p-3 shadow-xl" side="bottom" align="center" sideOffset={8}>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="citation-url" className="text-xs font-semibold">
@@ -87,7 +87,7 @@ export function CitationPickerPopover({
                 if (e.key === "Enter") submit()
               }}
               placeholder="https://example.com/source"
-              className="h-8 text-sm"
+              className="min-h-11 text-sm"
             />
           </div>
           {error && <p className="text-xs text-destructive">{error}</p>}
@@ -96,17 +96,17 @@ export function CitationPickerPopover({
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-destructive h-7 px-2 text-xs"
+                className="text-destructive min-h-11 px-2 text-xs"
                 onClick={onRemove}
               >
                 Remove
               </Button>
             ) : <div />}
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onClose}>
+              <Button variant="ghost" size="sm" className="min-h-11 px-2 text-xs" onClick={onClose}>
                 Cancel
               </Button>
-              <Button size="sm" className="h-7 px-3 text-xs" onClick={submit}>
+              <Button size="sm" className="min-h-11 px-3 text-xs" onClick={submit}>
                 {initialUrl ? "Update" : "Insert"}
               </Button>
             </div>

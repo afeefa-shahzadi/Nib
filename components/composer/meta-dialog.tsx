@@ -147,7 +147,7 @@ export function MetaDialog({
 
   const handleSaveSponsorship = async () => {
     if (!sponsorName) {
-      toast.error("Sponsor Name is required")
+      toast.error("Sponsor name is required")
       return
     }
     setIsSavingSponsor(true)
@@ -207,7 +207,7 @@ export function MetaDialog({
 
           <TabsContent value="meta" className="flex-1 min-h-0 overflow-y-auto w-full p-2 mt-4 space-y-4">
             <div>
-              <p className="mb-1 text-[10px] tracking-wider text-muted-foreground uppercase">
+              <p className="mb-1 text-xs text-muted-foreground">
                 Summary
               </p>
               <Textarea
@@ -220,7 +220,7 @@ export function MetaDialog({
               <p className="mt-1 text-right text-xs text-muted-foreground">{summary.length}/160</p>
             </div>
             <div>
-              <p className="mb-1 text-[10px] tracking-wider text-muted-foreground uppercase">
+              <p className="mb-1 text-xs text-muted-foreground">
                 Canonical thesis
               </p>
               <Textarea
@@ -231,7 +231,7 @@ export function MetaDialog({
               />
             </div>
             <div>
-              <p className="mb-1 text-[10px] tracking-wider text-muted-foreground uppercase">
+              <p className="mb-1 text-xs text-muted-foreground">
                 Tags
               </p>
               <Input
@@ -242,7 +242,7 @@ export function MetaDialog({
             </div>
 
             <div className="hairline-t space-y-4 pt-4">
-              <p className="text-[10px] tracking-wider text-muted-foreground uppercase">
+              <p className="text-xs text-muted-foreground">
                 Monetization
               </p>
               <div className="flex items-center justify-between">
@@ -355,7 +355,7 @@ export function MetaDialog({
               </div>
               <div className="flex items-center justify-between mt-4">
                 <div>
-                  <Label htmlFor="inline-comments">Allow Inline Comments</Label>
+                  <Label htmlFor="inline-comments">Allow inline comments</Label>
                   <p className="text-xs text-muted-foreground">
                     Readers can select text and start public comment threads.
                   </p>
@@ -372,7 +372,7 @@ export function MetaDialog({
           <TabsContent value="sponsors" className="flex-1 min-h-0 overflow-y-auto w-full p-2 mt-4 space-y-6">
             {sponsorsList.length > 0 && (
               <div className="space-y-3">
-                <h4 className="text-sm font-medium">Active Sponsors</h4>
+                <h4 className="text-sm font-medium">Active sponsors</h4>
                 <div className="grid gap-3">
                   {sponsorsList.map(s => (
                     <div key={s.id} className="flex items-center justify-between p-3 border rounded-xl bg-muted/10">
@@ -392,7 +392,7 @@ export function MetaDialog({
                       <Button 
                         size="icon" 
                         variant="ghost" 
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        className="size-11 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => handleRemoveSponsorship(s.id)}
                         disabled={isRemovingSponsor === s.id}
                       >
@@ -405,9 +405,9 @@ export function MetaDialog({
             )}
 
             <div className="rounded-xl border border-border p-4 space-y-4 bg-muted/20">
-              <h4 className="text-sm font-medium">Add New Sponsor</h4>
+              <h4 className="text-sm font-medium">Add new sponsor</h4>
               <div className="grid gap-2">
-                <Label>Sponsor Name *</Label>
+                <Label>Sponsor name *</Label>
                 <Input
                   value={sponsorName}
                   onChange={e => setSponsorName(e.target.value)}
@@ -425,7 +425,7 @@ export function MetaDialog({
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label>Disclosure Text</Label>
+                  <Label>Disclosure text</Label>
                   <Input
                     value={disclosureText}
                     onChange={e => setDisclosureText(e.target.value)}
@@ -434,7 +434,7 @@ export function MetaDialog({
                 </div>
               </div>
               <div className="grid gap-2">
-                <Label>Sponsor Logo</Label>
+                <Label>Sponsor logo</Label>
                 {sponsorLogoUrl ? (
                   <div className="relative group w-fit">
                     <Image
@@ -452,7 +452,7 @@ export function MetaDialog({
                     <Button
                       size="icon"
                       variant="destructive"
-                      className="absolute -top-2 -right-2 size-6 opacity-0 transition-opacity group-hover:opacity-100"
+                      className="absolute -top-2 -right-2 size-11"
                       onClick={() => setSponsorLogoUrl("")}
                     >
                       <X className="size-3" />
@@ -476,7 +476,7 @@ export function MetaDialog({
                 className="w-full mt-2"
               >
                 {isSavingSponsor ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Plus className="mr-2 size-4" />}
-                {isSavingSponsor ? "Adding..." : "Add Sponsor"}
+                {isSavingSponsor ? "Adding..." : "Add sponsor"}
               </Button>
             </div>
           </TabsContent>

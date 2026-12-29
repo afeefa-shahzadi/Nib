@@ -32,3 +32,14 @@ export function createSaveQueue() {
     },
   }
 }
+
+export type SaveStatus = { label: string; tone: "busy" | "ok" | "warn" | "error" }
+
+/** What the header says about saving. Never claims a save that didn't reach the server. */
+export function saveStatus(s: { saving: boolean; offline: boolean; failed: boolean; savedAgo: string }): SaveStatus {
+  if (s.saving) return { label: "Saving…", tone: "busy" }
+  if (s.offline) return { label: "Offline · changes kept here until you reconnect", tone: "warn" }
+  if (s.failed) return { label: "Couldn't save", tone: "error" }
+  if (s.savedAgo === "—") return { label: "No changes yet", tone: "ok" }
+  return { label: `Saved · ${s.savedAgo}`, tone: "ok" }
+}

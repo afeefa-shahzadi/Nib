@@ -83,12 +83,12 @@ export function ChartBlockEditor({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
         <Select
           value={chartType}
           onValueChange={(v) => onChange({ chartType: v as typeof chartType })}
         >
-          <SelectTrigger aria-label="Chart type" className="h-7 w-28 rounded border border-input bg-background px-2 text-xs">
+          <SelectTrigger aria-label="Chart type" className="min-h-11 w-full sm:w-28 rounded border border-input bg-background px-2 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -105,12 +105,12 @@ export function ChartBlockEditor({
           value={caption ?? ""}
           onChange={(e) => onChange({ caption: e.target.value })}
           placeholder="Caption (optional)"
-          className="h-7 flex-1 text-xs"
+          className="min-h-11 flex-1 text-xs"
         />
       </div>
 
       <div>
-        <p className="mb-1 text-[10px] tracking-wider text-muted-foreground uppercase">
+        <p className="mb-1 text-xs text-muted-foreground">
           Labels
         </p>
         <div className="flex flex-wrap gap-1.5">
@@ -119,12 +119,12 @@ export function ChartBlockEditor({
               <Input
                 value={lab}
                 onChange={(e) => setLabel(i, e.target.value)}
-                className="h-7 w-20 text-xs"
+                className="min-h-11 w-20 text-xs"
               />
               <button
                 type="button"
                 onClick={() => removeLabel(i)}
-                className="inline-flex size-6 items-center justify-center text-muted-foreground hover:text-destructive"
+                className="inline-flex size-11 items-center justify-center text-muted-foreground hover:text-destructive"
               >
                 <Trash2 className="size-3" />
               </button>
@@ -134,7 +134,7 @@ export function ChartBlockEditor({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 text-xs"
+            className="min-h-11 text-xs"
             onClick={addLabel}
           >
             <Plus className="mr-1 size-3" /> Label
@@ -144,14 +144,14 @@ export function ChartBlockEditor({
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="text-[10px] tracking-wider text-muted-foreground uppercase">
+          <p className="text-xs text-muted-foreground">
             Series
           </p>
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 text-xs"
+            className="min-h-11 text-xs"
             onClick={addSeries}
           >
             <Plus className="mr-1 size-3" /> Series
@@ -163,12 +163,12 @@ export function ChartBlockEditor({
               <Input
                 value={s.label}
                 onChange={(e) => setSeriesLabel(si, e.target.value)}
-                className="h-7 flex-1 text-xs"
+                className="min-h-11 flex-1 text-xs"
               />
               <button
                 type="button"
                 onClick={() => removeSeries(si)}
-                className="inline-flex size-6 items-center justify-center text-muted-foreground hover:text-destructive"
+                className="inline-flex size-11 items-center justify-center text-muted-foreground hover:text-destructive"
               >
                 <Trash2 className="size-3" />
               </button>
@@ -180,7 +180,7 @@ export function ChartBlockEditor({
                   type="number"
                   value={s.data[di] ?? 0}
                   onChange={(e) => setValue(si, di, e.target.value)}
-                  className="h-7 w-16 font-mono text-xs"
+                  className="min-h-11 w-16 font-mono text-xs"
                 />
               ))}
             </div>

@@ -53,7 +53,7 @@ export function ExerciseBlockEditor({ block, onUpdateContent }: Props) {
           value={type}
           onValueChange={(val) => onUpdateContent({ exerciseType: val as typeof type })}
         >
-          <SelectTrigger aria-label="Exercise type" className="h-8 w-48 text-sm">
+          <SelectTrigger aria-label="Exercise type" className="min-h-11 w-full sm:w-48 text-sm">
             <SelectValue placeholder="Exercise Type" />
           </SelectTrigger>
           <SelectContent>
@@ -92,7 +92,7 @@ export function ExerciseBlockEditor({ block, onUpdateContent }: Props) {
         type === "multi_select" ||
         type === "poll") && (
         <div className="space-y-2 rounded-md border border-border bg-muted/10 p-3">
-          <p className="mb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+          <p className="mb-2 text-xs font-medium text-muted-foreground">
             Options
           </p>
           {options.map((opt, i) => (
@@ -126,12 +126,12 @@ export function ExerciseBlockEditor({ block, onUpdateContent }: Props) {
                   handleUpdateOption(i, { text: e.target.value })
                 }
                 placeholder="Option text..."
-                className="h-8 text-sm"
+                className="min-h-11 text-sm"
               />
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-8 w-8 hover:bg-destructive/10 hover:text-destructive"
+                className="size-11 hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => handleRemoveOption(i)}
               >
                 <Trash2 className="size-4" />
@@ -141,7 +141,7 @@ export function ExerciseBlockEditor({ block, onUpdateContent }: Props) {
           <Button
             size="sm"
             variant="outline"
-            className="mt-2 h-7 text-xs"
+            className="mt-2 min-h-11 text-xs"
             onClick={handleAddOption}
           >
             <Plus className="mr-1 size-3" /> Add Option
@@ -151,7 +151,7 @@ export function ExerciseBlockEditor({ block, onUpdateContent }: Props) {
 
       {type === "matching" && (
         <div className="space-y-2 rounded-md border border-border bg-muted/10 p-3">
-          <p className="mb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+          <p className="mb-2 text-xs font-medium text-muted-foreground">
             Matching Pairs
           </p>
           {options.map((opt, i) => (
@@ -165,7 +165,7 @@ export function ExerciseBlockEditor({ block, onUpdateContent }: Props) {
                   handleUpdateOption(i, { text: e.target.value })
                 }
                 placeholder="Left side..."
-                className="h-8 text-sm"
+                className="min-h-11 text-sm"
               />
               <span className="text-xs font-medium text-muted-foreground">
                 →
@@ -176,12 +176,12 @@ export function ExerciseBlockEditor({ block, onUpdateContent }: Props) {
                   handleUpdateOption(i, { pairText: e.target.value })
                 }
                 placeholder="Right side..."
-                className="h-8 text-sm"
+                className="min-h-11 text-sm"
               />
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-8 w-8 hover:bg-destructive/10 hover:text-destructive"
+                className="size-11 hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => handleRemoveOption(i)}
               >
                 <Trash2 className="size-4" />
@@ -191,7 +191,7 @@ export function ExerciseBlockEditor({ block, onUpdateContent }: Props) {
           <Button
             size="sm"
             variant="outline"
-            className="mt-2 h-7 text-xs"
+            className="mt-2 min-h-11 text-xs"
             onClick={handleAddOption}
           >
             <Plus className="mr-1 size-3" /> Add Pair

@@ -282,7 +282,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
           {files.map((f, i) => (
             <div
               key={i}
-              className={`group flex items-center gap-1.5 rounded-sm px-2 py-1 text-[11px] cursor-pointer border ${activeTab === i ? "bg-background border-border shadow-sm text-foreground" : "border-transparent text-muted-foreground hover:bg-muted"}`}
+              className={`group flex min-h-11 items-center gap-1.5 rounded-sm px-2 py-1 text-xs cursor-pointer border ${activeTab === i ? "bg-background border-border shadow-sm text-foreground" : "border-transparent text-muted-foreground hover:bg-muted"}`}
               onClick={() => setActiveTab(i)}
             >
               <FileCode2 className="size-3 opacity-60" />
@@ -290,7 +290,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
                 <input 
                   value={f.name}
                   onChange={(e) => updateActiveFile({ name: e.target.value })}
-                  className="bg-transparent focus:outline-none w-16 sm:w-20 text-[11px]"
+                  className="bg-transparent focus:outline-none w-16 sm:w-20 text-xs"
                   placeholder="filename"
                   onClick={(e) => e.stopPropagation()}
                 />
@@ -318,7 +318,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             value={activeFile?.lang || "typescript"}
             onValueChange={(val) => updateActiveFile({ lang: val })}
           >
-            <SelectTrigger aria-label="Language" className="h-6 w-14 sm:w-24 px-1.5 sm:px-3 border bg-transparent text-[11px] shadow-none focus:ring-1 overflow-hidden text-ellipsis whitespace-nowrap">
+            <SelectTrigger aria-label="Language" className="min-h-11 w-14 sm:w-24 px-1.5 sm:px-3 border bg-transparent text-xs shadow-none focus:ring-1 overflow-hidden text-ellipsis whitespace-nowrap">
               <SelectValue placeholder="Language">
                 <span className="sm:hidden">{langShortNames[(activeFile?.lang || "typescript").toLowerCase()] || activeFile?.lang || "TS"}</span>
                 <span className="hidden sm:inline">{langFullNames[(activeFile?.lang || "typescript").toLowerCase()] || activeFile?.lang || "TypeScript"}</span>
@@ -347,7 +347,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             href={CODE_GUIDE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
             title="How code blocks work (opens in a new tab)"
             aria-label="How code blocks work (opens in a new tab)"
           >
@@ -357,7 +357,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
           <Button
             size="icon"
             variant="ghost"
-            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+            className="size-11 text-muted-foreground hover:text-foreground"
             onClick={handleCopy}
             title="Copy Code"
           >
@@ -368,7 +368,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             <Button
               size="sm"
               variant="secondary"
-              className="h-6 px-1.5 sm:px-2 text-[10px]"
+              className="min-h-11 px-1.5 sm:px-2 text-xs"
               onClick={handleRun}
               disabled={isRunning || !activeFile?.content.trim()}
             >
@@ -380,7 +380,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             <Button
               size="sm"
               variant="secondary"
-              className="h-6 px-1.5 sm:px-2 text-[10px]"
+              className="min-h-11 px-1.5 sm:px-2 text-xs"
               onClick={() => setShowPreview((v) => !v)}
             >
               <Eye className="sm:mr-1 size-3" />
@@ -392,7 +392,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
 
       {web && showPreview && <CodePreview files={files} />}
       {web && files.some((f) => /(^|\.)(javascript|js|jsx)$/.test((f.lang || f.name).toLowerCase())) && (
-        <p className="px-3 py-1.5 text-[11px] text-muted-foreground">
+        <p className="px-3 py-1.5 text-xs text-muted-foreground">
           JS in this block runs inside the preview page. To run Node JS, put it in its own block.
         </p>
       )}
@@ -438,13 +438,13 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             <div className="flex items-center gap-4">
               <button
                 onClick={() => setOutputTab("output")}
-                className={`py-1.5 text-[11px] font-semibold tracking-wider uppercase border-b-2 transition-colors ${outputTab === "output" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                className={`min-h-11 py-1.5 text-xs font-semibold border-b-2 transition-colors ${outputTab === "output" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
               >
                 Output
               </button>
               <button
                 onClick={() => setOutputTab("console")}
-                className={`py-1.5 text-[11px] font-semibold tracking-wider uppercase border-b-2 transition-colors ${outputTab === "console" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                className={`min-h-11 py-1.5 text-xs font-semibold border-b-2 transition-colors ${outputTab === "console" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
               >
                 Console
               </button>
@@ -460,7 +460,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
                   <pre className="whitespace-pre-wrap font-mono text-[12px] text-foreground">{output.stdout}</pre>
                 )}
                 {!output.stdout && (
-                  <span className="text-[11px] italic text-muted-foreground">Executed with no output.</span>
+                  <span className="text-xs italic text-muted-foreground">Executed with no output.</span>
                 )}
               </>
             )}
@@ -470,12 +470,12 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
                   <pre className="whitespace-pre-wrap font-mono text-[12px] text-destructive mb-2">{output.stderr}</pre>
                 )}
                 {output.code !== undefined && (
-                  <div className="text-[11px] text-muted-foreground mt-1">
+                  <div className="text-xs text-muted-foreground mt-1">
                     Process exited with code {output.code} {output.signal ? `(signal: ${output.signal})` : ""}
                   </div>
                 )}
                 {!output.stderr && output.code === undefined && (
-                  <span className="text-[11px] italic text-muted-foreground">No console events.</span>
+                  <span className="text-xs italic text-muted-foreground">No console events.</span>
                 )}
               </>
             )}

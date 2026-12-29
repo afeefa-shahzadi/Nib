@@ -89,7 +89,7 @@ export function SlashMenu({ anchor, query, onSelect, onClose }: Props) {
       style={{ top, left }}
       className="no-scrollbar fixed z-50 max-h-80 w-65 overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg"
     >
-      <div className="px-2 py-1 text-[10px] tracking-wider text-muted-foreground uppercase">
+      <div className="px-2 py-1 text-xs text-muted-foreground">
         Insert block {query && <span className="ml-1 font-mono">/{query}</span>}
       </div>
       {items.map((k, i) => (
@@ -97,7 +97,7 @@ export function SlashMenu({ anchor, query, onSelect, onClose }: Props) {
           key={k}
           onMouseEnter={() => setIdx(i)}
           onClick={() => onSelect(k)}
-          className={`flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-sm ${
+          className={`flex min-h-11 w-full items-start gap-2 rounded px-2 py-1.5 text-left text-sm ${
             i === idx
               ? "bg-accent text-accent-foreground"
               : "hover:bg-accent/50"
@@ -108,7 +108,7 @@ export function SlashMenu({ anchor, query, onSelect, onClose }: Props) {
           </span>
           <span className="min-w-0">
             <span className="block font-medium">{KIND_META[k].label}</span>
-            <span className="block text-[11px] text-muted-foreground">
+            <span className="block text-xs text-muted-foreground">
               {KIND_META[k].hint}
             </span>
           </span>

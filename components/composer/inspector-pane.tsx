@@ -75,7 +75,7 @@ export function InspectorPane({
           {MODES.map((m) => (
             <label
               key={m}
-              className="flex items-center justify-between gap-2 rounded px-2 py-1.5 hover:bg-accent/50"
+              className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded px-2 hover:bg-accent/50"
             >
               <span className="text-xs">{MODE_LABEL[m]}</span>
               <Checkbox
@@ -104,7 +104,7 @@ export function InspectorPane({
             onUpdate({ semanticRole: v === "__none__" ? null : v })
           }
         >
-          <SelectTrigger aria-label="Semantic role" className="h-8 w-full rounded border border-border bg-background px-2 text-xs">
+          <SelectTrigger aria-label="Semantic role" className="min-h-11 w-full rounded border border-border bg-background px-2 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -118,7 +118,7 @@ export function InspectorPane({
       </div>
 
       <div>
-        <label className="flex items-center justify-between gap-2 rounded border border-border px-2 py-1.5">
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded border border-border px-2">
           <span className="flex items-center gap-1.5 text-xs">
             <Lock className="size-3" /> Supporters only
           </span>
@@ -131,7 +131,7 @@ export function InspectorPane({
         </label>
       </div>
       <div>
-        <label className="flex items-center justify-between gap-2 rounded border border-border px-2 py-1.5 mt-2">
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded border border-border px-2 mt-2">
           <span className="flex items-center gap-1.5 text-xs text-destructive">
             <Eye className="size-3" /> Flag as NSFW
           </span>
@@ -160,7 +160,7 @@ export function InspectorPane({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-6 text-[10px]"
+                        className="min-h-11 text-xs"
                         onClick={() => onApplyVariant(m)}
                       >
                         Review
@@ -169,7 +169,7 @@ export function InspectorPane({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-6 text-[11px]"
+                      className="min-h-11 text-xs"
                       disabled={aiBusy}
                       onClick={() => onGenerateVariant(m)}
                     >
@@ -178,7 +178,7 @@ export function InspectorPane({
                   </div>
                 </div>
                 {v && (
-                  <p className="mt-1 line-clamp-3 text-[11px] text-muted-foreground">
+                  <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">
                     {v.text}
                   </p>
                 )}

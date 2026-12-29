@@ -308,7 +308,7 @@ export function CanvasArea({
                   }
                 >
                   {activeCoAuthor && (
-                    <div className="absolute -top-3 right-2 z-10 flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">
+                    <div className="absolute -top-3 right-2 z-10 flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
                       {activeCoAuthor.avatar_url && (
                         <Image
                           src={activeCoAuthor.avatar_url}
@@ -398,7 +398,7 @@ export function CanvasArea({
         {/* References List */}
         {citations.length > 0 && (
           <div className="mt-12 border-t border-border pt-8">
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="mb-4 text-sm font-semibold text-muted-foreground">
               References
             </h3>
             <div className="flex flex-col gap-2">
@@ -409,7 +409,7 @@ export function CanvasArea({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-4 w-4"
+                        className="size-11 lg:size-11"
                         disabled={idx === 0}
                         onClick={() => {
                           // Fix #12: use a unique per-swap sentinel to avoid collision
@@ -446,7 +446,7 @@ export function CanvasArea({
                           })
                         }}
                       >
-                        <ArrowUp className="h-3 w-3" />
+                        <ArrowUp className="size-4" />
                       </Button>
                     )}
                     <span className="text-xs font-medium text-muted-foreground mt-1 mb-1">
@@ -456,7 +456,7 @@ export function CanvasArea({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-4 w-4"
+                        className="size-11 lg:size-11"
                         disabled={idx === citations.length - 1}
                         onClick={() => {
                           // Fix #12: safe sentinel for down-swap
@@ -490,7 +490,7 @@ export function CanvasArea({
                           })
                         }}
                       >
-                        <ArrowDown className="h-3 w-3" />
+                        <ArrowDown className="size-4" />
                       </Button>
                     )}
                   </div>
@@ -503,7 +503,7 @@ export function CanvasArea({
                           const hasStandalone = b.kind === "citation" && typeof b.content.url === "string" && b.content.url.includes(cit.url)
                           if (hasInline || hasStandalone) {
                             return (
-                              <span key={b.uid} className="inline-flex items-center rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                              <span key={b.uid} className="inline-flex items-center rounded-sm bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                                 Block {(i + 1).toString().padStart(2, "0")}
                               </span>
                             )
@@ -617,13 +617,13 @@ function PreviewBlockCarousel({ b, i, previewMode }: { b: BlockDraft; i: number;
     <div className="group relative w-full">
       {validModes.length > 1 && previewMode === null && (
         <>
-          <button onClick={() => switchMode(-1)} className="absolute left-[-2rem] top-1/2 -translate-y-1/2 md:opacity-0 group-hover:opacity-100 p-1 hover:bg-accent rounded text-muted-foreground hover:text-foreground transition-all z-10" title="Previous variant">
+          <button type="button" aria-label="Previous variant" onClick={() => switchMode(-1)} className="absolute left-0 md:-left-12 top-1/2 -translate-y-1/2 md:opacity-0 group-hover:opacity-100 inline-flex size-11 items-center justify-center hover:bg-accent rounded text-muted-foreground hover:text-foreground transition-all z-10" title="Previous variant">
             <ChevronLeft className="size-4" />
           </button>
-          <div className="absolute top-0 right-0 text-[9px] font-bold uppercase tracking-widest text-primary/70 xs:opacity-0 group-hover:opacity-100 transition-all px-1.5 py-0.5 rounded z-10 -translate-y-full">
+          <div className="absolute top-0 right-0 text-xs font-semibold capitalize text-primary/70 xs:opacity-0 group-hover:opacity-100 transition-all px-1.5 py-0.5 rounded z-10 -translate-y-full">
             {actualMode} mode
           </div>
-          <button onClick={() => switchMode(1)} className="absolute right-[-2rem] top-1/2 -translate-y-1/2 md:opacity-0 group-hover:opacity-100 p-1 hover:bg-accent rounded text-muted-foreground hover:text-foreground transition-all z-10" title="Next variant">
+          <button type="button" aria-label="Next variant" onClick={() => switchMode(1)} className="absolute right-0 md:-right-12 top-1/2 -translate-y-1/2 md:opacity-0 group-hover:opacity-100 inline-flex size-11 items-center justify-center hover:bg-accent rounded text-muted-foreground hover:text-foreground transition-all z-10" title="Next variant">
             <ChevronRight className="size-4" />
           </button>
         </>
