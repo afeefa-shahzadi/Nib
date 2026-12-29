@@ -11,8 +11,12 @@ import {
 } from "@/components/ui/hover-card"
 import { Badge } from "@/components/ui/badge"
 
+// Only the author's own Studio graph carries non-public work; mark it.
+const VIS: Record<string, string> = { member: "Members", members_only: "Members", private: "Private", cohort: "Cohort" }
+
 export function PieceNode({ data }: { data: Record<string, unknown> }) {
-  const p = data.piece as { author?: { handle?: string, display_name?: string }, slug: string, title: string, reposted_from?: string }
+  const p = data.piece as { author?: { handle?: string, display_name?: string }, slug: string, title: string, reposted_from?: string, visibility?: string }
+  const vis = !p.author && p.visibility ? VIS[p.visibility] : undefined
   const handle = data.handle as string
   const label = p.author ? (p.author.display_name || p.author.handle || "Author") : p.title
   const nodeHref = p.author ? `/u/${p.author.handle || "user"}` : `/u/${handle}/${p.slug}`
@@ -57,6 +61,7 @@ export function PieceNode({ data }: { data: Record<string, unknown> }) {
               >
                 {label}
               </span>
+              {vis && <span className="mt-1 rounded bg-muted px-2 text-xs text-muted-foreground">{vis}</span>}
             </Link>
           </div>
         </HoverCardTrigger>
@@ -96,7 +101,8 @@ export function PieceNode({ data }: { data: Record<string, unknown> }) {
 }
 
 export function BranchNode({ data }: { data: Record<string, unknown> }) {
-  const b = data.branch as { branch_type?: string, type?: string, purpose?: string, summary?: string }
+  const b = data.branch as { branch_type?: string, type?: string, purpose?: string, summary?: string, visibility?: string }
+  const vis = b.visibility ? VIS[b.visibility] : undefined
   const href = data.href as string | null
   const badge = (
     <Badge
@@ -104,6 +110,7 @@ export function BranchNode({ data }: { data: Record<string, unknown> }) {
       className="border-success/30 bg-success/10 whitespace-nowrap text-success shadow-sm hover:bg-success/20"
     >
       {b.branch_type || b.type || "Branch"}
+      {vis && ` · ${vis}`}
     </Badge>
   )
   return (

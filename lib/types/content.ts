@@ -88,6 +88,7 @@ export interface BranchGraphItem {
   purpose: string | null
   summary: string | null
   created_at?: string | null
+  visibility?: string
 }
 
 // Outcome-shaped collection / Bundle Item
