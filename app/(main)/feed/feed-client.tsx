@@ -25,7 +25,7 @@ function TopicChip({ label, count, active, onClick }: { label: string; count?: n
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors lg:min-h-8",
+        "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
         active ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-accent"
       )}
     >

@@ -124,7 +124,7 @@ export function HomeReaderPane() {
             aria-controls="hero-panel"
             tabIndex={mode === m ? 0 : -1}
             onClick={() => setMode(m)}
-            className={`min-h-11 shrink-0 rounded px-1.5 py-1.5 text-sm sm:px-3 lg:min-h-8 ${mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+            className={`min-h-11 shrink-0 rounded px-1.5 py-1.5 text-sm sm:px-3 ${mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
           >
             {LABEL[m]}
           </button>

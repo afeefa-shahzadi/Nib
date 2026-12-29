@@ -70,7 +70,7 @@ export function MembershipTiers({
             {t.price_cents > 0 && user?.id === authorId ? (
               <p className="mt-4 text-sm text-muted-foreground">Your plan</p>
             ) : t.price_cents > 0 && paymentsOpen ? (
-              <Button className="mt-4 min-h-11 lg:min-h-9" disabled={busy !== null} onClick={() => subscribe(t.id)}>
+              <Button className="mt-4 min-h-11" disabled={busy !== null} onClick={() => subscribe(t.id)}>
                 {busy === t.id ? <Spinner /> : "Subscribe"}
               </Button>
             ) : t.price_cents > 0 ? (

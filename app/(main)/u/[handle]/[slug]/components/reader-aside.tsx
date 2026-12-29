@@ -190,7 +190,7 @@ export function ReaderAside({
                     <button
                       onClick={() => handleFeedback(r.id, true)}
                       disabled={feedbackLoading[r.id]}
-                      className={`inline-flex size-11 items-center justify-center rounded transition-colors lg:size-8 hover:bg-accent/60 ${feedbackState[r.id] === true ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground"
+                      className={`inline-flex size-11 items-center justify-center rounded transition-colors hover:bg-accent/60 ${feedbackState[r.id] === true ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground"
                         }`}
                       title="Show more like this"
                       aria-label="Show more like this"
@@ -200,7 +200,7 @@ export function ReaderAside({
                     <button
                       onClick={() => handleFeedback(r.id, false)}
                       disabled={feedbackLoading[r.id]}
-                      className={`inline-flex size-11 items-center justify-center rounded transition-colors lg:size-8 hover:bg-accent/60 ${feedbackState[r.id] === false ? "text-destructive bg-destructive/10" : "text-muted-foreground hover:text-foreground"
+                      className={`inline-flex size-11 items-center justify-center rounded transition-colors hover:bg-accent/60 ${feedbackState[r.id] === false ? "text-destructive bg-destructive/10" : "text-muted-foreground hover:text-foreground"
                         }`}
                       title="Show less like this"
                       aria-label="Show less like this"

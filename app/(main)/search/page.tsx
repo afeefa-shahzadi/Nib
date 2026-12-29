@@ -29,7 +29,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <li key={t.tag}>
             <Link
               href={`/feed?tag=${encodeURIComponent(t.tag)}`}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 text-sm transition-colors hover:bg-accent lg:min-h-8"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 text-sm transition-colors hover:bg-accent"
             >
               {t.tag} <span className="text-muted-foreground">{t.count}</span>
             </Link>

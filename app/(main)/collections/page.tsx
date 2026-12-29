@@ -39,7 +39,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
               <li key={c.id}>
                 <Link
                   href={`/collections/${c.id}`}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-sm hover:bg-accent lg:min-h-9"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-sm hover:bg-accent"
                 >
                   {c.title}
                   {!c.is_public && <span className="text-muted-foreground">· Private</span>}
