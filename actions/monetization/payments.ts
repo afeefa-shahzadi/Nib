@@ -875,6 +875,43 @@ export async function reversePaidPurchase(
   return true
 }
 
+// Reverse a refunded/disputed sponsorship exactly once: take it off the piece
+// and claw back the creator's share. Sponsorships are credited by
+// activateSponsorship, not through purchases, so reversePaidPurchase never sees
+// them. The active->refunded transition is gated, so webhook replays are no-ops.
+// The share is recomputed with the same split activateSponsorship used.
+export async function reverseSponsorship(svc: SupabaseClient, orderId: string): Promise<boolean> {
+  const { data: spons } = await svc
+    .from("sponsorships")
+    .update({ status: "refunded", ends_at: new Date().toISOString() })
+    .eq("razorpay_order_id", orderId)
+    .in("status", ["active", "expired"])
+    .select("id, amount_paise, piece:content_objects(author_id)")
+    .maybeSingle()
+  if (!spons) return false
+  const piece = Array.isArray(spons.piece) ? spons.piece[0] : spons.piece
+  const authorId = (piece as { author_id?: string } | null)?.author_id
+  if (!authorId || !spons.amount_paise) {
+    await alertOps(`[chargeback] sponsorship order ${orderId} refunded but its creator share is unknown — reverse manually`, { orderId })
+    return true
+  }
+  const net = await calculateAuthorNetPaise(authorId, spons.amount_paise, "sponsorship", svc)
+  await svc.from("earnings_ledger").insert({
+    user_id: authorId,
+    source: "chargeback",
+    gross_paise: -spons.amount_paise,
+    net_paise: -net,
+    status: "available",
+  })
+  const { availablePaise } = await computeWithdrawableBalancePaise(svc, authorId)
+  if (availablePaise < 0)
+    await alertOps(
+      `[chargeback] creator ${authorId} balance ₹${(availablePaise / 100).toFixed(2)} after reversing sponsorship order ${orderId} — manual recovery needed`,
+      { orderId }
+    )
+  return true
+}
+
 // SINGLE SOURCE OF TRUTH for a creator's withdrawable balance.
 //
 // INVARIANT: withdrawable money comes ONLY from creator sales — paid tips and

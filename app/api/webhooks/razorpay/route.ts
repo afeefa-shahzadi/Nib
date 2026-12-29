@@ -104,9 +104,11 @@ export async function POST(request: NextRequest) {
       // the order id is right on the payload.
       const orderId = payload.payload.payment?.entity?.order_id
       if (orderId) {
-        const { reversePaidPurchase } =
+        const { reversePaidPurchase, reverseSponsorship } =
           await import("@/actions/monetization/payments")
+        // Each is a no-op for orders that aren't its kind.
         await reversePaidPurchase(supabaseAdmin, orderId)
+        await reverseSponsorship(supabaseAdmin, orderId)
       } else {
         await alertOps(
           `razorpay ${event} arrived without payment.order_id — reverse manually`,

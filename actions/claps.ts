@@ -11,6 +11,9 @@ export async function getPieceClapStats(args: { data?: any } = {}) {
   const pieceId = String(args?.data?.piece_id ?? "")
   if (!UUID.test(pieceId)) return { total: 0, supporters: 0 }
   const db = await createAdminClient()
+  // Counts follow the piece: nothing for drafts or pieces the viewer can't open.
+  const { data: auth } = await (await createClient()).auth.getUser()
+  if (!(await getViewablePiece(db, pieceId, auth?.user?.id))) return { total: 0, supporters: 0 }
   // Summed in the database (piece_clap_stats), not by fetching every clap row.
   const { data } = await db.rpc("piece_clap_stats", { p_piece: pieceId }).maybeSingle<{ total: number; supporters: number }>()
   return { total: Number(data?.total ?? 0), supporters: Number(data?.supporters ?? 0) }
