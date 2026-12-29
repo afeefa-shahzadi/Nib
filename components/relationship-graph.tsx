@@ -17,7 +17,7 @@ import {
   Position
 } from "@xyflow/react"
 import dagre from "dagre"
-import { Map as MapIcon } from "lucide-react"
+import { Map as MapIcon, Check, ChevronsUpDown, X } from "lucide-react"
 import { useTheme } from "next-themes"
 import "@xyflow/react/dist/style.css"
 import {
@@ -37,12 +37,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command"
 
 interface Props {
   handle: string
   pieces: PieceGraphItem[]
   branches: BranchGraphItem[]
   relationships: Relationship[]
+  /** Shown when there are pieces but nothing connects them yet (Studio passes links to Branches/Pieces). */
+  noConnectionsHint?: React.ReactNode
+  /** Shown instead of the bare line when there are no published pieces. */
+  emptyState?: React.ReactNode
 }
 
 const nodeTypes = {
@@ -86,9 +99,14 @@ export function RelationshipGraph({
   pieces,
   branches,
   relationships,
+  noConnectionsHint,
+  emptyState,
 }: Props) {
   const { resolvedTheme } = useTheme()
-  const [showIsolated, setShowIsolated] = useState(true)
+  const hasConnections = relationships.length > 0 || branches.length > 0
+  // With connections, start on the connected part; otherwise the grid is all there is.
+  const [showIsolated, setShowIsolated] = useState(!hasConnections)
+  const [pickerOpen, setPickerOpen] = useState(false)
   const [dateRange, setDateRange] = useState<DateRange | undefined>()
   const [typeFilter, setTypeFilter] = useState<"all" | "original" | "repost" | "branch">("all")
   const [pieceFilter, setPieceFilter] = useState<string>("all")
@@ -257,8 +275,18 @@ export function RelationshipGraph({
     setEdges(layoutedEdges)
   }, [layoutedNodes, layoutedEdges, setNodes, setEdges])
 
+  const filtersActive = !!dateRange?.from || typeFilter !== "all" || pieceFilter !== "all"
+  const clearFilters = () => {
+    setDateRange(undefined)
+    setTypeFilter("all")
+    setPieceFilter("all")
+    setShowIsolated(true)
+  }
+  const pieceTitle = uniquePieces.find((p) => p.id === pieceFilter)?.title
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
   if (pieces.length === 0) {
-    return (
+    return emptyState ?? (
       <p className="text-sm text-muted-foreground">
         No published pieces to graph yet.
       </p>
@@ -266,25 +294,30 @@ export function RelationshipGraph({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Filters Toolbar */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center p-4 bg-muted/20 border rounded-md">
-        <div className="flex items-center space-x-2">
-          <Switch
-            id="isolated-toggle"
-            checked={showIsolated}
-            onCheckedChange={setShowIsolated}
-          />
-          <Label htmlFor="isolated-toggle" className="text-sm whitespace-nowrap">Show isolated nodes</Label>
-        </div>
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        {plural(pieces.length, "piece", "pieces")} · {plural(branches.length, "branch", "branches")} ·{" "}
+        {plural(relationships.length, "link", "links")}
+      </p>
 
-        <div className="hidden lg:block w-px h-6 bg-border mx-2" />
+      {!hasConnections && noConnectionsHint}
 
-        <div className="flex flex-wrap gap-3 flex-1 items-center">
+      {/* Filters */}
+      <div className="flex flex-col gap-4 rounded-md border bg-muted/20 p-4 lg:flex-row lg:items-center">
+        <label htmlFor="isolated-toggle" className="flex min-h-11 cursor-pointer items-center gap-3">
+          <Switch id="isolated-toggle" checked={showIsolated} onCheckedChange={setShowIsolated} />
+          <Label htmlFor="isolated-toggle" className="cursor-pointer text-sm whitespace-nowrap">
+            Show unconnected pieces
+          </Label>
+        </label>
+
+        <div className="mx-2 hidden h-6 w-px bg-border lg:block" />
+
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           <DatePickerWithRange date={dateRange} setDate={setDateRange} />
 
           <Select value={typeFilter} onValueChange={(v: "all" | "original" | "repost" | "branch") => setTypeFilter(v)}>
-            <SelectTrigger className="w-35">
+            <SelectTrigger className="min-h-11 w-full sm:w-40 lg:h-11" aria-label="Type">
               <SelectValue placeholder="All types" />
             </SelectTrigger>
             <SelectContent>
@@ -295,23 +328,99 @@ export function RelationshipGraph({
             </SelectContent>
           </Select>
 
-          <Select value={pieceFilter} onValueChange={setPieceFilter}>
-            <SelectTrigger className="w-50 flex-1 max-w-75">
-              <SelectValue placeholder="All pieces" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All pieces</SelectItem>
-              {uniquePieces.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.title.length > 30 ? p.title.slice(0, 30) + "..." : p.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                role="combobox"
+                aria-expanded={pickerOpen}
+                aria-label="Piece"
+                className="min-h-11 w-full min-w-0 justify-between font-normal sm:w-64 lg:h-11"
+              >
+                <span className={`min-w-0 truncate ${pieceTitle ? "" : "text-muted-foreground"}`}>
+                  {pieceTitle ?? "All pieces"}
+                </span>
+                <ChevronsUpDown className="size-4 shrink-0 opacity-50" aria-hidden />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-(--radix-popover-trigger-width) min-w-64 p-0" align="start">
+              <Command>
+                <CommandInput placeholder="Search your pieces" className="min-h-11" />
+                <CommandList>
+                  <CommandEmpty>No pieces by that name.</CommandEmpty>
+                  <CommandItem
+                    value="__all__ All pieces"
+                    className="min-h-11"
+                    onSelect={() => {
+                      setPieceFilter("all")
+                      setPickerOpen(false)
+                    }}
+                  >
+                    <Check className={`size-4 ${pieceFilter === "all" ? "opacity-100" : "opacity-0"}`} aria-hidden />
+                    All pieces
+                  </CommandItem>
+                  {uniquePieces.map((p) => (
+                    <CommandItem
+                      key={p.id}
+                      value={`${p.title} ${p.id}`}
+                      className="min-h-11"
+                      onSelect={() => {
+                        setPieceFilter(p.id)
+                        setPickerOpen(false)
+                      }}
+                    >
+                      <Check className={`size-4 shrink-0 ${pieceFilter === p.id ? "opacity-100" : "opacity-0"}`} aria-hidden />
+                      <span className="truncate">{p.title}</span>
+                    </CommandItem>
+                  ))}
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
+
+          {filtersActive && (
+            <Button variant="ghost" onClick={clearFilters} className="min-h-11 lg:h-11">
+              <X className="size-4" aria-hidden /> Clear filters
+            </Button>
+          )}
         </div>
       </div>
 
-      <div className="surface h-[min(600px,70vh)] w-full overflow-hidden rounded-md border p-0 relative">
+      {/* Legend */}
+      <ul className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground" aria-label="Legend">
+        <li className="flex items-center gap-2">
+          <span className="size-3 rounded-full bg-info" aria-hidden /> Piece
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="size-3 rounded-full bg-note" aria-hidden /> Repost
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="size-3 rounded-full bg-success" aria-hidden /> Branch
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="h-0.5 w-6 bg-info" aria-hidden /> Link
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="w-6 border-t-2 border-dashed border-success" aria-hidden /> Branch line
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="w-6 border-t-2 border-dashed border-note" aria-hidden /> Repost line
+        </li>
+      </ul>
+
+      <div className="surface relative h-[min(600px,70vh)] w-full overflow-hidden rounded-md border p-0 nib-graph">
+        {nodes.length === 0 && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <p className="text-sm text-muted-foreground">
+              {filtersActive || !showIsolated ? "No pieces match these filters." : "Nothing to show yet."}
+            </p>
+            {(filtersActive || !showIsolated) && (
+              <Button variant="outline" onClick={clearFilters} className="min-h-11 lg:h-11">
+                Clear filters
+              </Button>
+            )}
+          </div>
+        )}
         <ReactFlow
           nodes={nodes}
           edges={edges}

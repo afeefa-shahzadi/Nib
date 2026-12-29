@@ -455,3 +455,14 @@
 
 /* Docs: keep paragraphs to a readable line length. */
 .docs-measure p { max-width: 60ch; overflow-wrap: anywhere; }
+
+/* Content graph: React Flow's canvas buttons are 26px by default; keep them at the 44px touch size.
+   !important: React Flow's stylesheet is unlayered, so it beats this layered rule otherwise. */
+.nib-graph .react-flow__controls-button {
+  width: 44px !important;
+  height: 44px !important;
+}
+.nib-graph .react-flow__controls-button svg {
+  max-width: 16px;
+  max-height: 16px;
+}
