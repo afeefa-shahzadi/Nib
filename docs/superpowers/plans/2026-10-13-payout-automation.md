@@ -19,7 +19,6 @@
 - Disburse is idempotent: idempotency key = `payout_request.id`; all status transitions are gated UPDATEs (`.in("status", [...])`).
 - Before writing any Next.js route handler, read the relevant guide in `node_modules/next/dist/docs/` (per AGENTS.md).
 - Test runner: single file `npx tsx --test --experimental-test-module-mocks tests/unit/<file>.test.ts`; full suite `pnpm test:unit`. `pnpm typecheck` = `tsc --noEmit`. `pnpm lint` = eslint (no `_`-prefix unused-var ignore — avoid unused bindings).
-- Commits: normal prose, end with `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
 - Migrations applied locally via: `cat supabase/migrations/<file>.sql | docker exec -i supabase_db_mycelium-next psql -U postgres -d postgres`.
 
 ## Review Focus

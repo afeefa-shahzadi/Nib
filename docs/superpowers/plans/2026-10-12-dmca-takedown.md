@@ -25,7 +25,6 @@
   `npx tsx --test --experimental-test-module-mocks tests/unit/<file>.test.ts`
 - **Typecheck:** `pnpm typecheck` (`tsc --noEmit`). **Lint:** `pnpm lint`.
 - **Commit attribution:** every commit message ends with
-  `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`
 
 ## Review Focus
 
@@ -145,7 +144,6 @@ Expected: PASS (regenerated types are consistent).
 git add supabase/migrations/20261017000000_dmca.sql lib/database.types.ts
 git commit -m "feat(dmca): notices + counter-notices tables
 
-Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 ```
 
 ---
@@ -352,7 +350,6 @@ Expected: PASS (all tests).
 git add lib/dmca/validate.ts tests/unit/dmca-validate.test.ts
 git commit -m "feat(dmca): notice validation + business-day restore clock
 
-Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 ```
 
 ---
@@ -414,7 +411,6 @@ Expected: PASS.
 git add lib/dmca/emails.ts
 git commit -m "feat(dmca): transactional email body builders
 
-Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 ```
 
 ---
@@ -594,7 +590,6 @@ Expected: PASS.
 git add actions/dmca.ts tests/unit/dmca-actions.test.ts
 git commit -m "feat(dmca): public notice intake action
 
-Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 ```
 
 ---
@@ -901,7 +896,6 @@ Expected: PASS.
 git add actions/dmca.ts actions/moderation.ts tests/unit/dmca-actions.test.ts
 git commit -m "feat(dmca): admin list/disable/reject/restore actions
 
-Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 ```
 
 ---
@@ -1093,7 +1087,6 @@ Expected: PASS.
 git add actions/dmca.ts tests/unit/dmca-actions.test.ts
 git commit -m "feat(dmca): author counter-notice action with §512(g) forwarding
 
-Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 ```
 
 ---
@@ -1318,7 +1311,6 @@ Start the dev server and exercise the form:
 git add lib/legal/contacts.ts "app/(main)/dmca/page.tsx" "app/(main)/dmca/notice-form.tsx"
 git commit -m "feat(dmca): public notice + grievance intake page
 
-Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 ```
 
 ---
@@ -1468,7 +1460,6 @@ Expected: PASS.
 git add "app/(main)/dmca/counter"
 git commit -m "feat(dmca): author counter-notice page
 
-Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 ```
 
 ---
@@ -1647,7 +1638,6 @@ Expected: PASS.
 git add "app/admin/moderation/dmca-queue.tsx" "app/admin/moderation/page.tsx"
 git commit -m "feat(dmca): admin queue section for notices and counter-notices
 
-Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 ```
 
 ---

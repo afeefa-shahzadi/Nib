@@ -12,7 +12,6 @@
 
 ## Global Constraints
 
-- Branch: `launch/free-launch`. Never commit secrets. Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - AGENTS.md: read the relevant guide in `node_modules/next/dist/docs/` before writing Next.js code (instrumentation, server actions, route handlers).
 - Switch semantics: `LAUNCH_FREE` unset ⇒ free launch ON; only the exact value `"0"` turns it off.
 - Platform-funded AI under launch uses the **studio** ceiling (250k/day), never org's 1M. BYOK bypasses caps (unchanged).
