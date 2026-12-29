@@ -276,9 +276,17 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
     context: ActionContext
   }) => {
     if (!context.userId) throw new Error("Must be logged in to sponsor")
-    if (data.amountPaise < 100000)
+    if (!Number.isInteger(data.amountPaise) || data.amountPaise < 100000)
       throw new Error("Minimum sponsorship is ₹1,000")
     const supabaseAdmin = await createAdminClient()
+    // Sponsoring your own piece would wash money into your own earnings.
+    const { data: piece } = await supabaseAdmin
+      .from("content_objects")
+      .select("author_id")
+      .eq("id", data.contentObjectId)
+      .maybeSingle()
+    if (piece?.author_id === context.userId)
+      throw new Error("You can't sponsor your own piece.")
     await assertMonetizable(supabaseAdmin, data.contentObjectId)
 
     // rz() already returns parsed JSON and throws on API error.
@@ -325,6 +333,83 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
   })
 }
 
+// Activates a paid sponsorship once (pending -> active) and credits the author.
+// Shared by the client confirm and the Razorpay webhook, whichever lands first.
+export async function activateSponsorship(svc: SupabaseClient, orderId: string, paymentId: string) {
+    const { data: spons } = await svc
+      .from("sponsorships")
+      .select("*, piece:content_objects(author_id)")
+      .eq("razorpay_order_id", orderId)
+      .maybeSingle()
+    // Not a sponsorship order (the webhook calls this for every captured payment).
+    if (!spons) return null
+
+    // Idempotency: a valid Razorpay signature is static and replayable. Only a
+    // sponsorship still "pending" may be activated + credited; anything already
+    // active/settled returns success without crediting again.
+    if (spons.status !== "pending") {
+      return { success: true, endsAt: spons.ends_at ?? null }
+    }
+
+    // Active for 7 days
+    const ends = new Date(Date.now() + 7 * 24 * 3600_000)
+
+    // Author share per lib/revenue-split.ts (85% of net on Free)
+    const gross = spons.amount_paise
+    const authorId = Array.isArray(spons.piece)
+      ? spons.piece[0].author_id
+      : spons.piece.author_id
+
+    // Determine net via dynamic rules
+    const net = await calculateAuthorNetPaise(
+      authorId,
+      gross,
+      "sponsorship",
+      svc
+    )
+
+    // Transaction
+    const { error } = await svc.rpc("activate_sponsorship_tx", {
+      p_sponsorship_id: spons.id,
+      p_payment_id: paymentId,
+      p_ends_at: ends.toISOString(),
+      p_author_id: authorId,
+      p_gross: gross,
+      p_net: net,
+    })
+
+    // If the RPC doesn't exist, do it sequentially. The update is gated on the
+    // pending->active transition and only credits the ledger when THIS call
+    // performed the transition, so concurrent/replayed calls can't double-credit.
+    if (error && error.code === "42883") {
+      const { data: activated } = await svc
+        .from("sponsorships")
+        .update({
+          razorpay_payment_id: paymentId,
+          status: "active",
+          ends_at: ends.toISOString(),
+        })
+        .eq("id", spons.id)
+        .eq("status", "pending")
+        .select("id")
+        .maybeSingle()
+
+      if (activated) {
+        await svc.from("earnings_ledger").insert({
+          user_id: authorId,
+          source: "sponsorship",
+          gross_paise: gross,
+          net_paise: net,
+          status: "available",
+        })
+      }
+    } else if (error) {
+      throw new Error("Activation failed")
+    }
+
+  return { success: true, endsAt: ends.toISOString() }
+}
+
 export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
   assertPaymentsOpen()
   const supabaseAdmin = await createAdminClient()
@@ -353,77 +438,9 @@ export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
     if (a.length !== b.length || !timingSafeEqual(a, b))
       throw new Error("Invalid signature")
 
-    const { data: spons } = await supabaseAdmin
-      .from("sponsorships")
-      .select("*, piece:content_objects(author_id)")
-      .eq("razorpay_order_id", data.razorpay_order_id)
-      .single()
-    if (!spons) throw new Error("Sponsorship not found")
-
-    // Idempotency: a valid Razorpay signature is static and replayable. Only a
-    // sponsorship still "pending" may be activated + credited; anything already
-    // active/settled returns success without crediting again.
-    if (spons.status !== "pending") {
-      return { success: true, endsAt: spons.ends_at ?? null }
-    }
-
-    // Active for 7 days
-    const ends = new Date(Date.now() + 7 * 24 * 3600_000)
-
-    // Author share per lib/revenue-split.ts (85% of net on Free)
-    const gross = spons.amount_paise
-    const authorId = Array.isArray(spons.piece)
-      ? spons.piece[0].author_id
-      : spons.piece.author_id
-
-    // Determine net via dynamic rules
-    const net = await calculateAuthorNetPaise(
-      authorId,
-      gross,
-      "sponsorship",
-      supabaseAdmin
-    )
-
-    // Transaction
-    const { error } = await supabaseAdmin.rpc("activate_sponsorship_tx", {
-      p_sponsorship_id: spons.id,
-      p_payment_id: data.razorpay_payment_id,
-      p_ends_at: ends.toISOString(),
-      p_author_id: authorId,
-      p_gross: gross,
-      p_net: net,
-    })
-
-    // If the RPC doesn't exist, do it sequentially. The update is gated on the
-    // pending->active transition and only credits the ledger when THIS call
-    // performed the transition, so concurrent/replayed calls can't double-credit.
-    if (error && error.code === "42883") {
-      const { data: activated } = await supabaseAdmin
-        .from("sponsorships")
-        .update({
-          razorpay_payment_id: data.razorpay_payment_id,
-          status: "active",
-          ends_at: ends.toISOString(),
-        })
-        .eq("id", spons.id)
-        .eq("status", "pending")
-        .select("id")
-        .maybeSingle()
-
-      if (activated) {
-        await supabaseAdmin.from("earnings_ledger").insert({
-          user_id: authorId,
-          source: "sponsorship",
-          gross_paise: gross,
-          net_paise: net,
-          status: "available",
-        })
-      }
-    } else if (error) {
-      throw new Error("Activation failed")
-    }
-
-    return { success: true, endsAt: ends.toISOString() }
+    const res = await activateSponsorship(supabaseAdmin, data.razorpay_order_id, data.razorpay_payment_id)
+    if (!res) throw new Error("Sponsorship not found")
+    return res
   }
   return await __handler({
     data: args?.data as {
