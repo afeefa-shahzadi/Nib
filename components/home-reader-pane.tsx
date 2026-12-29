@@ -150,7 +150,7 @@ export function HomeReaderPane() {
       </div>
       <Link
         href={EXCERPT.href}
-        className="mt-1 inline-block py-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
+        className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
         Read the full piece →
       </Link>
