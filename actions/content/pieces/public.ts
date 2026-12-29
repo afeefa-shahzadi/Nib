@@ -44,17 +44,23 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
 
   const __handler = async ({ data }: { data: { slug: string } }) => {
-    const { data: piece, error: error } = await supabaseAdmin
+    const { data: found, error: error } = await supabaseAdmin
       .from("content_objects")
       .select(CO_COLS)
       .eq("slug", data.slug)
       .eq("status", "published")
-      .eq("visibility", "public")
+      .in("visibility", ["public", "members_only"])
       .maybeSingle()
     if (error) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
     }
+    // Members-only pieces open for the author's members (and for everyone
+    // during the free launch); anyone else gets the same answer as a missing piece.
+    const piece =
+      found && (found.visibility === "public" || (await isPieceViewable(found, await tryGetViewerId())))
+        ? found
+        : null
     if (!piece) {
       // A piece disabled by a copyright claim is archived. Show a transparency
       // surface ("removed following a copyright claim") instead of a 404, and —
