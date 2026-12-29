@@ -49,6 +49,8 @@ interface MetaDialogProps {
   setPrice: (value: string) => void
   allowInlineComments: boolean
   setAllowInlineComments: (value: boolean) => void
+  membersOnly: boolean
+  setMembersOnly: (value: boolean) => void
   onSuggestMeta: () => Promise<void>
   aiMetaBusy: boolean
 }
@@ -88,6 +90,8 @@ export function MetaDialog({
   setPrice,
   allowInlineComments,
   setAllowInlineComments,
+  membersOnly,
+  setMembersOnly,
   onSuggestMeta,
   aiMetaBusy,
 }: MetaDialogProps) {
@@ -364,6 +368,19 @@ export function MetaDialog({
                   id="inline-comments"
                   checked={allowInlineComments}
                   onCheckedChange={setAllowInlineComments}
+                />
+              </div>
+              <div className="flex items-center justify-between mt-4">
+                <div>
+                  <Label htmlFor="members-only">Members only</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Only your members can read this piece. Everyone else sees its title, summary and a prompt to join.
+                  </p>
+                </div>
+                <Switch
+                  id="members-only"
+                  checked={membersOnly}
+                  onCheckedChange={setMembersOnly}
                 />
               </div>
             </div>

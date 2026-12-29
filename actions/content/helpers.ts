@@ -152,7 +152,7 @@ export const BlockType = z.enum([
   "exercise",
   "audio_note",
 ])
-export const Visibility = z.enum(["public", "member", "private"])
+export const Visibility = z.enum(["public", "members_only", "private"])
 export const Status = z.enum(["draft", "scheduled", "published", "archived"])
 
 export const ModeVisibility = z.object({

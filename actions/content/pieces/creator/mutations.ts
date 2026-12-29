@@ -223,6 +223,9 @@ async function assertPublishable(supabase: any, id: string, titleOverride?: stri
   if (problem) throw new Error(problem)
 }
 
+// Cohort is set through cohort tools, not the piece editor.
+const PIECE_VISIBILITIES: readonly string[] = ["public", "members_only", "private"]
+
 export async function updatePiece(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
@@ -242,7 +245,7 @@ export async function updatePiece(args: { data?: any } = {}) {
       summary?: string | null
       canonical_thesis?: string | null
       tags?: string[]
-      visibility?: "public" | "member" | "private"
+      visibility?: "public" | "members_only" | "private"
       status?: "draft" | "scheduled" | "published" | "archived"
       scheduled_for?: string | null
       tips_enabled?: boolean
@@ -280,6 +283,8 @@ export async function updatePiece(args: { data?: any } = {}) {
       if (data[k] !== undefined) patch[k] = data[k]
     }
     if (data.price_paise !== undefined) patch.price_paise = normalizePiecePrice(data.price_paise)
+    if (data.visibility !== undefined && !PIECE_VISIBILITIES.includes(data.visibility))
+      throw new Error("Choose a visibility: public, members only or private.")
 
     // Check if we are transitioning to published
     let isNewPublish = false
@@ -430,7 +435,7 @@ export async function updatePiece(args: { data?: any } = {}) {
       summary?: string | null
       canonical_thesis?: string | null
       tags?: string[]
-      visibility?: "public" | "member" | "private"
+      visibility?: "public" | "members_only" | "private"
       status?: "draft" | "scheduled" | "published" | "archived"
       scheduled_for?: string | null
       tips_enabled?: boolean
@@ -523,7 +528,7 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
       ids: string[]
       patch: {
         status?: "draft" | "scheduled" | "published" | "archived" | "deleted"
-        visibility?: "public" | "member" | "private"
+        visibility?: "public" | "members_only" | "private"
         tags?: string[]
       }
     }
@@ -535,6 +540,8 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
     for (const k of ["status", "visibility", "tags"] as const) {
       if (data.patch?.[k] !== undefined) patch[k] = data.patch[k]
     }
+    if (patch.visibility !== undefined && !PIECE_VISIBILITIES.includes(patch.visibility as string))
+      throw new Error("Choose a visibility: public, members only or private.")
     if (data.patch.status === "scheduled") {
       // Scheduled pieces go live from the cron job, so gate them like publishing.
       await assertCanPost(context.userId!)
@@ -581,7 +588,7 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
       ids: string[]
       patch: {
         status?: "draft" | "scheduled" | "published" | "archived" | "deleted"
-        visibility?: "public" | "member" | "private"
+        visibility?: "public" | "members_only" | "private"
         tags?: string[]
       }
     },

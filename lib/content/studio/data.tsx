@@ -21,7 +21,7 @@ export const BRANCH_TYPES = [
 export type BranchType = (typeof BRANCH_TYPES)[number]
 
 // ─── Visibility levels ────────────────────────────────────────────
-export const VISIBILITY_LEVELS = ["public", "member", "private"] as const
+export const VISIBILITY_LEVELS = ["public", "members_only", "private"] as const
 export type VisibilityLevel = (typeof VISIBILITY_LEVELS)[number]
 
 // ─── Analytics mode colors ────────────────────────────────────────

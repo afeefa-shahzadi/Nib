@@ -10,6 +10,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle, slug } = await params
   try {
     const data = await pieceBySlug(slug)
+    // Members-only: name it, but keep it out of search results.
+    if (data && "restricted" in data && data.restricted === "members")
+      return { title: `${data.title} — Nib`, description: data.summary ?? undefined, robots: { index: false } }
     // null (not found) or the owner-restricted variant → no public metadata.
     if (!data || "restricted" in data)
       return { title: "Nib", robots: { index: false } }

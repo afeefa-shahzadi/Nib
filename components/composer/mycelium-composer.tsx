@@ -72,6 +72,8 @@ interface PieceMeta {
   /** Rupees as typed; "" = not for sale. */
   price: string
   allowInlineComments: boolean
+  /** Whole piece readable only by the author's members. */
+  membersOnly: boolean
   coverImageUrl: string | null
 }
 
@@ -89,6 +91,7 @@ const DEFAULT_META: PieceMeta = {
   curatorShare: false,
   price: "",
   allowInlineComments: true,
+  membersOnly: false,
   coverImageUrl: null,
 }
 
@@ -144,6 +147,10 @@ export function MyceliumComposer({ pieceId }: Props) {
   const curatorShare = meta.curatorShare
   const price = meta.price
   const allowInlineComments = meta.allowInlineComments
+  const membersOnly = meta.membersOnly
+  // What the server holds, so turning members-only off restores "public"
+  // without ever publishing a private draft.
+  const savedVisibility = useRef<string | null>(null)
   const coverImageUrl = meta.coverImageUrl
 
   const setTitle = (v: string) => setMeta((m) => ({ ...m, title: v }))
@@ -159,6 +166,7 @@ export function MyceliumComposer({ pieceId }: Props) {
   const setCuratorShare = (v: boolean) => setMeta((m) => ({ ...m, curatorShare: v }))
   const setPrice = (v: string) => setMeta((m) => ({ ...m, price: v }))
   const setAllowInlineComments = (v: boolean) => setMeta((m) => ({ ...m, allowInlineComments: v }))
+  const setMembersOnly = (v: boolean) => setMeta((m) => ({ ...m, membersOnly: v }))
 
   const [blocks, setBlocks] = useState<BlockDraft[]>([])
   const [activeUid, setActiveUid] = useState<string | null>(null)
@@ -334,6 +342,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     const piece = q.data.piece
     const dataBlocks = q.data.blocks
 
+    savedVisibility.current = piece.visibility ?? null
     setMeta({
       title: piece.title,
       summary: piece.summary ?? "",
@@ -348,6 +357,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       curatorShare: piece.curator_share_enabled ?? false,
       price: piece.price_paise ? String(piece.price_paise / 100) : "",
       allowInlineComments: piece.allow_inline_comments ?? true,
+      membersOnly: piece.visibility === "members_only",
       coverImageUrl: piece.cover_image_url ?? null,
     })
     const loaded = dataBlocks.map((b: Parameters<typeof decodeBlock>[0]) =>
@@ -727,6 +737,9 @@ export function MyceliumComposer({ pieceId }: Props) {
       if (!navigator.onLine) return false
       beginSave()
       try {
+        const nextVisibility = membersOnly
+          ? savedVisibility.current === "members_only" ? null : "members_only"
+          : savedVisibility.current === "members_only" ? "public" : null
         await updatePiece({
           data: {
             id: pieceId,
@@ -747,9 +760,11 @@ export function MyceliumComposer({ pieceId }: Props) {
             price_paise: price.trim() ? Math.round(Number(price) * 100) : null,
             allow_inline_comments: allowInlineComments,
             cover_image_url: coverImageUrl,
+            ...(nextVisibility ? { visibility: nextVisibility } : {}),
             ...extra,
           },
         })
+        if (nextVisibility) savedVisibility.current = nextVisibility
         metaDirty.current = false
         if (mountedRef.current) { setSavedAt(Date.now()); setSaveFailed(false) }
         return true
@@ -775,6 +790,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       curatorShare,
       price,
       allowInlineComments,
+      membersOnly,
       coverImageUrl,
     ]
   )
@@ -1379,6 +1395,8 @@ export function MyceliumComposer({ pieceId }: Props) {
         setPrice={setPrice}
         allowInlineComments={allowInlineComments}
         setAllowInlineComments={setAllowInlineComments}
+        membersOnly={membersOnly}
+        setMembersOnly={setMembersOnly}
         onSuggestMeta={suggestMeta}
         aiMetaBusy={aiMetaBusy}
       />

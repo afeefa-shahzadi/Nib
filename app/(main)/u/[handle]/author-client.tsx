@@ -7,7 +7,7 @@ import { SubscribeDialog } from "@/components/subscribe-dialog"
 import { SubscribeCard } from "@/components/reader/subscribe-card"
 import { PieceRow } from "@/components/piece-row"
 import { useAuth } from "@/hooks/use-auth"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -84,6 +84,7 @@ export default function AuthorClient({
 }) {
   const { user } = useAuth()
   const router = useRouter()
+  const initialTab = useSearchParams().get("tab")
   const [graph, setGraph] = useState<Graph | null>(null)
   const [followers, setFollowers] = useState(initialFollowers)
   const [subscribeOpen, setSubscribeOpen] = useState(false)
@@ -247,7 +248,7 @@ export default function AuthorClient({
       </aside>
 
       <div className="min-w-0 lg:col-span-8">
-        <Tabs defaultValue="pieces">
+        <Tabs defaultValue={initialTab === "tiers" && tiers.length > 0 ? "tiers" : "pieces"}>
           <div className="-mx-5 overflow-x-auto px-5 no-scrollbar sm:mx-0 sm:px-0">
             <TabsList>
               <TabsTrigger value="pieces">Pieces</TabsTrigger>

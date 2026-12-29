@@ -122,3 +122,18 @@ test("an org subscription needs a whole number of seats, at least one", async ()
     await assert.rejects(subs.createOrgSubscription({ data: { org_id: "o1", seats, currency: "INR" } }), /seats/)
   }
 })
+
+test("a piece's visibility can be set to members only, and only to known values", async () => {
+  fake = makeFakeClient((): any => ({ data: { id: "p1", author_id: "u1", status: "published", visibility: "public", title: "T", slug: "t" } }), "u1")
+  await mutations.updatePiece({ data: { id: "p1", visibility: "members_only" } })
+  const upd = fake.calls.find((c: any) => c.table === "content_objects" && c.op === "update") as any
+  assert.equal(upd.vals.visibility, "members_only")
+  for (const visibility of ["member", "cohort", "anything"]) {
+    await assert.rejects(mutations.updatePiece({ data: { id: "p1", visibility } }), /visibility/i)
+  }
+})
+
+test("bulk edits refuse unknown visibility values", async () => {
+  fake = makeFakeClient((): any => ({ data: [{ id: "p1", author_id: "u1" }] }), "u1")
+  await assert.rejects(mutations.bulkUpdatePieces({ data: { ids: ["p1"], patch: { visibility: "member" } } }), /visibility/i)
+})
