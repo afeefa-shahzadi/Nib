@@ -9,7 +9,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
-import { listComments, postComment } from "@/actions/comments"
+import { listComments, postComment, updateComment } from "@/actions/comments"
 import { supabase } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import Link from "next/link"
@@ -23,6 +23,9 @@ import { formatRelativeTime } from "@/lib/utils"
 import { COMMENTS_PAGE } from "@/lib/comments"
 
 import { CommentActions, type CommentData } from "./comment-actions"
+
+// The editor gives HTML ("<p></p>" when empty); check for real text.
+const hasText = (html: string) => !!html.replace(/<[^>]*>|&nbsp;/g, "").trim()
 
 // Oldest unpinned comment loaded so far: the cursor for "Load older".
 const oldestUnpinned = (list: CommentData[]) =>
@@ -65,6 +68,23 @@ export function CommentsSheet({
   const [loadingOlder, setLoadingOlder] = useState(false)
 
   const editorRef = useRef<CommentEditorRef>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editBody, setEditBody] = useState("")
+  const [savingEdit, setSavingEdit] = useState(false)
+
+  async function saveEdit(id: string) {
+    if (!hasText(editBody)) return
+    setSavingEdit(true)
+    try {
+      const { body: saved } = await updateComment(id, editBody)
+      setComments((cur) => cur.map((x) => (x.id === id ? { ...x, body: saved, edited_at: new Date().toISOString() } : x)))
+      setEditingId(null)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't save your edit.")
+    } finally {
+      setSavingEdit(false)
+    }
+  }
 
   async function loadOlder() {
     const before = oldestUnpinned(comments)
@@ -168,7 +188,7 @@ export function CommentsSheet({
   }, [open, pieceId])
 
   async function submit() {
-    if (!body.trim()) return
+    if (!hasText(body)) return
     setPosting(true)
     const val = body.trim()
     try {
@@ -223,13 +243,34 @@ export function CommentsSheet({
             </span>
             <span className="text-xs text-muted-foreground">
               {formatRelativeTime(c.created_at)}
+              {c.edited_at && " · edited"}
             </span>
           </div>
         </div>
-        <div 
-          className="text-sm text-foreground/90 whitespace-pre-wrap prose prose-sm dark:prose-invert max-w-none prose-p:my-1" 
-          dangerouslySetInnerHTML={{ __html: sanitize(c.body) }}
-        />
+        {editingId === c.id ? (
+          <div className="space-y-2 sheet-comment-editor">
+            <CommentEditor
+              placeholder="Edit your response..."
+              value={editBody}
+              onChange={setEditBody}
+              onSubmit={() => saveEdit(c.id)}
+              disabled={savingEdit}
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" className="min-h-11" onClick={() => setEditingId(null)} disabled={savingEdit}>
+                Cancel
+              </Button>
+              <Button size="sm" className="min-h-11" onClick={() => saveEdit(c.id)} disabled={!hasText(editBody) || savingEdit}>
+                {savingEdit ? "Saving..." : "Save"}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div
+            className="text-sm text-foreground/90 whitespace-pre-wrap prose prose-sm dark:prose-invert max-w-none prose-p:my-1"
+            dangerouslySetInnerHTML={{ __html: sanitize(c.body) }}
+          />
+        )}
         
         {c.sources && c.sources.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-foreground/60 select-none">
@@ -261,6 +302,10 @@ export function CommentsSheet({
             listComments({ data: { piece_id: pieceId } }).then((data) => {
               setComments(withFirstPage(data as any as CommentData[]))
             })
+          }}
+          onEdit={() => {
+            setEditBody(c.body)
+            setEditingId(c.id)
           }}
           onReply={authed ? () => {
             setReplyingTo(replyingTo === c.id ? null : c.id)
@@ -339,11 +384,11 @@ export function CommentsSheet({
               />
               <div className="flex justify-end gap-2">
                 {replyingTo && (
-                  <Button variant="ghost" size="sm" onClick={() => { setReplyingTo(null); setBody("") }}>
+                  <Button variant="ghost" size="sm" className="min-h-11" onClick={() => { setReplyingTo(null); setBody("") }}>
                     Cancel
                   </Button>
                 )}
-                <Button size="sm" disabled={!body.trim() || posting} onClick={() => submit()}>
+                <Button size="sm" className="min-h-11" disabled={!hasText(body) || posting} onClick={() => submit()}>
                   {posting ? "Posting..." : (replyingTo ? "Reply" : "Respond")}
                 </Button>
               </div>

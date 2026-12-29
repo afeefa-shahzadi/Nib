@@ -1,6 +1,7 @@
 "use client"
 import { useState } from "react"
-import { ThumbsUp, ThumbsDown, Trash2, Pin, PinOff, Reply } from "lucide-react"
+import { ThumbsUp, ThumbsDown, Trash2, Pin, PinOff, Reply, Pencil } from "lucide-react"
+import { ConfirmDialog } from "./confirm-dialog"
 import { toggleCommentVote, togglePinComment, deleteComment } from "@/actions/comments"
 import { toast } from "sonner"
 import { ReportButton } from "./report-button"
@@ -12,6 +13,7 @@ export type CommentData = {
   parent_id?: string | null
   user_id?: string
   is_pinned?: boolean
+  edited_at?: string | null
   upvotes?: number
   downvotes?: number
   user_vote?: number
@@ -27,6 +29,7 @@ export function CommentActions({
   onDeleted,
   onRefresh,
   onReply,
+  onEdit,
 }: {
   comment: CommentData
   viewerId: string | null | undefined
@@ -35,6 +38,7 @@ export function CommentActions({
   onDeleted: () => void
   onRefresh: () => void
   onReply?: () => void
+  onEdit?: () => void
 }) {
   const [upvotes, setUpvotes] = useState(comment.upvotes ?? 0)
   const [downvotes, setDownvotes] = useState(comment.downvotes ?? 0)
@@ -90,13 +94,14 @@ export function CommentActions({
 
   return (
     <div className="mt-1.5 flex items-center gap-1">
+      {!isCommentAuthor && (
+        <>
       <button
         onClick={() => handleVote(1)}
-        disabled={isCommentAuthor}
         aria-label={`Helpful${upvotes ? `, ${upvotes}` : ""}`}
         aria-pressed={userVote === 1}
-        title={isCommentAuthor ? "You can't vote on your own response" : "Helpful"}
-        className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-1.5 text-xs transition-colors lg:min-h-7 lg:min-w-7 disabled:cursor-default disabled:opacity-60 ${
+        title="Helpful"
+        className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-1.5 text-xs transition-colors ${
           userVote === 1 ? "text-primary" : "text-muted-foreground hover:text-foreground"
         }`}
       >
@@ -105,11 +110,10 @@ export function CommentActions({
       </button>
       <button
         onClick={() => handleVote(-1)}
-        disabled={isCommentAuthor}
         aria-label={`Not helpful${downvotes ? `, ${downvotes}` : ""}`}
         aria-pressed={userVote === -1}
-        title={isCommentAuthor ? "You can't vote on your own response" : "Not helpful"}
-        className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-1.5 text-xs transition-colors lg:min-h-7 lg:min-w-7 disabled:cursor-default disabled:opacity-60 ${
+        title="Not helpful"
+        className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-1.5 text-xs transition-colors ${
           userVote === -1 ? "text-destructive" : "text-muted-foreground hover:text-foreground"
         }`}
       >
@@ -117,12 +121,14 @@ export function CommentActions({
         {downvotes > 0 && <span>{downvotes}</span>}
       </button>
 
+        </>
+      )}
       {onReply && (
         <button
           onClick={onReply}
           aria-label="Reply"
           title="Reply"
-          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-1.5 text-xs transition-colors lg:min-h-7 lg:min-w-7 ml-1 text-muted-foreground hover:text-foreground"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-1.5 text-xs transition-colors text-muted-foreground hover:text-foreground"
         >
           <Reply className="size-3.5" aria-hidden />
         </button>
@@ -136,7 +142,7 @@ export function CommentActions({
           authed={!!viewerId}
           targetType="comment"
           targetId={comment.id}
-          className="min-h-11 px-1.5 text-xs lg:min-h-7"
+          className="min-h-11 px-1.5 text-xs"
         />
       )}
       {canPin && (
@@ -144,22 +150,40 @@ export function CommentActions({
           onClick={handlePin}
           title={isPinned ? "Unpin" : "Pin to top"}
           aria-label={isPinned ? "Unpin" : "Pin to top"}
-          className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-1.5 text-xs transition-colors lg:min-h-7 lg:min-w-7 ${
+          className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-1.5 text-xs transition-colors ${
             isPinned ? "text-primary" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           {isPinned ? <PinOff className="size-3.5" aria-hidden /> : <Pin className="size-3.5" aria-hidden />}
         </button>
       )}
-      {canDelete && (
+      {isCommentAuthor && onEdit && (
         <button
-          onClick={handleDelete}
-          title="Delete"
-          aria-label="Delete response"
-          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-1.5 text-xs transition-colors lg:min-h-7 lg:min-w-7 text-muted-foreground hover:text-destructive"
+          onClick={onEdit}
+          title="Edit"
+          aria-label="Edit response"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-1.5 text-xs transition-colors text-muted-foreground hover:text-foreground"
         >
-          <Trash2 className="size-3.5" aria-hidden />
+          <Pencil className="size-3.5" aria-hidden />
         </button>
+      )}
+      {canDelete && (
+        <ConfirmDialog
+          destructive
+          title="Delete this response?"
+          description={isCommentAuthor ? "Your response will be removed. This can't be undone." : "This reader's response will be removed. This can't be undone."}
+          confirmLabel="Delete"
+          onConfirm={handleDelete}
+          trigger={
+            <button
+              title="Delete"
+              aria-label="Delete response"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-1.5 text-xs transition-colors text-muted-foreground hover:text-destructive"
+            >
+              <Trash2 className="size-3.5" aria-hidden />
+            </button>
+          }
+        />
       )}
     </div>
   )

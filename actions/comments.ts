@@ -9,6 +9,14 @@ import { COMMENTS_PAGE } from "@/lib/comments"
 import { notifyActivity } from "@/lib/activity-notifications"
 import { enforceMentionPolicy } from "@/lib/mentions.server"
 
+const sanitizeBody = (body: string) =>
+  DOMPurify.sanitize(body, {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: ["style", "iframe", "form", "object", "embed", "link", "meta", "script"],
+    FORBID_ATTR: ["style", "srcdoc", "formaction"],
+    ADD_ATTR: ["class", "target"],
+  })
+
 export async function listComments(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: authData } = await (await createClient()).auth.getUser()
@@ -21,7 +29,7 @@ export async function listComments(args: { data?: any } = {}) {
     if (!(await getViewablePiece(supabaseAdmin, data.piece_id, viewerId))) return []
     let query = supabaseAdmin
       .from("piece_responses")
-      .select("id, body, created_at, user_id, parent_id, sources, quoted_text, serialized_range, is_pinned")
+      .select("id, body, created_at, user_id, parent_id, sources, quoted_text, serialized_range, is_pinned, edited_at")
       .eq("piece_id", data.piece_id)
       .order("is_pinned", { ascending: false })
       .order("created_at", { ascending: false })
@@ -38,7 +46,7 @@ export async function listComments(args: { data?: any } = {}) {
       if (!t) return []
       query = supabaseAdmin
         .from("piece_responses")
-        .select("id, body, created_at, user_id, parent_id, sources, quoted_text, serialized_range, is_pinned")
+        .select("id, body, created_at, user_id, parent_id, sources, quoted_text, serialized_range, is_pinned, edited_at")
         .eq("piece_id", data.piece_id)
         .in("id", [t.id, t.parent_id].filter(Boolean))
     }
@@ -123,12 +131,7 @@ export async function postComment(args: { data?: any } = {}) {
         throw new Error("Reply target not found")
       replyToUserId = parent.user_id
     }
-    const sanitizedBody = DOMPurify.sanitize(data.body, {
-      USE_PROFILES: { html: true },
-      FORBID_TAGS: ["style", "iframe", "form", "object", "embed", "link", "meta", "script"],
-      FORBID_ATTR: ["style", "srcdoc", "formaction"],
-      ADD_ATTR: ["class", "target"],
-    })
+    const sanitizedBody = sanitizeBody(data.body)
 
     const { data: newComment, error } = await supabaseAdmin.from("piece_responses").insert({
       piece_id: data.piece_id,
@@ -201,6 +204,34 @@ export async function deleteComment(commentId: string) {
     throw new Error("Couldn't delete that. Try again.")
   }
   return { success: true }
+}
+
+// Only the response's author can edit it; same limits as posting.
+export async function updateComment(commentId: string, body: string) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: authData } = await (await createClient()).auth.getUser()
+  if (!authData?.user) throw new Error("Unauthorized")
+  const userId = authData.user.id
+  if (typeof body !== "string" || !body.replace(/<[^>]*>|&nbsp;/g, "").trim()) throw new Error("Write something first.")
+  if (body.length > 10_000) throw new Error("Keep responses under 10,000 characters.")
+  const { data: comment } = await supabaseAdmin
+    .from("piece_responses")
+    .select("user_id")
+    .eq("id", commentId)
+    .maybeSingle()
+  if (!comment) throw new Error("Response not found")
+  if (comment.user_id !== userId) throw new Error("You can only edit your own response.")
+  await assertCanPost(userId)
+  const clean = await enforceMentionPolicy(supabaseAdmin, sanitizeBody(body), userId)
+  const { error } = await supabaseAdmin
+    .from("piece_responses")
+    .update({ body: clean, edited_at: new Date().toISOString() })
+    .eq("id", commentId)
+  if (error) {
+    console.error("[comments]", error)
+    throw new Error("Couldn't save your edit. Try again.")
+  }
+  return { success: true, body: clean }
 }
 
 export async function toggleCommentVote(commentId: string, voteType: 1 | -1 | 0) {
