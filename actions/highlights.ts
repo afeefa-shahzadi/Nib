@@ -36,6 +36,9 @@ export async function createHighlight(pieceId: string, text: string) {
   return { success: true, highlightId: data.id }
 }
 
+// No assertCanPost here: a highlight note is private to its author (RLS and
+// every read are scoped to user_id), and the parental-consent gate is for
+// content other people can see.
 export async function createAnnotation(highlightId: string, note: string) {
   const supabase = await createAdminClient()
   const { data: authData } = await (await createClient()).auth.getUser()
