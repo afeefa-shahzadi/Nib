@@ -23,16 +23,21 @@ before(async () => {
 })
 
 const asAdmin = () =>
-  makeFakeClient(({ table, op }) =>
-    table === "org_members" && op === "select" ? { data: { role: "admin" } } : { error: null }
-  )
+  makeFakeClient(({ table, op, filters }) => {
+    if (table === "org_members" && op === "select")
+      return filters.some(([c]) => c === "user_id") ? { data: { role: "admin" } } : { data: [] }
+    if (table === "organizations") return { data: { seats: 10 } }
+    if (table === "org_invites" && op === "select") return { data: [] }
+    return { error: null }
+  })
 
 test("inviteToOrg never stores an owner invite", async () => {
   fake = asAdmin()
   await orgs.inviteToOrg({ data: { org_id: "o1", email: "X@Y.co", role: "owner" } })
-  const row = (fake.calls.find((c) => c.table === "org_invites") as any).rows
+  const row = (fake.calls.find((c) => c.table === "org_invites") as any).rows[0]
   assert.equal(row.role, "member")
-  assert.equal(row.invited_by, "u1")
+  // org_invites has no invited_by column; writing one made every invite fail.
+  assert.equal("invited_by" in row, false)
 })
 
 test("bulkInviteMembers keeps admin, downgrades anything else", async () => {
