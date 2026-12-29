@@ -174,9 +174,21 @@ export function ComposerHeader({
         <Button size="sm" variant="outline" onClick={onSave}>
           <Save className="mr-1 size-4" /> Save
         </Button>
-        <Button size="sm" onClick={onPublish} title="Cmd/Ctrl + Enter">
-          {status === "published" ? "Unpublish" : "Publish"}
-        </Button>
+        <ConfirmDialog
+          trigger={
+            <Button size="sm" title="Cmd/Ctrl + Enter">
+              {status === "published" ? "Unpublish" : "Publish"}
+            </Button>
+          }
+          title={status === "published" ? "Unpublish this piece?" : "Publish this piece?"}
+          description={
+            status === "published"
+              ? "Readers will no longer be able to open it. You can publish it again any time."
+              : "It will appear on your profile and in the feed straight away."
+          }
+          confirmLabel={status === "published" ? "Unpublish" : "Publish"}
+          onConfirm={onPublish}
+        />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button id="tour-more" size="icon" variant="ghost" aria-label="More actions">

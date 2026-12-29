@@ -47,11 +47,19 @@ test("bulk update only writes status, visibility and tags (no author_id takeover
 
 test("scheduling goes through the consent gate, like publishing", async () => {
   fake = makeFakeClient(() => ({ data: null, error: null }), "u1")
-  await mutations.bulkUpdatePieces({ data: { ids: ["p1"], patch: { status: "scheduled" } } })
+  await mutations.bulkUpdatePieces({ data: { ids: ["p1"], patch: { status: "scheduled" } } }).catch(() => {})
   assert.equal(consentChecks, 1)
   consentChecks = 0
   await mutations.updatePiece({ data: { id: "p1", status: "scheduled" } }).catch(() => {})
   assert.equal(consentChecks, 1)
+})
+
+test("an untitled or empty piece can't be published or scheduled", async () => {
+  fake = makeFakeClient(({ table }: ResolveCtx): any =>
+    table === "blocks" ? { data: [{ type: "paragraph", content: { text: "" } }] } : { data: { title: "Untitled piece" } }, "u1")
+  await assert.rejects(mutations.updatePiece({ data: { id: "p1", status: "published" } }), /title/)
+  await assert.rejects(mutations.updatePiece({ data: { id: "p1", status: "published", title: "Real" } }), /empty/)
+  await assert.rejects(mutations.bulkUpdatePieces({ data: { ids: ["p1"], patch: { status: "scheduled" } } }), /title/)
 })
 
 test("an author can't sponsor their own piece, and the amount must be whole paise", async () => {

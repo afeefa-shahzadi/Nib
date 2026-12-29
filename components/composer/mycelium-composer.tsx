@@ -801,9 +801,15 @@ export function MyceliumComposer({ pieceId }: Props) {
       status: status === "published" ? "draft" : "published",
     })
     if (!ok) return
-    toast.success(status === "published" ? "Unpublished" : "Published")
+    if (status === "published") toast.success("Unpublished")
+    else
+      toast.success("Published", {
+        action: currentUser.handle
+          ? { label: "View piece", onClick: () => window.open(`/u/${currentUser.handle}/${slug}`, "_blank") }
+          : undefined,
+      })
     await q.refetch()
-  }, [flushBlocks, flushMeta, status, q])
+  }, [flushBlocks, flushMeta, status, q, currentUser.handle, slug])
 
   // keyboard shortcut: Cmd/Ctrl+S (save), Cmd/Ctrl+Enter (publish/unpublish)
   useEffect(() => {

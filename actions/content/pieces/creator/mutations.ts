@@ -2,6 +2,7 @@
 "use server"
 import { insertNotifications, notifyPieceMentions } from "@/lib/activity-notifications"
 import { assertCanPost } from "@/lib/parental-consent"
+import { publishProblem } from "@/lib/content/publishable"
 import { normalizePiecePrice } from "@/lib/piece-price"
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
@@ -212,6 +213,16 @@ export async function importMarkdown(args: { data?: any } = {}) {
 }
 
 // ---------- CREATOR: update piece meta ----------
+// Refuse to publish or schedule a piece with no title or no content.
+async function assertPublishable(supabase: any, id: string, titleOverride?: string) {
+  const [{ data: piece }, { data: blocks }] = await Promise.all([
+    supabase.from("content_objects").select("title").eq("id", id).single(),
+    supabase.from("blocks").select("type, content").eq("content_object_id", id),
+  ])
+  const problem = publishProblem(titleOverride ?? piece?.title, blocks ?? [])
+  if (problem) throw new Error(problem)
+}
+
 export async function updatePiece(args: { data?: any } = {}) {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
@@ -283,6 +294,7 @@ export async function updatePiece(args: { data?: any } = {}) {
       // Scheduled pieces go live from the cron job, so gate them like publishing.
       await assertCanPost(context.userId!)
       await assertNotRestricted(await createServiceRoleClient(), context.userId!, "publish")
+      await assertPublishable(context.supabase, data.id, data.title)
     }
     if (data.status === "published") {
       await assertCanPost(context.userId!)
@@ -294,6 +306,7 @@ export async function updatePiece(args: { data?: any } = {}) {
         context.userId!,
         "publish"
       )
+      await assertPublishable(context.supabase, data.id, data.title)
       // Get current piece to see if it was already published
       const { data: currentPiece } = await context.supabase
         .from("content_objects")
@@ -494,6 +507,7 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
       // Scheduled pieces go live from the cron job, so gate them like publishing.
       await assertCanPost(context.userId!)
       await assertNotRestricted(await createServiceRoleClient(), context.userId!, "publish")
+      for (const id of data.ids) await assertPublishable(context.supabase, id)
     }
     if (data.patch.status === "published") {
       await assertCanPost(context.userId!)
@@ -504,6 +518,7 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
         context.userId!,
         "publish"
       )
+      for (const id of data.ids) await assertPublishable(context.supabase, id)
       patch.published_at = new Date().toISOString()
       // Same default as updatePiece: publishing a default-'private' piece
       // would 404 publicly, so bulk-publish flips those rows to public
