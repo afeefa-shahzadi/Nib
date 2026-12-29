@@ -62,9 +62,12 @@ export async function POST(request: NextRequest) {
           // Idempotent settlement: credits the creator's ledger and notifies
           // them exactly once, whether the client confirm or this webhook wins
           // the created->paid transition.
-          const { settlePaidPurchase } =
+          const { settlePaidPurchase, activateSponsorship } =
             await import("@/actions/monetization/payments")
           await settlePaidPurchase(supabaseAdmin, p.order_id, p.id, p.fee)
+          // A sponsor who closed the tab before the client confirm still gets
+          // their sponsorship; the helper is a no-op for other orders.
+          await activateSponsorship(supabaseAdmin, p.order_id, p.id)
 
           // Activate a boost if this order was for one (guarded so a webhook
           // retry can't re-stamp the boost window).

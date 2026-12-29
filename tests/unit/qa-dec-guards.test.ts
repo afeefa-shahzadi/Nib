@@ -80,3 +80,37 @@ test("a paid poll's options and tallies stay hidden from readers without access"
   }, "reader")
   assert.equal(await polls.getPollResults(blockId), null)
 })
+
+test("a captured sponsorship payment activates once and credits the author once", async () => {
+  let status = "pending"
+  fake = makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "sponsorships" && op === "select")
+      return { data: { id: "s1", status, amount_paise: 100000, piece: { author_id: "a1" } } }
+    if (table === "sponsorships" && op === "update") {
+      if (status !== "pending") return { data: null }
+      status = "active"
+      return { data: { id: "s1" } }
+    }
+    if (op === "rpc") return { data: null, error: { code: "42883" } }
+    return { data: null, error: null }
+  }, null)
+  await sponsor.activateSponsorship(fake as any, "order_1", "pay_1")
+  await sponsor.activateSponsorship(fake as any, "order_1", "pay_1")
+  const credits = fake.calls.filter((c: any) => c.table === "earnings_ledger" && c.op === "insert")
+  assert.equal(status, "active")
+  assert.equal(credits.length, 1)
+})
+
+test("activateSponsorship ignores orders that aren't sponsorships", async () => {
+  fake = makeFakeClient(() => ({ data: null, error: null }), null)
+  assert.equal(await sponsor.activateSponsorship(fake as any, "order_x", "pay_x"), null)
+})
+
+test("an org subscription needs a whole number of seats, at least one", async () => {
+  const subs = await import("@/actions/subscriptions")
+  fake = makeFakeClient(({ table }: ResolveCtx): any =>
+    table === "org_members" ? { data: { role: "owner" } } : { data: null }, "u1", "u1@x.test")
+  for (const seats of [0, -3, 2.5, NaN]) {
+    await assert.rejects(subs.createOrgSubscription({ data: { org_id: "o1", seats, currency: "INR" } }), /seats/)
+  }
+})
