@@ -134,6 +134,7 @@ export async function createCollection(args: { data?: any } = {}) {
       description?: string | null
       is_public?: boolean
       price_paise?: number
+      collection_type?: string
     }
     context: ActionContext
   }) => {
@@ -148,6 +149,9 @@ export async function createCollection(args: { data?: any } = {}) {
         // so persist them instead of silently dropping to the column defaults.
         is_public: data.is_public ?? true,
         price_paise: Math.max(0, Math.trunc(data.price_paise ?? 0)),
+        collection_type: ["list", "course", "playbook"].includes(data.collection_type ?? "")
+          ? data.collection_type
+          : "list",
       })
       .select("id")
       .single()
@@ -379,19 +383,86 @@ export async function listCollectionsByCurator(curatorId: string) {
 export async function myCollections() {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
-  const context: ActionContext = {
-    user: _auth?.user,
-    userId: _auth?.user?.id,
-    supabase: supabaseAdmin,
-  }
+  const userId = _auth?.user?.id
+  if (!userId) return []
+  const { data } = await supabaseAdmin
+    .from("collections")
+    .select("id, title, description, is_public, is_personal, price_paise, collection_type, created_at")
+    .eq("curator_id", userId)
+    .order("created_at", { ascending: false })
+  const rows = (data ?? []) as {
+    id: string
+    title: string
+    description: string | null
+    is_public: boolean
+    is_personal: boolean
+    price_paise: number
+    collection_type: string
+    created_at: string
+  }[]
+  const { data: items } = rows.length
+    ? await supabaseAdmin
+        .from("collection_items")
+        .select("collection_id")
+        .in("collection_id", rows.map((r) => r.id))
+    : { data: [] }
+  const counts = new Map<string, number>()
+  for (const i of (items ?? []) as { collection_id: string }[])
+    counts.set(i.collection_id, (counts.get(i.collection_id) ?? 0) + 1)
+  return rows.map((r) => ({ ...r, piece_count: counts.get(r.id) ?? 0 }))
+}
 
-  const __handler = async ({ context }: { context: ActionContext }) => {
-    const { data } = await supabaseAdmin
-      .from("collections")
-      .select("id, title, description, is_public, price_paise, created_at")
-      .eq("curator_id", context.userId!)
-      .order("created_at", { ascending: false })
-    return data ?? []
+const COLLECTION_TYPES = ["list", "course", "playbook"]
+
+// The caller's own collection, never the personal "Saved" list.
+async function ownCuratedCollection(id: string) {
+  const supabaseAdmin = await createAdminClient()
+  const { data: _auth } = await (await createClient()).auth.getUser()
+  const { data: c } = await supabaseAdmin
+    .from("collections")
+    .select("id, curator_id, is_personal")
+    .eq("id", id)
+    .maybeSingle()
+  if (!c || !_auth?.user?.id || c.curator_id !== _auth.user.id) throw new Error("Not your collection")
+  if (c.is_personal) throw new Error("Your Saved list can't be changed here")
+  return supabaseAdmin
+}
+
+// CURATOR: rename, describe, retype or hide a collection.
+export async function updateCollection(args: { data?: any } = {}) {
+  const d = (args?.data ?? {}) as {
+    id: string
+    title: string
+    description?: string | null
+    collection_type?: string
+    is_public?: boolean
   }
-  return await __handler({ context })
+  const db = await ownCuratedCollection(d.id)
+  const title = (d.title ?? "").trim()
+  if (title.length < 2 || title.length > 120) throw new Error("Give the collection a title of 2 to 120 characters")
+  const patch: Record<string, unknown> = { title, description: (d.description ?? "").trim() || null }
+  if (d.collection_type !== undefined) {
+    if (!COLLECTION_TYPES.includes(d.collection_type)) throw new Error("Unknown collection type")
+    patch.collection_type = d.collection_type
+  }
+  if (d.is_public !== undefined) patch.is_public = !!d.is_public
+  const { error } = await db.from("collections").update(patch).eq("id", d.id)
+  if (error) {
+    console.error("[server]", error)
+    throw new Error("Request failed. Please try again.")
+  }
+  return { ok: true }
+}
+
+// CURATOR: delete a collection (its items go with it).
+export async function deleteCollection(args: { data?: any } = {}) {
+  const { id } = (args?.data ?? {}) as { id: string }
+  const db = await ownCuratedCollection(id)
+  await db.from("collection_items").delete().eq("collection_id", id)
+  const { error } = await db.from("collections").delete().eq("id", id)
+  if (error) {
+    console.error("[server]", error)
+    throw new Error("Request failed. Please try again.")
+  }
+  return { ok: true }
 }
