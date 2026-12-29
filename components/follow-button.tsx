@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { UserPlus, UserCheck, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { supabase } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { LoginRequiredDialog } from "@/components/login-required-dialog"
@@ -125,7 +126,7 @@ export function FollowButton({
           aria-label={
             following ? `Unfollow @${authorHandle}` : `Follow @${authorHandle}`
           }
-          className={className}
+          className={cn("min-h-11", className)}
         >
           {busy ? (
             <Loader2 className="mr-1.5 size-3.5 animate-spin" />

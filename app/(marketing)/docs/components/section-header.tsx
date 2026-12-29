@@ -38,7 +38,7 @@ export function SectionHeader({
           onClick={() => copyAnchor(id)}
           aria-label={`Copy link to ${title}`}
           title="Copy link to this section"
-          className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-accent hover:text-primary focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 transition-opacity group-hover:opacity-100 hover:bg-accent hover:text-primary focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
         >
           <LinkIcon className="size-3.5" />
         </button>

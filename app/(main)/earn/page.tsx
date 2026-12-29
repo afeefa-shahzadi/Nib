@@ -219,9 +219,9 @@ export default function EarnPage() {
                         {e.handle ? (
                           <Link
                             href={`/u/${e.handle}`}
-                            className="truncate hover:text-primary"
+                            className="inline-flex min-h-11 min-w-0 items-center hover:text-primary"
                           >
-                            {e.displayName}
+                            <span className="truncate">{e.displayName}</span>
                           </Link>
                         ) : (
                           <span className="truncate">{e.displayName}</span>

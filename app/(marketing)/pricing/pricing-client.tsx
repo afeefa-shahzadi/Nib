@@ -75,13 +75,13 @@ export function PricingPlans() {
             <div className="inline-flex items-center rounded-full border border-border bg-muted/30 p-1">
               <button
                 onClick={() => setIsEdu(false)}
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${!isEdu ? "bg-background text-foreground shadow-sm ring-1 ring-border/50" : "text-muted-foreground hover:text-foreground"}`}
+                className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${!isEdu ? "bg-background text-foreground shadow-sm ring-1 ring-border/50" : "text-muted-foreground hover:text-foreground"}`}
               >
                 For Individuals
               </button>
               <button
                 onClick={() => setIsEdu(true)}
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${isEdu ? "bg-background text-foreground shadow-sm ring-1 ring-border/50" : "text-muted-foreground hover:text-foreground"}`}
+                className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${isEdu ? "bg-background text-foreground shadow-sm ring-1 ring-border/50" : "text-muted-foreground hover:text-foreground"}`}
               >
                 For Teams & Campuses
               </button>
@@ -90,13 +90,13 @@ export function PricingPlans() {
             <div className="inline-flex items-center rounded-full border border-border bg-muted/30 p-1">
               <button
                 onClick={() => setIsYearly(false)}
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${!isYearly ? "bg-background text-foreground shadow-sm ring-1 ring-border/50" : "text-muted-foreground hover:text-foreground"}`}
+                className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${!isYearly ? "bg-background text-foreground shadow-sm ring-1 ring-border/50" : "text-muted-foreground hover:text-foreground"}`}
               >
                 Monthly
               </button>
               <button
                 onClick={() => setIsYearly(true)}
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${isYearly ? "bg-background text-foreground shadow-sm ring-1 ring-border/50" : "text-muted-foreground hover:text-foreground"}`}
+                className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${isYearly ? "bg-background text-foreground shadow-sm ring-1 ring-border/50" : "text-muted-foreground hover:text-foreground"}`}
               >
                 Yearly
               </button>

@@ -65,7 +65,7 @@ export function FlairShop() {
               key={f.id}
               onClick={() => choose(f.id)}
               disabled={pending || (!isOwned && !canAfford)}
-              className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2.5 text-left text-sm transition disabled:opacity-50 ${
+              className={`flex min-h-11 items-center justify-between gap-2 rounded-md border px-3 py-2.5 text-left text-sm transition disabled:opacity-50 ${
                 isEquipped ? "border-primary bg-primary/5" : "border-border/60 hover:border-primary/40"
               }`}
             >

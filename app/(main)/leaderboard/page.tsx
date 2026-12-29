@@ -291,14 +291,14 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                 <th scope="col" className="py-2 text-left font-normal">{who === "pieces" ? "Piece" : "Member"}</th>
                 {board.cols.map((c) => (
                   <th key={c.key} scope="col" className="py-2 text-right font-normal">
-                    <Link href={sortHref(c.key)} className="inline-flex min-h-11 items-center gap-1 hover:text-foreground lg:min-h-8">
+                    <Link href={sortHref(c.key)} className="inline-flex min-h-11 min-w-11 items-center justify-end gap-1 hover:text-foreground lg:min-h-8">
                       {c.label}
                       {arrow(c.key)}
                     </Link>
                   </th>
                 ))}
                 <th scope="col" className="py-2 text-right font-normal">
-                  <Link href={sortHref()} className="inline-flex min-h-11 items-center gap-1 hover:text-foreground lg:min-h-8">
+                  <Link href={sortHref()} className="inline-flex min-h-11 min-w-11 items-center justify-end gap-1 hover:text-foreground lg:min-h-8">
                     {board.unit === "earned" ? "Earned" : board.unit === "score" ? "Score" : board.unit[0].toUpperCase() + board.unit.slice(1)}
                     {arrow()}
                   </Link>
@@ -403,7 +403,7 @@ function Person({
       </span>
     </>
   )
-  const cls = stacked ? "block min-w-0 hover:text-primary" : "flex min-w-0 items-center gap-3 hover:text-primary"
+  const cls = stacked ? "block min-w-0 hover:text-primary" : "flex min-h-11 min-w-0 items-center gap-3 hover:text-primary"
   return r.handle ? (
     <Link href={`/u/${r.handle}`} className={cls}>
       {inner}

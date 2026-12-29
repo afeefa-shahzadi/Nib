@@ -49,7 +49,7 @@ export default function Product() {
               <a
                 key={p.id}
                 href={`#${p.id}`}
-                className="rounded-full border border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+                className="inline-flex min-h-11 items-center rounded-full border border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
               >
                 {p.label}
               </a>
