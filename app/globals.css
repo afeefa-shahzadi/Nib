@@ -395,6 +395,19 @@
   border-radius: var(--radius-md) !important;
   font-weight: 500 !important;
   text-shadow: none !important;
+  min-height: 2.75rem !important;
+  min-width: 2.75rem !important;
+  padding: 0 1rem !important;
+  font-size: 0.875rem !important;
+}
+.theme-driver-popover .driver-popover-close-btn {
+  width: 2.75rem !important;
+  height: 2.75rem !important;
+  border: 0 !important;
+  font-size: 1.25rem !important;
+}
+.theme-driver-popover .driver-popover-title {
+  padding-right: 2rem !important;
 }
 .theme-driver-popover .driver-popover-next-btn {
   background: var(--color-primary) !important;

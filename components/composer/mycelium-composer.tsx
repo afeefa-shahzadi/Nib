@@ -1333,7 +1333,7 @@ export function MyceliumComposer({ pieceId }: Props) {
           id="tour-inspector"
           className={`z-20 transition-all duration-300 ease-in-out bg-background hairline-l shrink-0 overflow-hidden ${
             inspectorCollapsed 
-              ? "w-8 relative"  
+              ? "w-11 relative"
               : "w-[320px]"
           }`}
         >
