@@ -14,6 +14,10 @@ export function Money({ paise }: { paise: number }) {
   return <>{formatPaiseMarket(paise, code)}</>
 }
 
+// SelectValue renders empty on the server (the items live in a closed portal),
+// so the triggers spell out the current label themselves.
+const PERIODS: Record<string, string> = { week: "This week", month: "This month", all: "All time" }
+
 // Every choice lives in the URL so a ranking can be shared or bookmarked.
 export function LeaderboardControls({
   who,
@@ -54,7 +58,7 @@ export function LeaderboardControls({
         <div className="space-y-2">
           <Label htmlFor="lb-by">Rank by</Label>
           <Select value={by} onValueChange={(v) => go({ by: v === boards[0].value ? null : v })}>
-            <SelectTrigger id="lb-by" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="lb-by" className="w-full"><SelectValue>{boards.find((b) => b.value === by)?.label ?? boards[0].label}</SelectValue></SelectTrigger>
             <SelectContent>
               {boards.map((b) => (
                 <SelectItem key={b.value} value={b.value}>{b.label}</SelectItem>
@@ -65,7 +69,7 @@ export function LeaderboardControls({
         <div className="space-y-2">
           <Label htmlFor="lb-period">Period</Label>
           <Select value={period} onValueChange={(v) => go({ period: v === "all" ? null : v })}>
-            <SelectTrigger id="lb-period" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="lb-period" className="w-full"><SelectValue>{PERIODS[period] ?? PERIODS.all}</SelectValue></SelectTrigger>
             <SelectContent>
               <SelectItem value="week">This week</SelectItem>
               <SelectItem value="month">This month</SelectItem>

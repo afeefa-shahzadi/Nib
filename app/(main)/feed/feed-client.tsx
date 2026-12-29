@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { getDiscoverFeed } from "@/actions/social"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -9,7 +10,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import { LoginRequiredDialog } from "@/components/login-required-dialog"
 import { Search, SlidersHorizontal, X } from "lucide-react"
 import { PieceRow } from "@/components/piece-row"
 import { Piece } from "@/lib/types/content"
@@ -47,7 +47,6 @@ export function FeedClient({
   initialTag?: string
 }) {
   const [tab, setTab] = useState<"following" | "discover">("discover")
-  const [loginOpen, setLoginOpen] = useState(false)
   const [q, setQ] = useState("")
   const [debouncedQ, setDebouncedQ] = useState("")
   const [tag, setTag] = useState<string | undefined>(initialTag)
@@ -96,7 +95,20 @@ export function FeedClient({
   const pieces = [...(base?.pieces ?? []), ...extra]
   const hasMore = more ?? base?.hasMore ?? false
 
+  // Auto-load when the "Load more" button scrolls into view; the button stays
+  // as the fallback (keyboard, no IntersectionObserver).
+  const sentinel = useRef<HTMLDivElement>(null)
+  const loadMoreRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || !hasMore || typeof IntersectionObserver === "undefined") return
+    const io = new IntersectionObserver((es) => es[0]?.isIntersecting && loadMoreRef.current(), { rootMargin: "400px" })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [hasMore, pieces.length])
+
   async function loadMore() {
+    if (loadingMore) return
     setLoadingMore(true)
     try {
       const d = (await getDiscoverFeed({ data: { q: debouncedQ || undefined, tag, sort, since, tagged: tagged === "all" ? undefined : tagged, page: page + 1 } })) as Discover
@@ -108,6 +120,10 @@ export function FeedClient({
       setLoadingMore(false)
     }
   }
+
+  useEffect(() => {
+    loadMoreRef.current = loadMore
+  })
 
   const clearAll = () => {
     reset()
@@ -196,7 +212,6 @@ export function FeedClient({
       <Tabs
         value={tab}
         onValueChange={(v) => {
-          if (v === "following" && !signedIn) return setLoginOpen(true)
           setTab(v as "following" | "discover")
         }}
       >
@@ -208,7 +223,22 @@ export function FeedClient({
         <div className="mt-8 grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="min-w-0 lg:col-span-8">
             <TabsContent value="following" className="mt-0">
-              {initialFollowing?.empty || !initialFollowing ? (
+              {!signedIn ? (
+                <div className="hairline-t hairline-b py-12">
+                  <h2 className="font-display text-2xl">Sign in to see who you follow</h2>
+                  <p className="mt-2 max-w-[38rem] text-muted-foreground">
+                    Follow writers and their newest pieces show up here, newest first.
+                  </p>
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <Button asChild className="min-h-11">
+                      <Link href="/login?redirect=/feed">Sign in</Link>
+                    </Button>
+                    <Button asChild variant="outline" className="min-h-11">
+                      <Link href="/signup">Create an account</Link>
+                    </Button>
+                  </div>
+                </div>
+              ) : initialFollowing?.empty || !initialFollowing ? (
                 <div className="hairline-t hairline-b py-12">
                   <h2 className="font-display text-2xl">Nothing here yet</h2>
                   <p className="mt-2 max-w-[38rem] text-muted-foreground">
@@ -272,9 +302,9 @@ export function FeedClient({
                     ))}
                   </ul>
                   {hasMore && (
-                    <div className="mt-8 flex justify-center">
-                      <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
-                        {loadingMore ? <Spinner /> : "Load more"}
+                    <div ref={sentinel} className="mt-8 flex justify-center">
+                      <Button variant="outline" className="min-h-11" onClick={loadMore} disabled={loadingMore}>
+                        {loadingMore ? <><Spinner /> Loading more pieces…</> : `Load more · showing ${pieces.length}`}
                       </Button>
                     </div>
                   )}
@@ -297,14 +327,6 @@ export function FeedClient({
           )}
         </div>
       </Tabs>
-
-      <LoginRequiredDialog
-        open={loginOpen}
-        onOpenChange={setLoginOpen}
-        title="Sign in to see who you follow"
-        description="Follow writers and their newest pieces show up here."
-        redirectTo="/feed"
-      />
     </>
   )
 }

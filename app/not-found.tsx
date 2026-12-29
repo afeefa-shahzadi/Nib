@@ -1,37 +1,38 @@
+import type { Metadata } from "next"
 import Link from "next/link"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+
+export const metadata: Metadata = { title: "Page not found — Nib" }
 
 // Root not-found: renders for any notFound() call and for any URL that matches
-// no route in the app (Next routes unmatched requests here), returning a 404.
+// no route in the app. Unknown /u/ profile and piece URLs are rewritten here
+// by proxy.ts so they get a real 404 status.
 export default function NotFound() {
   return (
     <main className="flex min-h-[80vh] items-center justify-center px-6 py-16">
       <div className="w-full max-w-md space-y-6 text-center">
-        <div className="text-5xl" aria-hidden="true">
-          🍄
-        </div>
         <div className="space-y-2">
           <p className="font-display text-6xl leading-none text-primary">404</p>
           <h1 className="font-display text-2xl font-semibold text-foreground">
-            This page grew elsewhere
+            We couldn’t find that page
           </h1>
           <p className="text-sm text-muted-foreground">
-            The page you’re after doesn’t exist, moved, or was never published.
-            Nothing to read here yet.
+            The link may be broken, or the page may have moved or been unpublished.
+            Try searching for it.
           </p>
         </div>
+        <form action="/search" className="flex gap-2" role="search">
+          <Input name="q" placeholder="Search pieces and writers" aria-label="Search" className="min-h-11" />
+          <Button type="submit" className="min-h-11">Search</Button>
+        </form>
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-          >
-            Back home
-          </Link>
-          <Link
-            href="/feed"
-            className="inline-flex items-center rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Explore the feed
-          </Link>
+          <Button asChild className="min-h-11">
+            <Link href="/">Back home</Link>
+          </Button>
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href="/feed">Explore the feed</Link>
+          </Button>
         </div>
       </div>
     </main>

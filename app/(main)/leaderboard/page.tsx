@@ -208,7 +208,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       <div className="lg:sticky lg:top-24 lg:col-span-5">
         <h1 className="font-display text-4xl leading-[1.05] sm:text-5xl">Leaderboard</h1>
         <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-          The most-read writers, the most active readers and the pieces readers engage with most. Updates every minute.
+          The most-read writers, the most active readers and the pieces readers engage with most. Refreshed every 5 minutes.
         </p>
 
         <LeaderboardControls
