@@ -48,7 +48,7 @@ export function PieceRow({ p, pinned }: { p: Piece; pinned?: boolean }) {
         <ul className="flex flex-wrap gap-x-3 pb-4 text-sm text-muted-foreground" aria-label="Topics">
           {tags.map((t) => (
             <li key={t}>
-              <Link href={`/feed?tag=${encodeURIComponent(t)}`} className="inline-flex min-h-11 items-center hover:text-primary hover:underline lg:min-h-8">
+              <Link href={`/feed?tag=${encodeURIComponent(t)}`} className="inline-flex min-h-11 min-w-11 items-center hover:text-primary hover:underline lg:min-h-8">
                 #{t}
               </Link>
             </li>

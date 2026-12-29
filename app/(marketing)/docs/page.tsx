@@ -149,7 +149,7 @@ export default function DocsPage() {
                       key={s.id}
                       href={`#${s.id}`}
                       aria-current={active === s.id ? "location" : undefined}
-                      className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md md:whitespace-normal px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground aria-[current=location]:bg-accent aria-[current=location]:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                      className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md md:whitespace-normal px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground aria-[current=location]:bg-accent aria-[current=location]:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       <Icon className="size-3.5" aria-hidden />
                       {s.label}
