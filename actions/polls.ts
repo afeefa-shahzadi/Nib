@@ -1,6 +1,6 @@
 "use server"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
-import { getViewablePiece } from "@/actions/content/helpers"
+import { getViewablePiece, viewerHasAuthorAccess } from "@/actions/content/helpers"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { tallyPoll } from "@/lib/poll"
 
@@ -10,10 +10,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 async function pollOptions(blockId: string, viewerId: string | null): Promise<string[] | null> {
   if (!UUID.test(blockId)) return null
   const db = await createAdminClient()
-  const { data: b } = await db.from("blocks").select("content_object_id, type, content").eq("id", blockId).maybeSingle()
+  const { data: b } = await db.from("blocks").select("content_object_id, type, content, monetization_eligible").eq("id", blockId).maybeSingle()
   const c = (b?.content ?? {}) as { exerciseType?: string; options?: { text?: string }[] }
   if (!b || b.type !== "exercise" || c.exerciseType !== "poll") return null
-  if (!(await getViewablePiece(db, b.content_object_id, viewerId))) return null
+  const piece = await getViewablePiece(db, b.content_object_id, viewerId)
+  if (!piece) return null
+  // A poll in a paid block is part of the paywalled text.
+  if (b.monetization_eligible && !(await viewerHasAuthorAccess(viewerId, piece.author_id, piece.id))) return null
   return (c.options ?? []).map((o) => (o.text ?? "").trim()).filter(Boolean)
 }
 

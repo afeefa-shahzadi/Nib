@@ -276,9 +276,17 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
     context: ActionContext
   }) => {
     if (!context.userId) throw new Error("Must be logged in to sponsor")
-    if (data.amountPaise < 100000)
+    if (!Number.isInteger(data.amountPaise) || data.amountPaise < 100000)
       throw new Error("Minimum sponsorship is ₹1,000")
     const supabaseAdmin = await createAdminClient()
+    // Sponsoring your own piece would wash money into your own earnings.
+    const { data: piece } = await supabaseAdmin
+      .from("content_objects")
+      .select("author_id")
+      .eq("id", data.contentObjectId)
+      .maybeSingle()
+    if (piece?.author_id === context.userId)
+      throw new Error("You can't sponsor your own piece.")
     await assertMonetizable(supabaseAdmin, data.contentObjectId)
 
     // rz() already returns parsed JSON and throws on API error.

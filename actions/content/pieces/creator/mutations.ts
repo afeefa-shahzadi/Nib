@@ -279,6 +279,11 @@ export async function updatePiece(args: { data?: any } = {}) {
     } | null = null
     let authorDetails: { display_name: string; handle: string } | null = null
 
+    if (data.status === "scheduled") {
+      // Scheduled pieces go live from the cron job, so gate them like publishing.
+      await assertCanPost(context.userId!)
+      await assertNotRestricted(await createServiceRoleClient(), context.userId!, "publish")
+    }
     if (data.status === "published") {
       await assertCanPost(context.userId!)
       // Reputation gate: a restricted creator cannot publish. restricted_until is
@@ -479,7 +484,17 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
     }
     context: ActionContext
   }) => {
-    const patch: Record<string, unknown> = { ...data.patch }
+    // Only these fields; RLS lets co-authors and org members update the row, so
+    // a free-form patch could rewrite author_id, price or org.
+    const patch: Record<string, unknown> = {}
+    for (const k of ["status", "visibility", "tags"] as const) {
+      if (data.patch?.[k] !== undefined) patch[k] = data.patch[k]
+    }
+    if (data.patch.status === "scheduled") {
+      // Scheduled pieces go live from the cron job, so gate them like publishing.
+      await assertCanPost(context.userId!)
+      await assertNotRestricted(await createServiceRoleClient(), context.userId!, "publish")
+    }
     if (data.patch.status === "published") {
       await assertCanPost(context.userId!)
       // restricted_until is service-role-only; check the gate with the true
