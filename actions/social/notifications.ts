@@ -4,7 +4,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 
 // ---------- NOTIFICATIONS ----------
-export async function listNotifications() {
+export async function listNotifications(opts: { before?: string } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {
@@ -14,12 +14,13 @@ export async function listNotifications() {
   }
 
   const __handler = async ({ context }: { context: ActionContext }) => {
-    const { data, error } = await context.supabase
+    let q = context.supabase
       .from("notifications")
       .select("id, type, payload, read_at, created_at")
       .eq("user_id", context.userId!)
-      .order("created_at", { ascending: false })
-      .limit(50)
+    // `before` pages back: only rows older than the last one shown.
+    if (typeof opts?.before === "string" && !isNaN(Date.parse(opts.before))) q = q.lt("created_at", opts.before)
+    const { data, error } = await q.order("created_at", { ascending: false }).limit(50)
     if (error) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
