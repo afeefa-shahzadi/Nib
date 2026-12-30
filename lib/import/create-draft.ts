@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { CO_COLS, slugify, ensureUserWorkspace } from "@/actions/content/helpers"
 import type { ImportedBlock } from "./html-to-blocks"
+import { UserError } from "@/lib/user-error"
 
 // Create a draft content_object + its blocks from parsed import rows. Shared by
 // every importer (zip, url). Mirrors the insert importMarkdown does — kept here
@@ -24,7 +25,7 @@ export async function createDraftWithBlocks(
     .single()
   if (error || !piece) {
     console.error("[import] create draft failed:", error)
-    throw new Error("Could not create draft.")
+    throw new UserError("Could not create draft.")
   }
 
   // Cap at 500 blocks/piece (same as importMarkdown) to bound a pathological
@@ -41,7 +42,7 @@ export async function createDraftWithBlocks(
   const { error: bErr } = await supabase.from("blocks").insert(insertRows)
   if (bErr) {
     console.error("[import] block insert failed:", bErr)
-    throw new Error("Draft created, but its blocks failed to save.")
+    throw new UserError("Draft created, but its blocks failed to save.")
   }
   return { id: piece.id, slug: piece.slug, title: piece.title }
 }

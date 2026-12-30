@@ -4,6 +4,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { canonicalRunLang } from "@/lib/code-languages"
+import { UserError } from "@/lib/user-error"
 
 // Piston runs as a separate container (sandboxes untrusted user code); it must
 // never share a process with this app. Point PISTON_API_URL at wherever it's
@@ -24,16 +25,16 @@ async function fetchWithRetry(url: string, options: RequestInit, retries = 3, ba
     // If rate limited (429), wait and retry
     if (response.status === 429) {
       attempt++;
-      if (attempt === retries) throw new Error("Rate limit exceeded. Please try again later.");
+      if (attempt === retries) throw new UserError("Rate limit exceeded. Please try again later.");
       await new Promise(resolve => setTimeout(resolve, backoffMs * Math.pow(2, attempt - 1)));
       continue;
     }
     if (!response.ok) {
-      throw new Error(`API error: ${response.statusText}`);
+      throw new Error(`API error: ${response.statusText}`); // internal: stays masked in production
     }
     return response;
   }
-  throw new Error("Failed after retries");
+  throw new Error("Failed after retries"); // internal: stays masked in production
 }
 
 export async function executeCode(language: string, codeOrFiles: string | { name?: string; content: string }[]) {

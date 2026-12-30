@@ -8,6 +8,7 @@ import { checkRateLimit } from "@/lib/rate-limit.server"
 import { COMMENTS_PAGE } from "@/lib/comments"
 import { notifyActivity } from "@/lib/activity-notifications"
 import { enforceMentionPolicy } from "@/lib/mentions.server"
+import { UserError } from "@/lib/user-error"
 
 const sanitizeBody = (body: string) =>
   DOMPurify.sanitize(body, {
@@ -113,13 +114,13 @@ export async function postComment(args: { data?: any } = {}) {
     userId: string
   }) => {
     await assertCanPost(userId)
-    if (!data.body?.trim()) throw new Error("Write something first.")
-    if (data.body.length > 10_000) throw new Error("Keep responses under 10,000 characters.")
-    if (data.quoted_text && data.quoted_text.length > 1_000) throw new Error("That quote is too long.")
+    if (!data.body?.trim()) throw new UserError("Write something first.")
+    if (data.body.length > 10_000) throw new UserError("Keep responses under 10,000 characters.")
+    if (data.quoted_text && data.quoted_text.length > 1_000) throw new UserError("That quote is too long.")
     if (data.serialized_range && JSON.stringify(data.serialized_range).length > 4_000)
-      throw new Error("That selection is too long.")
+      throw new UserError("That selection is too long.")
     if (!(await getViewablePiece(supabaseAdmin, data.piece_id, userId)))
-      throw new Error("Piece not found")
+      throw new UserError("Piece not found")
     let replyToUserId: string | null = null
     if (data.parent_id) {
       const { data: parent } = await supabaseAdmin
@@ -128,7 +129,7 @@ export async function postComment(args: { data?: any } = {}) {
         .eq("id", data.parent_id)
         .maybeSingle()
       if (!parent || parent.piece_id !== data.piece_id)
-        throw new Error("Reply target not found")
+        throw new UserError("Reply target not found")
       replyToUserId = parent.user_id
     }
     const sanitizedBody = sanitizeBody(data.body)
@@ -146,7 +147,7 @@ export async function postComment(args: { data?: any } = {}) {
     `).single()
     if (error) {
       console.error("[comments]", error)
-      throw new Error("Couldn't post your response. Try again.")
+      throw new UserError("Couldn't post your response. Try again.")
     }
     await notifyActivity(supabaseAdmin, {
       actorId: userId,
@@ -159,9 +160,9 @@ export async function postComment(args: { data?: any } = {}) {
     return { success: true, data: newComment }
   }
 
-  if (!authData?.user) throw new Error("Unauthorized")
+  if (!authData?.user) throw new UserError("Unauthorized")
   if (!(await checkRateLimit("comment", authData.user.id, 20, 600)).ok)
-    throw new Error("You're commenting too fast. Try again in a few minutes.")
+    throw new UserError("You're commenting too fast. Try again in a few minutes.")
 
   return await __handler({
     data: args?.data as { piece_id: string; body: string; parent_id?: string; quoted_text?: string; serialized_range?: any },
@@ -172,7 +173,7 @@ export async function postComment(args: { data?: any } = {}) {
 export async function deleteComment(commentId: string) {
   const supabaseAdmin = await createAdminClient()
   const { data: authData } = await (await createClient()).auth.getUser()
-  if (!authData?.user) throw new Error("Unauthorized")
+  if (!authData?.user) throw new UserError("Unauthorized")
 
   // Fetch comment to verify ownership. Resolve the piece author server-side —
   // never trust a client-supplied pieceAuthorId (caller could pass their own id).
@@ -182,7 +183,7 @@ export async function deleteComment(commentId: string) {
     .eq("id", commentId)
     .single()
 
-  if (!comment) throw new Error("Comment not found")
+  if (!comment) throw new UserError("Comment not found")
 
   const { data: piece } = await supabaseAdmin
     .from("content_objects")
@@ -192,7 +193,7 @@ export async function deleteComment(commentId: string) {
 
   const isCommentAuthor = comment.user_id === authData.user.id
   const isPieceAuthor = !!piece && piece.author_id === authData.user.id
-  if (!isCommentAuthor && !isPieceAuthor) throw new Error("Unauthorized")
+  if (!isCommentAuthor && !isPieceAuthor) throw new UserError("Unauthorized")
 
   const { error } = await supabaseAdmin
     .from("piece_responses")
@@ -201,7 +202,7 @@ export async function deleteComment(commentId: string) {
 
   if (error) {
     console.error("[comments]", error)
-    throw new Error("Couldn't delete that. Try again.")
+    throw new UserError("Couldn't delete that. Try again.")
   }
   return { success: true }
 }
@@ -210,17 +211,17 @@ export async function deleteComment(commentId: string) {
 export async function updateComment(commentId: string, body: string) {
   const supabaseAdmin = await createAdminClient()
   const { data: authData } = await (await createClient()).auth.getUser()
-  if (!authData?.user) throw new Error("Unauthorized")
+  if (!authData?.user) throw new UserError("Unauthorized")
   const userId = authData.user.id
-  if (typeof body !== "string" || !body.replace(/<[^>]*>|&nbsp;/g, "").trim()) throw new Error("Write something first.")
-  if (body.length > 10_000) throw new Error("Keep responses under 10,000 characters.")
+  if (typeof body !== "string" || !body.replace(/<[^>]*>|&nbsp;/g, "").trim()) throw new UserError("Write something first.")
+  if (body.length > 10_000) throw new UserError("Keep responses under 10,000 characters.")
   const { data: comment } = await supabaseAdmin
     .from("piece_responses")
     .select("user_id")
     .eq("id", commentId)
     .maybeSingle()
-  if (!comment) throw new Error("Response not found")
-  if (comment.user_id !== userId) throw new Error("You can only edit your own response.")
+  if (!comment) throw new UserError("Response not found")
+  if (comment.user_id !== userId) throw new UserError("You can only edit your own response.")
   await assertCanPost(userId)
   const clean = await enforceMentionPolicy(supabaseAdmin, sanitizeBody(body), userId)
   const { error } = await supabaseAdmin
@@ -229,7 +230,7 @@ export async function updateComment(commentId: string, body: string) {
     .eq("id", commentId)
   if (error) {
     console.error("[comments]", error)
-    throw new Error("Couldn't save your edit. Try again.")
+    throw new UserError("Couldn't save your edit. Try again.")
   }
   return { success: true, body: clean }
 }
@@ -237,9 +238,9 @@ export async function updateComment(commentId: string, body: string) {
 export async function toggleCommentVote(commentId: string, voteType: 1 | -1 | 0) {
   const supabaseAdmin = await createAdminClient()
   const { data: authData } = await (await createClient()).auth.getUser()
-  if (!authData?.user) throw new Error("Unauthorized")
+  if (!authData?.user) throw new UserError("Unauthorized")
   const userId = authData.user.id
-  if (![1, -1, 0].includes(voteType)) throw new Error("Invalid vote")
+  if (![1, -1, 0].includes(voteType)) throw new UserError("Invalid vote")
   // Same rules as claps: the response must exist on a piece you can see, and not be yours.
   const { data: target } = await supabaseAdmin
     .from("piece_responses")
@@ -247,10 +248,10 @@ export async function toggleCommentVote(commentId: string, voteType: 1 | -1 | 0)
     .eq("id", commentId)
     .maybeSingle()
   if (!target || !(await getViewablePiece(supabaseAdmin, target.piece_id, userId)))
-    throw new Error("Response not found")
-  if (target.user_id === userId) throw new Error("You can't vote on your own response.")
+    throw new UserError("Response not found")
+  if (target.user_id === userId) throw new UserError("You can't vote on your own response.")
   if (!(await checkRateLimit("comment_vote", userId, 60, 600)).ok)
-    throw new Error("You're voting a lot. Try again in a few minutes.")
+    throw new UserError("You're voting a lot. Try again in a few minutes.")
 
   if (voteType === 0) {
     // Remove vote
@@ -266,7 +267,7 @@ export async function toggleCommentVote(commentId: string, voteType: 1 | -1 | 0)
       .upsert({ response_id: commentId, user_id: userId, vote_type: voteType }, { onConflict: "response_id,user_id" })
     if (error) {
       console.error("[comments]", error)
-      throw new Error("Couldn't save your vote.")
+      throw new UserError("Couldn't save your vote.")
     }
   }
   return { success: true }
@@ -275,7 +276,7 @@ export async function toggleCommentVote(commentId: string, voteType: 1 | -1 | 0)
 export async function togglePinComment(commentId: string, isPinned: boolean) {
   const supabaseAdmin = await createAdminClient()
   const { data: authData } = await (await createClient()).auth.getUser()
-  if (!authData?.user) throw new Error("Unauthorized")
+  if (!authData?.user) throw new UserError("Unauthorized")
 
   // Pinning is a moderation action reserved for the piece's author.
   const { data: comment } = await supabaseAdmin
@@ -283,14 +284,14 @@ export async function togglePinComment(commentId: string, isPinned: boolean) {
     .select("piece_id")
     .eq("id", commentId)
     .single()
-  if (!comment) throw new Error("Comment not found")
+  if (!comment) throw new UserError("Comment not found")
   const { data: piece } = await supabaseAdmin
     .from("content_objects")
     .select("author_id")
     .eq("id", comment.piece_id)
     .maybeSingle()
   if (!piece || piece.author_id !== authData.user.id)
-    throw new Error("Unauthorized")
+    throw new UserError("Unauthorized")
 
   const { error } = await supabaseAdmin
     .from("piece_responses")
@@ -299,7 +300,7 @@ export async function togglePinComment(commentId: string, isPinned: boolean) {
 
   if (error) {
     console.error("[comments]", error)
-    throw new Error("Couldn't update that response.")
+    throw new UserError("Couldn't update that response.")
   }
   return { success: true }
 }

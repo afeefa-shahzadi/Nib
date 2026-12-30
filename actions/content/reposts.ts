@@ -4,6 +4,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { ensureUserWorkspace } from "./helpers"
 import { checkRateLimit } from "@/lib/rate-limit.server"
+import { UserError } from "@/lib/user-error"
 
 // Titles, handles and notes come from users; never put them into stored HTML raw.
 const esc = (s: string) =>
@@ -31,26 +32,26 @@ export async function repostPiece(args: { data?: any } = {}) {
     }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     // A repost is a draft in the writer's pieces; without author mode they'd never see it.
     const { data: roles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId)
     if (!(roles ?? []).some((r: { role: string }) => r.role === "creator" || r.role === "admin"))
-      throw new Error("Turn on author mode in Settings to repost. A repost is a draft in your pieces.")
+      throw new UserError("Turn on author mode in Settings to repost. A repost is a draft in your pieces.")
     const note = (data.note ?? "").trim()
-    if (note.length > MAX_NOTE) throw new Error(`Keep the note under ${MAX_NOTE} characters.`)
+    if (note.length > MAX_NOTE) throw new UserError(`Keep the note under ${MAX_NOTE} characters.`)
     const rl = await checkRateLimit("repost", context.userId, 10, 3600)
-    if (!rl.ok) throw new Error("You've reposted a lot this hour. Try again later.")
+    if (!rl.ok) throw new UserError("You've reposted a lot this hour. Try again later.")
     const { data: original } = await supabaseAdmin
       .from("content_objects")
       .select("id, title, slug, author_id, repost_credits_required, summary, status, visibility")
       .eq("id", data.original_piece_id)
       .single()
-    if (!original) throw new Error("Original piece not found")
+    if (!original) throw new UserError("Original piece not found")
     // Only public, published pieces can be reposted — otherwise a draft's
     // title/summary leak into a new public repost.
     if (original.status !== "published" || original.visibility !== "public")
-      throw new Error("Only published public pieces can be reposted")
-    if (original.author_id === context.userId) throw new Error("You can't repost your own piece")
+      throw new UserError("Only published public pieces can be reposted")
+    if (original.author_id === context.userId) throw new UserError("You can't repost your own piece")
     // One repost per piece per reader: hand back the existing draft instead of piling up copies.
     // The repost is recorded on the new piece itself (reposted_from).
     const { data: existing } = await supabaseAdmin
@@ -98,7 +99,7 @@ export async function repostPiece(args: { data?: any } = {}) {
       .single()
     if (cErr || !repost) {
       console.error("[server]", cErr)
-      throw new Error("Could not create repost")
+      throw new UserError("Could not create repost")
     }
 
     const blocks: Array<Record<string, unknown>> = []
@@ -127,7 +128,7 @@ export async function repostPiece(args: { data?: any } = {}) {
       // Don't leave a half-built (possibly uncredited) draft behind.
       console.error("[repost]", bErr)
       await supabaseAdmin.from("content_objects").delete().eq("id", repost.id)
-      throw new Error("Could not create repost")
+      throw new UserError("Could not create repost")
     }
 
     return { id: repost.id, credited, existing: false }

@@ -1,6 +1,7 @@
 import { nibButton } from "@/lib/email-layout"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { sendEmail } from "@/lib/email"
+import { UserError } from "@/lib/user-error"
 
 // Creator strike & reputation gate. See
 // docs/superpowers/specs/2026-07-18-creator-strike-gate-design.md
@@ -75,13 +76,13 @@ export async function assertNotRestricted(
   if (!r.restricted) return
   const noun = kind === "payout" ? "Payouts" : "Publishing"
   if (r.permanent)
-    throw new Error("Your account is restricted. You can appeal from Studio.")
+    throw new UserError("Your account is restricted. You can appeal from Studio.")
   const when = r.until!.toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
   })
-  throw new Error(
+  throw new UserError(
     `${noun} restricted until ${when} — a piece was removed for a policy violation. You can appeal from Studio.`
   )
 }

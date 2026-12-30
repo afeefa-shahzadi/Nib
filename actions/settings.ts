@@ -2,6 +2,7 @@
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { HANDLE_RE } from "@/lib/handle"
 import { checkRateLimit } from "@/lib/rate-limit.server"
+import { UserError } from "@/lib/user-error"
 
 // Live check for the settings handle field. Your own current handle counts as available.
 export async function checkHandle(raw: string): Promise<{ ok: boolean; reason?: string }> {
@@ -24,7 +25,7 @@ export async function checkHandle(raw: string): Promise<{ ok: boolean; reason?: 
 async function me() {
   const { data: auth } = await (await createClient()).auth.getUser()
   const email = auth.user?.email?.toLowerCase()
-  if (!email) throw new Error("Sign in first.")
+  if (!email) throw new UserError("Sign in first.")
   return { email, db: await createServiceRoleClient() }
 }
 
@@ -45,7 +46,7 @@ export async function setEmailPrefs(prefs: { newPieces: boolean }) {
     await db.from("email_unsubscribes").delete().eq("email", email).is("author_id", null)
   } else {
     const { error } = await db.from("email_unsubscribes").insert({ email, author_id: null })
-    if (error && error.code !== "23505") throw new Error("Couldn't save. Try again.")
+    if (error && error.code !== "23505") throw new UserError("Couldn't save. Try again.")
   }
   return { ok: true }
 }

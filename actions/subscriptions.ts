@@ -5,13 +5,14 @@ import { ActionContext } from "@/lib/types/actions"
 import { CurrencyCode } from "@/lib/currency"
 import { getServerLocalAmount } from "@/lib/currency-server"
 import { isLaunchFree, type Plan, assertPaymentsOpen } from "@/lib/plan"
+import { UserError } from "@/lib/user-error"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
 
 function rzAuth() {
   const id = process.env.RAZORPAY_KEY_ID
   const secret = process.env.RAZORPAY_KEY_SECRET
-  if (!id || !secret) throw new Error("Razorpay not configured")
+  if (!id || !secret) throw new Error("Razorpay not configured") // internal: stays masked in production
   return "Basic " + Buffer.from(`${id}:${secret}`).toString("base64")
 }
 
@@ -29,7 +30,7 @@ async function rz(path: string, init: RequestInit = {}) {
     const msg =
       (body as { error?: { description?: string } })?.error?.description ??
       `Razorpay ${res.status}`
-    throw new Error(msg)
+    throw new Error(msg) // internal: stays masked in production
   }
   return body
 }
@@ -81,7 +82,7 @@ export async function createStudioSubscription(args: { data?: any } = {}) {
     data: { currency: CurrencyCode }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     const planId = await ensurePlan(
       "Nib Studio",
       STUDIO_PRICE_PAISE,
@@ -109,7 +110,7 @@ export async function createStudioSubscription(args: { data?: any } = {}) {
     })
     if (error) {
       console.error("[studio sub]", error)
-      throw new Error("Could not start subscription")
+      throw new UserError("Could not start subscription")
     }
 
     return { subscriptionId: sub.id, keyId: process.env.RAZORPAY_KEY_ID! }
@@ -138,7 +139,7 @@ export async function cancelStudioSubscription() {
       .eq("user_id", context.userId!)
       .in("status", ["active", "authenticated"])
       .maybeSingle()
-    if (!sub) throw new Error("No active subscription")
+    if (!sub) throw new UserError("No active subscription")
     await rz(`/subscriptions/${sub.razorpay_subscription_id}/cancel`, {
       method: "POST",
       body: JSON.stringify({ cancel_at_cycle_end: 1 }),
@@ -164,7 +165,7 @@ export async function cancelReaderSubscription() {
       .eq("user_id", context.userId!)
       .in("status", ["active", "authenticated"])
       .maybeSingle()
-    if (!sub) throw new Error("No active subscription")
+    if (!sub) throw new UserError("No active subscription")
     await rz(`/subscriptions/${sub.razorpay_subscription_id}/cancel`, {
       method: "POST",
       body: JSON.stringify({ cancel_at_cycle_end: 1 }),
@@ -194,7 +195,7 @@ export async function createReaderPassSubscription(args: { data?: any } = {}) {
     data: { currency: CurrencyCode }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     const planId = await ensurePlan(
       "Nib Reader Pass",
       READER_PRICE_PAISE,
@@ -220,7 +221,7 @@ export async function createReaderPassSubscription(args: { data?: any } = {}) {
     })
     if (error) {
       console.error("[reader sub]", error)
-      throw new Error("Could not start subscription")
+      throw new UserError("Could not start subscription")
     }
 
     return { subscriptionId: sub.id, keyId: process.env.RAZORPAY_KEY_ID! }
@@ -255,7 +256,7 @@ export async function createOrgSubscription(args: { data?: any } = {}) {
   }) => {
     // Seats become organizations.seats on activation and set the charge.
     if (!Number.isInteger(data.seats) || data.seats < 1 || data.seats > 10000)
-      throw new Error("Choose between 1 and 10,000 seats.")
+      throw new UserError("Choose between 1 and 10,000 seats.")
     const { data: m } = await supabaseAdmin
       .from("org_members")
       .select("role")
@@ -263,7 +264,7 @@ export async function createOrgSubscription(args: { data?: any } = {}) {
       .eq("user_id", context.userId!)
       .maybeSingle()
     if (!m || !["owner", "admin"].includes(m.role)) {
-      throw new Error("Only org owner/admin can manage billing")
+      throw new UserError("Only org owner/admin can manage billing")
     }
 
     const planId = await ensurePlan(
@@ -292,7 +293,7 @@ export async function createOrgSubscription(args: { data?: any } = {}) {
     })
     if (error) {
       console.error("[org sub]", error)
-      throw new Error("Could not start subscription")
+      throw new UserError("Could not start subscription")
     }
 
     return {

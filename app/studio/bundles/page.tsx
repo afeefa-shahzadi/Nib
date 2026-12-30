@@ -56,6 +56,7 @@ import {
 import { useMyPlan } from "@/hooks/use-my-plan"
 import { hasStudioAccess } from "@/lib/plan"
 import Link from "next/link"
+import { errorText } from "@/lib/user-error"
 
 type Piece = { id: string; title: string }
 type Item = {
@@ -178,7 +179,7 @@ export default function BundlesPage() {
                   toast.success("Bundle deleted.")
                   q.refetch()
                 } catch (e) {
-                  toast.error((e as Error).message)
+                  toast.error(errorText(e))
                 }
               }}
             />
@@ -232,7 +233,7 @@ function SuggestDialog({
       setTopic("")
       onSuggested({ title: res.suggestedTitle, pieces: res.suggestedPieces ?? [] })
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setBusy(false)
     }
@@ -337,7 +338,7 @@ function BundleDialog({
       }
       onSaved()
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setBusy(false)
     }
@@ -571,7 +572,7 @@ function BundlePieces({
     try {
       await reorderBundleItems({ data: { bundle_id: bundleId, ordered_ids: copy.map((x) => x.id) } })
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
       refresh()
     }
   }
@@ -583,7 +584,7 @@ function BundlePieces({
       toast.success(`Added ${p.title}.`)
       refresh()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -592,7 +593,7 @@ function BundlePieces({
       await removeBundleItem({ data: { id: it.id } })
       refresh()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 

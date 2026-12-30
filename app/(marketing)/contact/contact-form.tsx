@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner"
 import { CircleCheck } from "lucide-react"
 import { toast } from "sonner"
+import { errorText } from "@/lib/user-error"
 
 const Optional = () => <span className="font-normal text-muted-foreground"> (optional)</span>
 
@@ -53,7 +54,7 @@ export function ContactForm() {
       }
       setSuccess(true)
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setLoading(false)
     }

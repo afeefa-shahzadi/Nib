@@ -4,6 +4,7 @@ import { feedWindow, FEED_PAGE_SIZE, type FeedSort, type FeedSince } from "@/lib
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { ActionContext } from "@/lib/types/actions"
+import { UserError } from "@/lib/user-error"
 
 // ---------- FEED ----------
 export async function getFollowingFeed() {
@@ -144,7 +145,7 @@ export async function getDiscoverFeed(args: { data?: any } = {}) {
     const pieces = (rows ?? []).slice(0, FEED_PAGE_SIZE)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     const authorIds = Array.from(
       new Set((pieces ?? []).map((p: { author_id: string }) => p.author_id))

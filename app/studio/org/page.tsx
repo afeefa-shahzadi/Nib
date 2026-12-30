@@ -36,6 +36,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Org, Member, Invite } from "@/lib/types/content"
 import { useMyPlan } from "@/hooks/use-my-plan"
+import { errorText } from "@/lib/user-error"
 
 type Detail = { org: Org; myRole: string | null; myMemberId: string | null; members: Member[]; invites: Invite[] }
 const ROLE: Record<string, string> = { owner: "Owner", admin: "Admin", member: "Member" }
@@ -85,7 +86,7 @@ export default function OrgPage() {
         setActiveId(r.org_id)
         refresh()
       })
-      .catch((e: Error) => toast.error(e.message))
+      .catch((e: Error) => toast.error(errorText(e)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -206,7 +207,7 @@ function CreateOrg({ onCreated }: { onCreated: (id: string) => void }) {
       setOpen(false)
       onCreated(o.id)
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setBusy(false)
     }
@@ -252,7 +253,7 @@ function OrgDetail({ d, refresh, onGone }: { d: Detail; refresh: () => void; onG
       toast.success(ok)
       refresh()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
   const copy = (t: string) => {
@@ -402,7 +403,7 @@ function LeaveOrg({ d, onGone }: { d: Detail; onGone: () => void }) {
             toast.success(`You left ${d.org.name}`)
             onGone()
           } catch (e) {
-            toast.error((e as Error).message)
+            toast.error(errorText(e))
           }
         }}
       />
@@ -429,7 +430,7 @@ function InviteCard({ orgId, full, refresh }: { orgId: string; full: boolean; re
       setEmails("")
       refresh()
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setBusy(false)
     }

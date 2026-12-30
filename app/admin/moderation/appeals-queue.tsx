@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { resolveAppeal, type PendingAppeal } from "@/actions/moderation"
 import { formatRelativeTime } from "@/lib/utils"
+import { errorText } from "@/lib/user-error"
 
 export function AppealsQueue({ appeals }: { appeals: PendingAppeal[] }) {
   const router = useRouter()
@@ -20,7 +21,7 @@ export function AppealsQueue({ appeals }: { appeals: PendingAppeal[] }) {
         const res = await resolveAppeal({ data: { id, decision } })
         if (res.success) toast.success(ok)
       } catch (e) {
-        toast.error((e as Error).message)
+        toast.error(errorText(e))
       } finally {
         setBusyId(null)
         router.refresh()

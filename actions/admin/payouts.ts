@@ -20,6 +20,7 @@ import {
   indianFyQuarter,
   fyQuarterBounds,
 } from "@/lib/tax"
+import { UserError } from "@/lib/user-error"
 
 type ServiceClient = Awaited<ReturnType<typeof createServiceRoleClient>>
 
@@ -31,7 +32,7 @@ type ServiceClient = Awaited<ReturnType<typeof createServiceRoleClient>>
 async function requireAdmin() {
   const { data: authData } = await (await createClient()).auth.getUser()
   const userId = authData?.user?.id
-  if (!userId) throw new Error("Unauthorized")
+  if (!userId) throw new UserError("Unauthorized")
 
   const supabaseAdmin = await createServiceRoleClient()
   const { data, error } = await supabaseAdmin
@@ -39,7 +40,7 @@ async function requireAdmin() {
     .select("role")
     .eq("user_id", userId)
   if (error || !(data ?? []).some((r: { role: string }) => r.role === "admin")) {
-    throw new Error("Unauthorized")
+    throw new UserError("Unauthorized")
   }
   return { supabaseAdmin, userId }
 }
@@ -65,7 +66,7 @@ export async function listPendingPayouts(): Promise<PendingPayout[]> {
     .order("created_at", { ascending: true })
   if (error) {
     console.error("[server] listPendingPayouts failed:", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
 
   const userIds = [
@@ -221,15 +222,15 @@ export async function settlePayout(args: {
   const { supabaseAdmin, userId } = await requireAdmin()
   const { id, status, reference, failureReason } = args.data
   if (status !== "paid" && status !== "failed")
-    throw new Error("Invalid status")
+    throw new UserError("Invalid status")
   if (status === "paid" && !reference?.trim())
-    throw new Error("A payment reference (UTR / txn id) is required to mark a payout paid.")
+    throw new UserError("A payment reference (UTR / txn id) is required to mark a payout paid.")
 
   const res =
     status === "paid"
       ? await markPayoutPaid(supabaseAdmin, id, reference!.trim(), userId)
       : await markPayoutFailed(supabaseAdmin, id, failureReason ?? null, userId)
-  if (!res.settled) throw new Error("Payout not found or already settled.")
+  if (!res.settled) throw new UserError("Payout not found or already settled.")
   return { success: true }
 }
 

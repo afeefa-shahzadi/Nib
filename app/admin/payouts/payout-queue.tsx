@@ -14,6 +14,7 @@ import {
 import { payoutNetPaise, tdsOnPayoutPaise } from "@/lib/tax"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { formatRelativeTime } from "@/lib/utils"
+import { errorText } from "@/lib/user-error"
 
 function rs(p: number | null) {
   return `₹${((p ?? 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
@@ -44,7 +45,7 @@ export function PayoutQueue({
         if (res.success) toast.success(ok)
         else toast.error(res.error || "Action failed")
       } catch (e) {
-        toast.error((e as Error).message)
+        toast.error(errorText(e))
       } finally {
         setBusyId(null)
         router.refresh()

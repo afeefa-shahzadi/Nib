@@ -4,6 +4,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { getViewablePiece } from "@/actions/content/helpers"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { notifyClap } from "@/lib/activity-notifications"
+import { UserError } from "@/lib/user-error"
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -39,17 +40,17 @@ export async function setMyClaps(args: { data?: any } = {}) {
   const pieceId = String(args?.data?.piece_id ?? "")
   const { data: auth } = await (await createClient()).auth.getUser()
   const userId = auth.user?.id
-  if (!userId) throw new Error("Sign in to clap.")
-  if (!UUID.test(pieceId)) throw new Error("Couldn't save claps.")
+  if (!userId) throw new UserError("Sign in to clap.")
+  if (!UUID.test(pieceId)) throw new UserError("Couldn't save claps.")
   const db = await createAdminClient()
 
   const piece = await getViewablePiece(db, pieceId, userId)
-  if (!piece || piece.status !== "published") throw new Error("This piece can't be clapped.")
+  if (!piece || piece.status !== "published") throw new UserError("This piece can't be clapped.")
   // Claps feed the leaderboard; authors can't applaud themselves.
-  if (piece.author_id === userId) throw new Error("You can't clap for your own piece.")
+  if (piece.author_id === userId) throw new UserError("You can't clap for your own piece.")
 
   const rl = await checkRateLimit("claps", userId, 120, 60)
-  if (!rl.ok) throw new Error("Slow down a little, then try again.")
+  if (!rl.ok) throw new UserError("Slow down a little, then try again.")
 
   const count = Math.max(0, Math.min(50, Math.floor(Number(args?.data?.count) || 0)))
   if (count === 0) {
@@ -61,7 +62,7 @@ export async function setMyClaps(args: { data?: any } = {}) {
     .upsert({ piece_id: pieceId, user_id: userId, count }, { onConflict: "piece_id,user_id" })
   if (error) {
     console.error("[claps]", error)
-    throw new Error("Couldn't save claps.")
+    throw new UserError("Couldn't save claps.")
   }
   await notifyClap(db, pieceId, userId)
   // "Clap 5 pieces today" counts distinct pieces clapped today, re-claps included.

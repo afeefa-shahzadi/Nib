@@ -3,6 +3,7 @@
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { holdEdits } from "@/lib/content/pending-edits"
 import { ActionContext } from "@/lib/types/actions"
+import { UserError } from "@/lib/user-error"
 
 export async function createPieceVersion(args: { data?: any } = {}) {
   const supabase = await createClient()
@@ -25,7 +26,7 @@ export async function createPieceVersion(args: { data?: any } = {}) {
     }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     
     // Validate if user has access to piece
     const { data: piece } = await context.supabase
@@ -34,7 +35,7 @@ export async function createPieceVersion(args: { data?: any } = {}) {
       .eq("id", data.piece_id)
       .single()
       
-    if (!piece) throw new Error("Piece not found or unauthorized")
+    if (!piece) throw new UserError("Piece not found or unauthorized")
 
     const { data: version, error } = await context.supabase
       .from("piece_versions")
@@ -50,7 +51,7 @@ export async function createPieceVersion(args: { data?: any } = {}) {
 
     if (error) {
       console.error("[server]", error)
-      throw new Error("Failed to create version")
+      throw new UserError("Failed to create version")
     }
 
     return version
@@ -77,7 +78,7 @@ export async function listPieceVersions(args: { data?: any } = {}) {
     data: { piece_id: string }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
 
     const { data: versions, error } = await context.supabase
       .from("piece_versions")
@@ -94,7 +95,7 @@ export async function listPieceVersions(args: { data?: any } = {}) {
 
     if (error) {
       console.error("[server]", error)
-      throw new Error("Failed to fetch versions")
+      throw new UserError("Failed to fetch versions")
     }
 
     // Fetch author profiles separately
@@ -135,7 +136,7 @@ export async function getPieceVersion(args: { data?: any } = {}) {
     data: { version_id: string }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
 
     const { data: version, error } = await context.supabase
       .from("piece_versions")
@@ -145,7 +146,7 @@ export async function getPieceVersion(args: { data?: any } = {}) {
 
     if (error || !version) {
       console.error("[server]", error)
-      throw new Error("Failed to fetch version details")
+      throw new UserError("Failed to fetch version details")
     }
 
     return version
@@ -172,7 +173,7 @@ export async function restorePieceVersion(args: { data?: any } = {}) {
     data: { version_id: string }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
 
     // Fetch the version
     const { data: version, error: vErr } = await context.supabase
@@ -183,7 +184,7 @@ export async function restorePieceVersion(args: { data?: any } = {}) {
 
     if (vErr || !version) {
       console.error("[server]", vErr)
-      throw new Error("Version not found")
+      throw new UserError("Version not found")
     }
 
     // Only the piece's author may restore it. Fetching by id alone and then
@@ -195,7 +196,7 @@ export async function restorePieceVersion(args: { data?: any } = {}) {
       .eq("id", version.piece_id)
       .maybeSingle()
     if (!piece || piece.author_id !== context.userId)
-      throw new Error("Not authorized")
+      throw new UserError("Not authorized")
 
     // Build (and thereby validate) the snapshot rows BEFORE deleting anything,
     // so a malformed snapshot can't leave the piece with zero blocks.
@@ -242,7 +243,7 @@ export async function restorePieceVersion(args: { data?: any } = {}) {
 
       if (bErr) {
         console.error("[server]", bErr)
-        throw new Error("Failed to restore blocks")
+        throw new UserError("Failed to restore blocks")
       }
       restored = [...(inserted ?? [])].sort(
         (a, b) => (a.order as number) - (b.order as number)

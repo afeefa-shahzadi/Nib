@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
+import { errorText } from "@/lib/user-error"
 
 type Tier = { id: string; name: string; description: string | null; price_cents: number }
 
@@ -48,7 +49,7 @@ export function SubscribeDialog({
         setTimeout(() => router.refresh(), 3000)
       }
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }

@@ -9,6 +9,7 @@ import { subscribeToTier } from "@/lib/razorpay/checkout-client"
 import { useAuth } from "@/hooks/use-auth"
 import { Sparkles } from "lucide-react"
 import { TierItem } from "@/lib/types/content"
+import { errorText } from "@/lib/user-error"
 
 export function MembershipTiers({
   tiers,
@@ -34,7 +35,7 @@ export function MembershipTiers({
         setTimeout(() => router.refresh(), 3000)
       }
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(null)
     }

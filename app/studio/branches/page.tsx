@@ -40,6 +40,7 @@ import { Archive, ArchiveRestore, ChevronsUpDown, Pencil, Plus, Trash2 } from "l
 import { BranchItem } from "@/lib/types/content"
 import { BRANCH_TYPES } from "@/lib/content/studio/data"
 import type { BranchType } from "@/lib/content/studio/data"
+import { errorText } from "@/lib/user-error"
 
 type Piece = { id: string; title: string; slug: string | null }
 type Branch = BranchItem & {
@@ -95,7 +96,7 @@ export default function BranchesPage() {
       setSelected(new Set())
       q.refetch()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
   const setState = (ids: string[], state: "archived" | "published") =>
@@ -407,7 +408,7 @@ function BranchDialog({
       }
       onSaved()
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setBusy(false)
     }

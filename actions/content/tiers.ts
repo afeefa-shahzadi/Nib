@@ -3,6 +3,7 @@
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext, MembershipTier } from "@/lib/types/actions"
 import { hasStudioAccess } from "@/lib/plan"
+import { UserError } from "@/lib/user-error"
 
 // ---------- PUBLIC: an author's paid plans, for the reader's subscribe dialog ----------
 export async function listAuthorTiers(args: { data?: { authorId: string } } = {}) {
@@ -34,7 +35,7 @@ export async function listMyTiers() {
       .order("price_cents", { ascending: true })
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     const { data: active } = await context.supabase
       .from("memberships")
@@ -73,10 +74,10 @@ export async function createTier(args: { data?: any } = {}) {
     }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
     if (!hasStudioAccess(profile?.plan)) {
-      throw new Error("This feature requires the Studio or Organizations plan.")
+      throw new UserError("This feature requires the Studio or Organizations plan.")
     }
 
     // membership_tiers.workspace_id is NOT NULL; resolve (or create) the
@@ -97,7 +98,7 @@ export async function createTier(args: { data?: any } = {}) {
     })
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -136,7 +137,7 @@ export async function updateTier(args: { data?: any } = {}) {
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
     if (!hasStudioAccess(profile?.plan)) {
-      throw new Error("This feature requires the Studio or Organizations plan.")
+      throw new UserError("This feature requires the Studio or Organizations plan.")
     }
 
     const patch: Record<string, unknown> = {}
@@ -151,7 +152,7 @@ export async function updateTier(args: { data?: any } = {}) {
       .eq("author_id", context.userId!)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -185,7 +186,7 @@ export async function deleteTier(args: { data?: any } = {}) {
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
     if (!hasStudioAccess(profile?.plan)) {
-      throw new Error("This feature requires the Studio or Organizations plan.")
+      throw new UserError("This feature requires the Studio or Organizations plan.")
     }
 
     const { error } = await context.supabase
@@ -195,7 +196,7 @@ export async function deleteTier(args: { data?: any } = {}) {
       .eq("author_id", context.userId!)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }

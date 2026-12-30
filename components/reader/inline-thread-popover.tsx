@@ -14,6 +14,7 @@ import { formatRelativeTime } from "@/lib/utils"
 
 import { CommentActions, type CommentData } from "@/components/comment-actions"
 import { toast } from "sonner"
+import { errorText } from "@/lib/user-error"
 
 interface Props {
   anchorRect: DOMRect | null
@@ -91,7 +92,7 @@ export function InlineThreadPopover({
       setBody("")
       onCommentPosted(res.data)
     } catch (e: any) {
-      toast.error(e.message || "Failed to post comment")
+      toast.error(errorText(e, "Failed to post comment"))
     } finally {
       setPosting(false)
     }

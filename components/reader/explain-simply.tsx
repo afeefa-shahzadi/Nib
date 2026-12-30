@@ -13,6 +13,7 @@ import { inlineMarkdownToHtml } from "@/lib/import/inline-markdown"
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 import { Button } from "@/components/ui/button"
+import { errorText } from "@/lib/user-error"
 
 type Props = {
   authed: boolean
@@ -60,7 +61,7 @@ export function ExplainSimply({ authed, blocks, articleRef }: Props) {
       if (res.error !== undefined) throw new Error(res.error)
       setResult(res.text)
     } catch (e) {
-      setError((e as Error).message)
+      setError(errorText(e))
     } finally {
       setLoading(false)
     }

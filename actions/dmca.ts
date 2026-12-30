@@ -14,6 +14,7 @@ import {
   restoreEligibleAt,
   type CounterNoticeInput,
 } from "@/lib/dmca/validate"
+import { UserError } from "@/lib/user-error"
 
 // Public: a rightsholder (usually not a signed-in user) files a copyright notice
 // or an India grievance. This NEVER disables content — it queues for an admin.
@@ -102,7 +103,7 @@ export async function listDmcaNotices(status?: string) {
     .order("created_at", { ascending: true })
   if (error) {
     console.error("[server] listDmcaNotices failed:", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
   const pieceIds = [
     ...new Set((notices ?? []).map((n: any) => n.target_content_object_id).filter(Boolean)),
@@ -144,7 +145,7 @@ export async function listDmcaCounterNotices() {
     .order("restore_eligible_at", { ascending: true })
   if (error) {
     console.error("[server] listDmcaCounterNotices failed:", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
   const noticeIds = [...new Set((counters ?? []).map((c: any) => c.notice_id))]
   const titleByNotice = new Map<string, string | null>()

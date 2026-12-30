@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { ConfirmDialog } from "@/components/confirm-dialog"
+import { errorText } from "@/lib/user-error"
 
 type Person = { id: string; handle: string; display_name: string; avatar_url: string | null; bio?: string | null }
 type Rec = { id: string; blurb: string | null; created_at: string; profiles: Person }
@@ -78,7 +79,7 @@ export default function NetworkPage() {
       toast.success(`Removed ${p.display_name}.`)
       q.refetch()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -241,7 +242,7 @@ function NoteDialog({ noteFor, onClose, onSaved }: { noteFor: NoteFor; onClose: 
       toast.success(noteFor.editing ? "Note saved." : `You now recommend ${noteFor.person.display_name}.`)
       onSaved()
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setBusy(false)
     }

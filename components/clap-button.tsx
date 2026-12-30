@@ -5,6 +5,7 @@ import { getMyClaps, getPieceClapStats, setMyClaps } from "@/actions/claps"
 import { mergeClaps } from "@/lib/clap-merge"
 import { cn, formatCompactNumber } from "@/lib/utils"
 import { toast } from "sonner"
+import { errorText } from "@/lib/user-error"
 
 const MAX = 50
 const HOLD_DELAY = 400
@@ -91,7 +92,7 @@ function useClapState({ pieceId, authed, guestTotal, onSignInRequired }: Provide
           // Put the screen back to what the server actually has.
           mineRef.current = saved.current
           setMine(saved.current)
-          toast.error((e as Error).message)
+          toast.error(errorText(e))
           break
         }
       }

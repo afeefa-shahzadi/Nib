@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { reportContent } from "@/actions/reports"
+import { errorText } from "@/lib/user-error"
 
 type Props = {
   pieceId: string
@@ -90,7 +91,7 @@ export function ReportButton({ pieceId, authed, className, targetType, targetId,
         toast.error(res.error || "Failed to submit report")
       }
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setReporting(false)
     }

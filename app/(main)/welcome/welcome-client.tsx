@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FollowButton } from "@/components/follow-button"
 import { completeOnboarding } from "@/actions/onboarding"
+import { errorText } from "@/lib/user-error"
 
 type Writer = { id: string; handle: string; display_name: string | null; bio: string | null; avatar_url: string | null }
 
@@ -21,7 +22,7 @@ export function WelcomeClient({ writers, tags, next }: { writers: Writer[]; tags
       await completeOnboarding()
       router.replace(next)
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
       setBusy(false)
     }
   }

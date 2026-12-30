@@ -6,6 +6,7 @@ import Image from "next/image"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase/client"
+import { errorText } from "@/lib/user-error"
 
 interface Props {
   imageUrl?: string
@@ -72,7 +73,7 @@ export function ImageBlockEditor({
       onChange({ imageUrl: pub.publicUrl })
       toast.success("Image uploaded")
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setUploading(false)
     }

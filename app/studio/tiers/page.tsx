@@ -34,6 +34,7 @@ import { AuthorTierItem } from "@/lib/types/content"
 import { useMyPlan } from "@/hooks/use-my-plan"
 import { hasStudioAccess } from "@/lib/plan"
 import Link from "next/link"
+import { errorText } from "@/lib/user-error"
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 
@@ -139,7 +140,7 @@ export default function TiersPage() {
                   toast.success("Tier deleted.")
                   q.refetch()
                 } catch (e) {
-                  toast.error((e as Error).message)
+                  toast.error(errorText(e))
                 }
               }}
             />
@@ -213,7 +214,7 @@ function TierDialog({
       }
       onSaved()
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setBusy(false)
     }

@@ -23,6 +23,7 @@ import {
 import { MessageSquarePlus, Trash2, ArrowUp } from "lucide-react"
 import { toast } from "sonner"
 import { BlockNote } from "@/lib/types/content"
+import { errorText } from "@/lib/user-error"
 
 export function BlockAnnotations({
   contentObjectId,
@@ -85,7 +86,7 @@ export function BlockAnnotations({
       if (has) await unvoteFn({ data: { annotationId: id } })
       else await upvoteFn({ data: { annotationId: id } })
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
       reload()
     }
   }
@@ -110,7 +111,7 @@ export function BlockAnnotations({
       setOpenBlock(null)
       reload()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -119,7 +120,7 @@ export function BlockAnnotations({
       await delFn({ data: { id } })
       reload()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 

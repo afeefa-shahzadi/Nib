@@ -1,3 +1,4 @@
+import { UserError } from "@/lib/user-error"
 // Website and social links on a profile: https only, at most 5, labelled for display.
 export const MAX_LINKS = 5
 const NAMES: Record<string, string> = {
@@ -22,13 +23,13 @@ export function normalizeLink(v: unknown): string | null {
   try {
     url = new URL(withScheme)
   } catch {
-    throw new Error(`“${raw}” isn't a web address.`)
+    throw new UserError(`“${raw}” isn't a web address.`)
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error(`“${raw}” isn't a web address.`)
-  if (!url.hostname.includes(".")) throw new Error(`“${raw}” isn't a web address.`)
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new UserError(`“${raw}” isn't a web address.`)
+  if (!url.hostname.includes(".")) throw new UserError(`“${raw}” isn't a web address.`)
   url.protocol = "https:"
   const out = url.toString()
-  if (out.length > 300) throw new Error("That link is too long.")
+  if (out.length > 300) throw new UserError("That link is too long.")
   return out
 }
 

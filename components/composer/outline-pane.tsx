@@ -16,6 +16,7 @@ import { toast } from "sonner"
 import { RotateCcw } from "lucide-react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { errorText } from "@/lib/user-error"
 
 interface Props {
   pieceId: string
@@ -76,7 +77,7 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, bef
       toast.success("Version saved")
       refetch()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -90,7 +91,7 @@ export function OutlinePane({ pieceId, blocks, activeUid, onJump, onRestore, bef
       toast.success("Restored version")
       refetch()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       afterRestore?.(ok)
     }

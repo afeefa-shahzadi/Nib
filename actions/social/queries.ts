@@ -2,6 +2,7 @@
 "use server"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { UserError } from "@/lib/user-error"
 
 // ---------- INLINE AUTOCOMPLETE ----------
 export async function searchProfilesForMention(args: { data?: any } = {}) {
@@ -29,7 +30,7 @@ export async function searchProfilesForMention(args: { data?: any } = {}) {
       .limit(limit)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return rows ?? []
   }
@@ -72,7 +73,7 @@ export async function searchMyPiecesForLink(args: { data?: any } = {}) {
       .limit(limit)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return (rows ?? []).map(
       (r: { id: string; title: string; slug: string; status: string }) => ({

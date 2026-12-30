@@ -3,6 +3,7 @@
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { SupabaseClient } from "@supabase/supabase-js"
+import { UserError } from "@/lib/user-error"
 
 // Branch ownership routes through its parent piece's author.
 async function assertBranchOwner(
@@ -15,13 +16,13 @@ async function assertBranchOwner(
     .select("parent_object_id")
     .eq("id", branchId)
     .maybeSingle()
-  if (!branch) throw new Error("Not authorized")
+  if (!branch) throw new UserError("Not authorized")
   const { data: piece } = await supabase
     .from("content_objects")
     .select("author_id")
     .eq("id", branch.parent_object_id)
     .maybeSingle()
-  if (!piece || piece.author_id !== userId) throw new Error("Not authorized")
+  if (!piece || piece.author_id !== userId) throw new UserError("Not authorized")
 }
 
 // The table carries two generations of columns: the original
@@ -68,10 +69,10 @@ export async function createBranch(args: { data?: any } = {}) {
       .maybeSingle()
     if (pErr) {
       console.error("[server]", pErr)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     if (!piece || piece.author_id !== context.userId)
-      throw new Error("Not authorized")
+      throw new UserError("Not authorized")
 
     const { error } = await context.supabase.from("branches").insert({
       parent_object_id: data.parent_object_id,
@@ -85,7 +86,7 @@ export async function createBranch(args: { data?: any } = {}) {
     })
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -124,7 +125,7 @@ export async function deleteBranch(args: { data?: any } = {}) {
       .eq("id", data.id)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -168,7 +169,7 @@ export async function updateBranch(args: { data?: any } = {}) {
       .eq("id", data.id)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -214,7 +215,7 @@ export async function listMyBranches() {
       .order("created_at", { ascending: false })
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { pieces: pieces ?? [], branches: branches ?? [], handle }
   }

@@ -11,6 +11,7 @@ import { revalidatePath, updateTag } from "next/cache"
 import { CO_COLS, slugify, ensureUserWorkspace } from "../../helpers"
 import { assertNotRestricted, moderationMessage } from "@/lib/restrictions"
 import { inlineMarkdownToHtml, stripInlineMarkdown } from "@/lib/import/inline-markdown"
+import { UserError } from "@/lib/user-error"
 
 // ---------- CREATOR: create a new draft ----------
 export async function createPiece(args: { data?: any } = {}) {
@@ -54,7 +55,7 @@ export async function createPiece(args: { data?: any } = {}) {
       .single()
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
 
     // seed one paragraph block
@@ -113,7 +114,7 @@ export async function importMarkdown(args: { data?: any } = {}) {
       .single()
     if (error || !piece) {
       console.error("[server]", error)
-      throw new Error("Could not create draft.")
+      throw new UserError("Could not create draft.")
     }
 
     const lines = data.markdown.replace(/\r\n/g, "\n").split("\n")
@@ -203,7 +204,7 @@ export async function importMarkdown(args: { data?: any } = {}) {
       .insert(insertRows)
     if (bErr) {
       console.error("[server]", bErr)
-      throw new Error("Imported draft created, but blocks failed to save.")
+      throw new UserError("Imported draft created, but blocks failed to save.")
     }
     return piece
   }
@@ -221,7 +222,7 @@ async function assertPublishable(supabase: any, id: string, titleOverride?: stri
     supabase.from("blocks").select("type, content").eq("content_object_id", id),
   ])
   const problem = publishProblem(titleOverride ?? piece?.title, blocks ?? [])
-  if (problem) throw new Error(problem)
+  if (problem) throw new UserError(problem)
 }
 
 // Cohort is set through cohort tools, not the piece editor.
@@ -287,7 +288,7 @@ export async function updatePiece(args: { data?: any } = {}) {
     }
     if (data.price_paise !== undefined) patch.price_paise = normalizePiecePrice(data.price_paise)
     if (data.visibility !== undefined && !PIECE_VISIBILITIES.includes(data.visibility))
-      throw new Error("Choose a visibility: public, members only or private.")
+      throw new UserError("Choose a visibility: public, members only or private.")
 
     let held = false
     let applyAfter = false
@@ -299,7 +300,7 @@ export async function updatePiece(args: { data?: any } = {}) {
         .eq("id", data.id)
         .maybeSingle()
       const live = current as Record<string, unknown> | null
-      if (!live || live.author_id !== context.userId) throw new Error("Not authorized")
+      if (!live || live.author_id !== context.userId) throw new UserError("Not authorized")
       if (live.status === "published" && data.status === undefined) {
         const meta: Record<string, unknown> = {}
         for (const k of HELD_FIELDS) {
@@ -386,7 +387,7 @@ export async function updatePiece(args: { data?: any } = {}) {
       .maybeSingle()
     if (error) {
       console.error("[server]", error)
-      throw new Error(moderationMessage(error) ?? "Request failed. Please try again.")
+      throw new UserError(moderationMessage(error) ?? "Request failed. Please try again.")
     }
     if (svc && applyAfter) await applyPending(svc, data.id)
     if (data.status === "published") {
@@ -505,7 +506,7 @@ export async function deletePiece(args: { data?: any } = {}) {
       .eq("id", data.id)
     if (error) {
       console.error("[server]", error)
-      throw new Error(moderationMessage(error) ?? "Request failed. Please try again.")
+      throw new UserError(moderationMessage(error) ?? "Request failed. Please try again.")
     }
     revalidatePath("/", "layout")
     updateTag("public")
@@ -577,7 +578,7 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
       if (data.patch?.[k] !== undefined) patch[k] = data.patch[k]
     }
     if (patch.visibility !== undefined && !PIECE_VISIBILITIES.includes(patch.visibility as string))
-      throw new Error("Choose a visibility: public, members only or private.")
+      throw new UserError("Choose a visibility: public, members only or private.")
     if (data.patch.status === "scheduled") {
       // Scheduled pieces go live from the cron job, so gate them like publishing.
       await assertCanPost(context.userId!)
@@ -613,7 +614,7 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
       .in("id", data.ids)
     if (error) {
       console.error("[server]", error)
-      throw new Error(moderationMessage(error) ?? "Request failed. Please try again.")
+      throw new UserError(moderationMessage(error) ?? "Request failed. Please try again.")
     }
     revalidatePath("/", "layout")
     updateTag("public")
@@ -653,7 +654,7 @@ export async function bulkDeletePieces(args: { data?: any } = {}) {
     const { error: blockError } = await context.supabase.from("blocks").delete().in("content_object_id", data.ids)
     if (blockError) {
       console.error("[server]", blockError)
-      throw new Error(moderationMessage(blockError) ?? "Request failed. Please try again.")
+      throw new UserError(moderationMessage(blockError) ?? "Request failed. Please try again.")
     }
 
     const { error } = await context.supabase
@@ -662,7 +663,7 @@ export async function bulkDeletePieces(args: { data?: any } = {}) {
       .in("id", data.ids)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     revalidatePath("/", "layout")
     updateTag("public")
@@ -687,19 +688,19 @@ export async function addCoAuthor(args: { data?: any } = {}) {
     data: { pieceId: string; handle: string }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     const { data: profile } = await context.supabase
       .from("profiles")
       .select("id")
       .eq("handle", data.handle)
       .single()
-    if (!profile) throw new Error("User not found")
+    if (!profile) throw new UserError("User not found")
     const { error } = await context.supabase
       .from("piece_coauthors")
       .insert({ piece_id: data.pieceId, user_id: profile.id })
     if (error) {
-      if (error.code === "23505") throw new Error("Already a co-author")
-      throw new Error("Failed to add co-author")
+      if (error.code === "23505") throw new UserError("Already a co-author")
+      throw new UserError("Failed to add co-author")
     }
     return true
   }
@@ -729,7 +730,7 @@ export async function removeCoAuthor(args: { data?: any } = {}) {
       .delete()
       .eq("piece_id", data.pieceId)
       .eq("user_id", data.userId)
-    if (error) throw new Error("Failed to remove co-author")
+    if (error) throw new UserError("Failed to remove co-author")
     return true
   }
   return await __handler({

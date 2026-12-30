@@ -4,6 +4,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { revalidatePath, unstable_noStore as noStore } from "next/cache"
 import { ActionContext } from "@/lib/types/actions"
 import { hasOrgAccess } from "@/lib/plan"
+import { UserError } from "@/lib/user-error"
 
 const slugify = (s: string) =>
   s
@@ -64,7 +65,7 @@ async function addInvites(db: any, orgId: string, emails: string[], role?: strin
     )
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
   }
   return { ok: true, count: take.length, invalid, duplicate, noSeat: fresh.length - take.length }
@@ -128,14 +129,14 @@ export async function createOrg(args: { data?: any } = {}) {
     data: { name: string }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
     if (!hasOrgAccess(profile?.plan)) {
-      throw new Error("This feature requires the Organizations plan.")
+      throw new UserError("This feature requires the Organizations plan.")
     }
 
     const name = String(data.name ?? "").trim()
-    if (!name || name.length > 80) throw new Error("Enter an organization name under 80 characters.")
+    if (!name || name.length > 80) throw new UserError("Enter an organization name under 80 characters.")
     const base = slugify(name)
     let slug = base
     for (let i = 1; i < 30; i++) {
@@ -164,7 +165,7 @@ export async function createOrg(args: { data?: any } = {}) {
     // The organizations_add_owner trigger makes them a member.
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     revalidatePath("/studio/org")
     return row
@@ -198,7 +199,7 @@ export async function getOrgDetail(args: { data?: any } = {}) {
       .eq("user_id", context.userId!)
       .maybeSingle()
     // Only members may read org details (member list, invite tokens).
-    if (!caller) throw new Error("Not authorized")
+    if (!caller) throw new UserError("Not authorized")
 
     const { data: org } = await context.supabase
       .from("organizations")
@@ -207,7 +208,7 @@ export async function getOrgDetail(args: { data?: any } = {}) {
       )
       .eq("id", data.org_id)
       .single()
-    if (!org) throw new Error("Org not found.")
+    if (!org) throw new UserError("Org not found.")
     const { data: members } = await context.supabase
       .from("org_members")
       .select("id, user_id, role, created_at")
@@ -288,13 +289,13 @@ export async function inviteToOrg(args: { data?: any } = {}) {
       .single()
 
     if (!caller || (caller.role !== "owner" && caller.role !== "admin")) {
-      throw new Error("Unauthorized: You must be an admin or owner to invite members.")
+      throw new UserError("Unauthorized: You must be an admin or owner to invite members.")
     }
 
     const r = await addInvites(context.supabase, data.org_id, [data.email], data.role)
-    if (r.invalid) throw new Error("Enter a valid email address.")
-    if (r.duplicate) throw new Error("That address already has a pending invite.")
-    if (r.noSeat) throw new Error("All seats are taken. Remove someone or revoke an invite to add more.")
+    if (r.invalid) throw new UserError("Enter a valid email address.")
+    if (r.duplicate) throw new UserError("That address already has a pending invite.")
+    if (r.noSeat) throw new UserError("All seats are taken. Remove someone or revoke an invite to add more.")
     return { ok: true }
   }
   return await __handler({
@@ -327,7 +328,7 @@ export async function bulkInviteMembers(args: { data?: any } = {}) {
       .single()
 
     if (!caller || (caller.role !== "owner" && caller.role !== "admin")) {
-      throw new Error("Unauthorized: You must be an admin or owner to invite members.")
+      throw new UserError("Unauthorized: You must be an admin or owner to invite members.")
     }
 
     return await addInvites(context.supabase, data.org_id, data.emails ?? [], data.role)
@@ -366,7 +367,7 @@ async function joinByInvite(args: { data?: any } = {}) {
     data: { token: string }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Sign in to accept this invite.")
+    if (!context.userId) throw new UserError("Sign in to accept this invite.")
     // The invitee is not an org admin, so RLS hides org_invites from them and
     // org_members has no user write policy: the cookie client read nothing
     // (or silently failed the insert) and every invite link was a no-op.
@@ -378,22 +379,22 @@ async function joinByInvite(args: { data?: any } = {}) {
       .eq("token", data.token)
       .maybeSingle()
     if (!inv || inv.accepted_at)
-      throw new Error("Invite is invalid or already used.")
+      throw new UserError("Invite is invalid or already used.")
     // An invite is for the address it was sent to, not whoever holds the link.
     if (inv.email.toLowerCase() !== (context.user?.email ?? "").toLowerCase())
-      throw new Error(`This invite was sent to ${inv.email}. Sign in with that address to accept it.`)
+      throw new UserError(`This invite was sent to ${inv.email}. Sign in with that address to accept it.`)
     const [{ data: org }, { data: members }] = await Promise.all([
       svc.from("organizations").select("seats").eq("id", inv.org_id).maybeSingle(),
       svc.from("org_members").select("id").eq("org_id", inv.org_id),
     ])
     if ((members ?? []).length >= (org?.seats ?? 0))
-      throw new Error("This organization is full. Ask an admin to free a seat.")
+      throw new UserError("This organization is full. Ask an admin to free a seat.")
     const { error: mErr } = await svc
       .from("org_members")
       .insert({ org_id: inv.org_id, user_id: context.userId, role: inv.role })
     if (mErr && mErr.code !== "23505") {
       console.error("[server]", mErr)
-      throw new Error("Couldn't join the organization. Please try again.")
+      throw new UserError("Couldn't join the organization. Please try again.")
     }
     await svc
       .from("org_invites")
@@ -429,7 +430,7 @@ export async function removeOrgMember(args: { data?: any } = {}) {
       .eq("id", data.member_id)
       .single()
 
-    if (!targetMember) throw new Error("Member not found.")
+    if (!targetMember) throw new UserError("Member not found.")
 
     if (targetMember.user_id !== context.userId!) {
       const { data: caller } = await context.supabase
@@ -440,13 +441,13 @@ export async function removeOrgMember(args: { data?: any } = {}) {
         .single()
 
       if (!caller || (caller.role !== "owner" && caller.role !== "admin")) {
-        throw new Error("Unauthorized: You must be an admin or owner to remove members.")
+        throw new UserError("Unauthorized: You must be an admin or owner to remove members.")
       }
       if (caller.role === "admin" && targetMember.role === "owner") {
-        throw new Error("Unauthorized: Admins cannot remove the organization owner.")
+        throw new UserError("Unauthorized: Admins cannot remove the organization owner.")
       }
     } else if (targetMember.role === "owner") {
-      throw new Error("The owner cannot leave the organization without transferring ownership first.")
+      throw new UserError("The owner cannot leave the organization without transferring ownership first.")
     }
 
     const serviceClient = supabaseAdmin
@@ -458,7 +459,7 @@ export async function removeOrgMember(args: { data?: any } = {}) {
       
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -490,7 +491,7 @@ export async function deleteInvite(args: { data?: any } = {}) {
       .eq("id", data.invite_id)
       .single()
 
-    if (!invite) throw new Error("Invite not found.")
+    if (!invite) throw new UserError("Invite not found.")
 
     const { data: caller } = await context.supabase
       .from("org_members")
@@ -500,7 +501,7 @@ export async function deleteInvite(args: { data?: any } = {}) {
       .single()
 
     if (!caller || (caller.role !== "owner" && caller.role !== "admin")) {
-      throw new Error("Unauthorized: You must be an admin or owner to manage invites.")
+      throw new UserError("Unauthorized: You must be an admin or owner to manage invites.")
     }
 
     const serviceClient = supabaseAdmin
@@ -512,7 +513,7 @@ export async function deleteInvite(args: { data?: any } = {}) {
       
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -547,7 +548,7 @@ export async function deleteOrg(args: { data?: any } = {}) {
       .single()
 
     if (!caller || caller.role !== "owner") {
-      throw new Error("Unauthorized: Only the owner can delete the organization.")
+      throw new UserError("Unauthorized: Only the owner can delete the organization.")
     }
 
     const serviceClient = supabaseAdmin
@@ -560,11 +561,11 @@ export async function deleteOrg(args: { data?: any } = {}) {
 
     if (error) {
       console.error("[server] deleteOrg:", error)
-      throw new Error("Failed to delete organization.")
+      throw new UserError("Failed to delete organization.")
     }
     
     if (!deletedRows || deletedRows.length === 0) {
-      throw new Error("Failed to delete: Organization may have active references blocking deletion, or doesn't exist.")
+      throw new UserError("Failed to delete: Organization may have active references blocking deletion, or doesn't exist.")
     }
     
     revalidatePath("/studio/org")

@@ -10,6 +10,7 @@ import Editor from "react-simple-code-editor"
 import { Highlight, themes } from "prism-react-renderer"
 import { CODE_GUIDE_URL, isRunnableLang, prismLang } from "@/lib/code-languages"
 import { useCodeRun } from "@/lib/run-code"
+import { errorText } from "@/lib/user-error"
 
 export interface CodeFile {
   name: string
@@ -184,7 +185,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
         setOutputTab("console")
       }
     } catch (e: any) {
-      setOutput({ stdout: "", stderr: e instanceof Error ? e.message : "Execution error" })
+      setOutput({ stdout: "", stderr: errorText(e, "Execution error") })
       setOutputTab("console")
     }
   }

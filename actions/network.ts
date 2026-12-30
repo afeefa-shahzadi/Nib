@@ -3,6 +3,7 @@
 
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { insertNotifications } from "@/lib/activity-notifications"
+import { UserError } from "@/lib/user-error"
 
 const NOTE_MAX = 280
 const note = (b: unknown) => (typeof b === "string" ? b.trim().slice(0, NOTE_MAX) : "") || null
@@ -11,14 +12,14 @@ async function me() {
   const {
     data: { user },
   } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Sign in to recommend writers.")
+  if (!user) throw new UserError("Sign in to recommend writers.")
   return user.id
 }
 
 export async function addRecommendation(_args: { data?: any } = {}) {
   const { recommendedId, blurb } = (_args.data ?? {}) as { recommendedId: string; blurb?: string }
   const userId = await me()
-  if (userId === recommendedId) throw new Error("You can't recommend yourself.")
+  if (userId === recommendedId) throw new UserError("You can't recommend yourself.")
   const supabase = await createAdminClient()
 
   const { data: target } = await supabase
@@ -26,7 +27,7 @@ export async function addRecommendation(_args: { data?: any } = {}) {
     .select("id")
     .eq("id", recommendedId)
     .maybeSingle()
-  if (!target) throw new Error("We couldn't find that writer.")
+  if (!target) throw new UserError("We couldn't find that writer.")
 
   const { error } = await supabase.from("recommendations").insert({
     recommender_id: userId,
@@ -34,9 +35,9 @@ export async function addRecommendation(_args: { data?: any } = {}) {
     blurb: note(blurb),
   })
   if (error) {
-    if (error.code === "23505") throw new Error("You already recommend this writer.")
+    if (error.code === "23505") throw new UserError("You already recommend this writer.")
     console.error("[server]", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
   // Once per endorsement: a repeat is refused above, so this never repeats.
   await insertNotifications(supabase, [
@@ -56,7 +57,7 @@ export async function updateRecommendationNote(_args: { data?: any } = {}) {
     .eq("recommended_id", recommendedId)
   if (error) {
     console.error("[server]", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
   return { success: true }
 }
@@ -71,7 +72,7 @@ export async function removeRecommendation(_args: { data?: any } = {}) {
     .match({ recommender_id: userId, recommended_id: recommendedId })
   if (error) {
     console.error("[server]", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
   return { success: true }
 }
@@ -81,7 +82,7 @@ export async function getMyRecommendations() {
   const {
     data: { user },
   } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Unauthorized")
+  if (!user) throw new UserError("Unauthorized")
 
   const { data } = await supabase
     .from("recommendations")

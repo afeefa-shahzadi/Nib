@@ -61,6 +61,7 @@ import { isUntouchedDraft } from "@/lib/content/publishable"
 import { usePiecePresence } from "@/hooks/use-piece-presence"
 import { useYjsSupabase } from "@/hooks/use-yjs-supabase"
 import { useComposerTour } from "@/hooks/use-composer-tour"
+import { errorText } from "@/lib/user-error"
 
 interface Props {
   pieceId: string
@@ -675,7 +676,7 @@ export function MyceliumComposer({ pieceId }: Props) {
         // restore dirty blocks if failed
         dirtySet.forEach(uid => dirtyBlocksRef.current.add(uid))
         keepLocalCopy()
-        if (mountedRef.current) { setSaveFailed(true); toast.error((e as Error).message) }
+        if (mountedRef.current) { setSaveFailed(true); toast.error(errorText(e)) }
       }
     })
     await run.finally(endSave)
@@ -799,7 +800,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       } catch (e) {
         if (wasDirty) metaDirty.current = true
         keepLocalCopy()
-        if (mountedRef.current) { setSaveFailed(true); toast.error((e as Error).message) }
+        if (mountedRef.current) { setSaveFailed(true); toast.error(errorText(e)) }
         return false
       } finally {
         endSave()
@@ -924,7 +925,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       else toast("Nothing to update. Readers already see the latest version.")
       await q.refetch()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }, [flushBlocks, flushMeta, priceBlocks, pieceId, q])
 
@@ -938,7 +939,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       window.location.reload()
     } catch (e) {
       saveQueue.endRestore()
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -997,7 +998,7 @@ export function MyceliumComposer({ pieceId }: Props) {
         reviewVariant(uid, mode)
         toast.success(`Generated ${mode} variant`)
       } catch (e) {
-        toast.error((e as Error).message)
+        toast.error(errorText(e))
       } finally {
         setAiBlockBusy(false)
       }
@@ -1060,7 +1061,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       if (tg) setTags(tg)
       toast.success("Suggestions added. Review them; they save automatically.")
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setAiMetaBusy(false)
     }
@@ -1137,7 +1138,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       toast.success("Piece deleted")
       router.push("/studio/drafts")
     } catch (e) {
-      toast.error((e as Error).message || "Couldn't delete the piece. Try again.")
+      toast.error(errorText(e, "Couldn't delete the piece. Try again."))
     }
   }
 

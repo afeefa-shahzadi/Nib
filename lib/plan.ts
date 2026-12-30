@@ -1,3 +1,4 @@
+import { UserError } from "@/lib/user-error"
 export type Plan = "free" | "studio" | "org" | "reader"
 
 /**
@@ -24,5 +25,5 @@ export function hasOrgAccess(plan: string | null | undefined): boolean {
 
 /** Server-side gate for anything that moves real money. Throws while the free launch is on. */
 export function assertPaymentsOpen(): void {
-  if (isLaunchFree()) throw new Error("Payments are paused during the free launch.")
+  if (isLaunchFree()) throw new UserError("Payments are paused during the free launch.")
 }

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { toast } from "sonner"
+import { errorText } from "@/lib/user-error"
 
 const VIEW = 240 // preview size in CSS px (fits a 320px phone)
 const OUT = 512 // saved image size
@@ -99,7 +100,7 @@ export function AvatarDialog({
     try {
       await load(URL.createObjectURL(file))
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -136,7 +137,7 @@ export function AvatarDialog({
       await onSave(blob)
       close()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }
@@ -216,7 +217,7 @@ export function AvatarDialog({
                         await onUseUrl(blockedUrl)
                         close()
                       } catch (e) {
-                        toast.error((e as Error).message)
+                        toast.error(errorText(e))
                       } finally {
                         setBusy(false)
                       }

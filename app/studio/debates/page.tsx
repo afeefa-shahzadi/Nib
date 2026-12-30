@@ -40,6 +40,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog"
 import { ChevronsUpDown, ExternalLink, Pencil, Plus, Trash2, X } from "lucide-react"
 import { ACCESS_INFO } from "@/lib/content/debates/data"
 import { AccessMode, InvitableUser } from "@/lib/types/content"
+import { errorText } from "@/lib/user-error"
 
 type Piece = { id: string; title: string; slug?: string | null; status?: string }
 type Tier = { id: string; name: string; price_cents: number }
@@ -192,7 +193,7 @@ export default function DebatesPage() {
       toast.success("Room deleted.")
       q.refetch()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -423,7 +424,7 @@ function RoomDialog({
       }
       onSaved()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }

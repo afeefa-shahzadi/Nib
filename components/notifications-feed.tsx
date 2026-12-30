@@ -16,6 +16,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ActivityNotification } from "@/components/activity-notification"
 import { ACTIVITY_VERB } from "@/lib/activity-notifications"
 import { Actor, Notif } from "@/lib/types/content"
+import { errorText } from "@/lib/user-error"
 
 type Filter = "all" | "unread" | "money" | "readers"
 const MONEY = new Set(["sale", "curator_sale", "tip_received"])
@@ -91,7 +92,7 @@ export function NotificationsFeed({ writer = false }: { writer?: boolean }) {
       setActors((a) => ({ ...a, ...r.actors }))
       setMore(r.notifications.length === PAGE)
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setLoadingMore(false)
     }
@@ -103,7 +104,7 @@ export function NotificationsFeed({ writer = false }: { writer?: boolean }) {
       setNotifs((ns) => ns.map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() })))
       toast.success("All marked as read.")
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 

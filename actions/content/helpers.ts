@@ -2,6 +2,7 @@ import { z } from "zod"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { SupabaseClient } from "@supabase/supabase-js"
 import { isLaunchFree } from "@/lib/plan"
+import { UserError } from "@/lib/user-error"
 
 // Explicit column list excludes search_tsv (tsvector, not serializable)
 export const CO_COLS =
@@ -203,7 +204,7 @@ export async function ensureUserWorkspace(
     .select("id")
     .single()
 
-  if (wsErr || !ws) throw new Error("Could not create personal workspace")
+  if (wsErr || !ws) throw new UserError("Could not create personal workspace")
 
   const { error: wmErr } = await supabase.from("workspace_members").insert({
     workspace_id: ws.id,
@@ -211,7 +212,7 @@ export async function ensureUserWorkspace(
     role: "owner",
   })
 
-  if (wmErr) throw new Error("Could not assign workspace to user")
+  if (wmErr) throw new UserError("Could not assign workspace to user")
 
   return ws.id
 }

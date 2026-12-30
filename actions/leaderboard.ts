@@ -37,7 +37,7 @@ async function loadProfiles(
 // Totals are summed in Postgres (see the leaderboard_*_totals functions); one jsonb value per board.
 async function totals(supabaseAdmin: SupabaseClient, fn: string, start: string | null): Promise<any[]> {
   const { data, error } = await supabaseAdmin.rpc(fn, { p_start: start })
-  if (error) throw new Error(error.message)
+  if (error) throw new Error(error.message) // internal: stays masked in production
   return (data ?? []) as any[]
 }
 
