@@ -141,6 +141,7 @@ export async function takedownContent({
   const { error: auditError } = await supabaseAdmin.from("moderation_actions").insert({
     moderator_id: userId,
     content_object_id: contentObjectId,
+    target_user_id: (piece as { author_id?: string } | null)?.author_id ?? null,
     report_id: reportId ?? null,
     action: action === "archived" ? "takedown_archived" : "takedown_deleted",
   })
@@ -198,6 +199,7 @@ export async function removeReportedComment({ reportId }: { reportId: string }) 
     moderator_id: userId,
     content_object_id: report.content_object_id,
     report_id: reportId,
+    target_user_id: removed.user_id ?? null,
     action: "comment_removed",
     reason: `response by ${removed.user_id}: ${String(removed.body ?? "").slice(0, 2000)}`,
   })
@@ -309,14 +311,14 @@ export async function resolveAppeal(args: { data: { id: string; decision: "lift"
 
   if (decision === "lift") {
     await clearRestriction(supabaseAdmin, (appeal as { user_id: string }).user_id, userId)
+  } else {
+    const { error } = await supabaseAdmin.from("moderation_actions").insert({
+      moderator_id: userId,
+      target_user_id: (appeal as { user_id: string }).user_id,
+      action: "appeal_denied",
+    })
+    if (error) console.error("[server] Failed to write audit row:", error)
   }
-  return { success: true }
-}
-
-// Manual lift, independent of any appeal (admin acts directly on a user).
-export async function liftRestriction(args: { data: { userId: string } }) {
-  const { supabaseAdmin, userId } = await requireAdmin()
-  await clearRestriction(supabaseAdmin, args.data.userId, userId)
   return { success: true }
 }
 
@@ -326,7 +328,7 @@ export async function restoreContent({ contentObjectId }: { contentObjectId: str
   // A copyright removal has its own waiting period and counter-notice.
   const { data: held } = await supabaseAdmin
     .from("content_objects")
-    .select("moderation_hold")
+    .select("moderation_hold, author_id")
     .eq("id", contentObjectId)
     .maybeSingle()
   if (held?.moderation_hold === "dmca")
@@ -344,6 +346,7 @@ export async function restoreContent({ contentObjectId }: { contentObjectId: str
   const { error: auditError } = await supabaseAdmin.from("moderation_actions").insert({
     moderator_id: userId,
     content_object_id: contentObjectId,
+    target_user_id: held?.author_id ?? null,
     action: "restored",
   })
   if (auditError) console.error("[server] Failed to write audit row:", auditError)

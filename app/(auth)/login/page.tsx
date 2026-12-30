@@ -12,6 +12,9 @@ import { PasswordInput } from "@/components/auth/password-input"
 import { toast } from "sonner"
 import { safeRedirect } from "@/lib/safe-redirect"
 import { isOrgInvite, withRedirect } from "@/lib/auth-landing"
+import { CONTACT_EMAIL } from "@/lib/brand"
+
+const BANNED = `This account has been banned. If you think that's a mistake, email ${CONTACT_EMAIL}.`
 
 export default function LoginPage() {
   return (
@@ -45,6 +48,10 @@ function LoginPageContent() {
   }
 
   const linkError = searchParams.get("error") === "link"
+  const banned = searchParams.get("error") === "banned"
+  useEffect(() => {
+    if (banned) toast.error(BANNED)
+  }, [banned])
   useEffect(() => {
     if (linkError) toast.error("That sign-in link is invalid or has expired. Sign in below or request a new one.")
   }, [linkError])
@@ -68,7 +75,9 @@ function LoginPageContent() {
     setLoading(false)
     if (error)
       setError(
-        error.message === "Invalid login credentials"
+        error.code === "user_banned"
+          ? BANNED
+          : error.message === "Invalid login credentials"
           ? "That email and password don't match. Check them, or reset your password."
           : error.message
       )

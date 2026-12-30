@@ -9,6 +9,7 @@ import { NibDispatchEmail } from "@/emails/nib-dispatch"
 import { sendBulkDispatch } from "@/lib/newsletter-send"
 import { fromName } from "@/lib/email-layout"
 import React from "react"
+import { assertNotRestricted } from "@/lib/restrictions"
 import { UserError } from "@/lib/user-error"
 
 export async function dispatchNewsletter(_args: { data?: any } = {}) {
@@ -34,6 +35,7 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
   if (!piece) throw new UserError("Piece not found")
   if (piece.author_id !== user.id)
     throw new UserError("Unauthorized to dispatch this piece")
+  if (!previewOnly) await assertNotRestricted(supabase, user.id, "publish")
 
   const profiles = Array.isArray(piece.profiles)
     ? piece.profiles[0]

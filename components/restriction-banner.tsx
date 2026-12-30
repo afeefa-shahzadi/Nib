@@ -58,7 +58,7 @@ export function RestrictionBanner({ initial }: { initial?: MyRestriction } = {})
           <AlertTriangle className="size-4" />
           {r.permanent
             ? "Your account is restricted"
-            : `Publishing and payouts are paused until ${until}`}
+            : `Publishing, commenting and payouts are paused until ${until}`}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
           {r.reason ?? "A piece was removed for a policy violation."}

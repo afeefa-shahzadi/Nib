@@ -36,7 +36,7 @@ export default async function WaitlistPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {groups.map(({ item, count, recent }) => (
-            <section key={item} className="hairline rounded-lg px-4 py-3">
+            <section key={item} className="hairline min-w-0 rounded-lg px-4 py-3">
               <div className="flex items-baseline justify-between">
                 <h2 className="font-display text-xl">{item}</h2>
                 <span data-testid="waitlist-count" className="text-2xl tabular-nums">
@@ -46,9 +46,9 @@ export default async function WaitlistPage() {
               <ul className="mt-2 space-y-1 text-sm">
                 {recent.slice(0, 10).map((r) => (
                   <li key={r.email + r.created_at} className="flex justify-between gap-3">
-                    <span className="truncate">{r.email}</span>
+                    <span className="min-w-0 truncate">{r.email}</span>
                     <time className="shrink-0 text-xs text-muted-foreground">
-                      {new Date(r.created_at).toLocaleDateString("en-IN")}
+                      {new Date(r.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
                     </time>
                   </li>
                 ))}

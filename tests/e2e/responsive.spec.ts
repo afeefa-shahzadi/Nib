@@ -60,5 +60,4 @@ test.describe("author", () => {
   }
 })
 
-// Parked: /admin/waitlist overflows at 375px (admin-only). Enable once fixed.
-test.fixme("/admin/waitlist fits at 375px", async () => {})
+// Admin pages at 375px: admin-users.spec.ts.

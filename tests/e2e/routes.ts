@@ -19,4 +19,4 @@ export const AUTHOR_ROUTES = [
   "/studio/quests", "/studio/settings", "/studio/tiers",
 ]
 
-export const ADMIN_ROUTES = ["/admin/moderation", "/admin/payouts", "/admin/waitlist"]
+export const ADMIN_ROUTES = ["/admin/audit", "/admin/moderation", "/admin/payouts", "/admin/users", "/admin/waitlist"]

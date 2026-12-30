@@ -1617,6 +1617,7 @@ export type Database = {
           moderator_id: string
           reason: string | null
           report_id: string | null
+          target_user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1627,6 +1628,7 @@ export type Database = {
           moderator_id: string
           reason?: string | null
           report_id?: string | null
+          target_user_id?: string | null
         }
         Update: {
           action?: string
@@ -1636,6 +1638,7 @@ export type Database = {
           moderator_id?: string
           reason?: string | null
           report_id?: string | null
+          target_user_id?: string | null
         }
         Relationships: [
           {

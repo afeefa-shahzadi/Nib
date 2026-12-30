@@ -74,7 +74,7 @@ export async function assertNotRestricted(
 ): Promise<void> {
   const r = await getRestriction(supabase, userId)
   if (!r.restricted) return
-  const noun = kind === "payout" ? "Payouts" : "Publishing"
+  const noun = kind === "payout" ? "Payouts are" : "Publishing and commenting are"
   if (r.permanent)
     throw new UserError("Your account is restricted. You can appeal from Studio.")
   const when = r.until!.toLocaleDateString("en-IN", {
@@ -83,8 +83,14 @@ export async function assertNotRestricted(
     year: "numeric",
   })
   throw new UserError(
-    `${noun} restricted until ${when} — a piece was removed for a policy violation. You can appeal from Studio.`
+    `${noun} paused until ${when}. Your account is restricted${r.reason ? `: ${r.reason.replace(/\.?$/, ".")}` : "."} You can appeal from Studio.`
   )
+}
+
+// A strike never shortens a restriction already in place, such as an admin's suspension.
+const laterOf = (a: string | null, b: string | null) => {
+  const at = (v: string | null) => (v === "infinity" ? Infinity : v ? new Date(v).getTime() : 0)
+  return at(a) > Math.max(at(b), Date.now()) ? a : b
 }
 
 // Applies one strike to `authorId` and escalates per the ladder. Called from
@@ -105,20 +111,23 @@ export async function applyStrike(
 
   const { data: prof } = await admin
     .from("profiles")
-    .select("strikes")
+    .select("strikes, restricted_until")
     .eq("id", authorId)
     .maybeSingle()
   const next = ((prof as { strikes?: number })?.strikes ?? 0) + 1
-  const { until } = restrictionForStrike(next)
+  const inPlace = (prof as { restricted_until?: string | null })?.restricted_until ?? null
+  const until = laterOf(inPlace, restrictionForStrike(next).until)
+  const kept = until !== null && until === inPlace
   const restricted_reason = reason?.trim() || "Content removed for a policy violation."
 
   await admin
     .from("profiles")
-    .update({ strikes: next, restricted_until: until, restricted_reason })
+    .update({ strikes: next, restricted_until: until, ...(kept ? {} : { restricted_reason }) })
     .eq("id", authorId)
 
   await admin.from("moderation_actions").insert({
     moderator_id: moderatorId,
+    target_user_id: authorId,
     content_object_id: contentObjectId ?? null,
     report_id: reportId ?? null,
     action: "strike",
@@ -136,7 +145,7 @@ export async function applyStrike(
       const [subject, html] = until
         ? [
             "Your Nib account has been restricted",
-            `<h1>Your account is restricted</h1><p>A ${what} was removed for a policy violation. Publishing and payouts are paused${
+            `<h1>Your account is restricted</h1><p>A ${what} was removed for a policy violation. Publishing, commenting and payouts are paused${
               until === "infinity" ? "" : ` until <strong>${new Date(until).toDateString()}</strong>`
             }.</p><p>If you think this was a mistake, you can appeal from your Studio. We review every appeal.</p>${nibButton("Open Studio to appeal", studio, "warning")}`,
           ]
@@ -157,21 +166,22 @@ export async function applyStrike(
 }
 
 // Clears a restriction (appeal accepted / manual lift). Resets strikes so the
-// creator starts clean. Writes an audit row.
+// creator starts clean, lifts a ban, and writes the audit row, all in one transaction.
 export async function clearRestriction(
   admin: SupabaseClient,
   userId: string,
   moderatorId: string
 ): Promise<void> {
-  await admin
-    .from("profiles")
-    .update({ restricted_until: null, restricted_reason: null, strikes: 0 })
-    .eq("id", userId)
-  await admin.from("moderation_actions").insert({
-    moderator_id: moderatorId,
-    action: "restriction_lifted",
-    reason: "restriction lifted",
+  const { error } = await admin.rpc("admin_set_user_access", {
+    p_admin: moderatorId,
+    p_user: userId,
+    p_action: "restore",
+    p_reason: "Appeal accepted",
   })
+  if (error) {
+    console.error("[server] clearRestriction failed:", error)
+    throw new UserError("Couldn't lift the restriction. Try again from Users.")
+  }
 }
 
 // The database refuses writes to a removed piece (42501, private.enforce_moderation).
