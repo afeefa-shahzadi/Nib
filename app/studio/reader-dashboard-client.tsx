@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Users, Rss, Sparkles, BookOpen } from "lucide-react"
 import Link from "next/link"
-import { useState } from "react"
 import { ReaderFeed, ReaderFollows } from "@/lib/types/content"
 
 export function ReaderDashboardClient({
@@ -18,7 +17,6 @@ export function ReaderDashboardClient({
   highlights: any[]
   continueReading?: React.ReactNode
 }) {
-  const [allHighlights, setAllHighlights] = useState(false)
   const followingCount = follows?.following?.length ?? 0
   const recent = (feed?.pieces ?? []).slice(0, 8)
 
@@ -128,14 +126,10 @@ export function ReaderDashboardClient({
             <h2 className="font-display text-xl text-foreground">
               Your highlights and notes
             </h2>
-            {highlights.length > 5 && (
-              <button
-                type="button"
-                onClick={() => setAllHighlights((v) => !v)}
-                className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground"
-              >
-                {allHighlights ? "Show fewer" : `Show all ${highlights.length}`}
-              </button>
+            {highlights.length > 0 && (
+              <Link href="/studio/library?tab=highlights" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground">
+                See all
+              </Link>
             )}
           </div>
           <div className="surface divide-y divide-border rounded-lg">
@@ -144,7 +138,7 @@ export function ReaderDashboardClient({
                 You haven&apos;t highlighted or annotated anything yet.
               </div>
             )}
-            {(allHighlights ? highlights : highlights.slice(0, 5)).map((hl) => {
+            {highlights.slice(0, 5).map((hl) => {
               const isAnnotation = hl.annotations && hl.annotations.length > 0;
               return (
                 <div key={hl.id} className="p-4">

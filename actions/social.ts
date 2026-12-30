@@ -5,7 +5,7 @@ export {
   listFollowing,
 } from "./social/follows"
 
-export { getFollowingFeed, getDiscoverFeed } from "./social/feeds"
+export { getFollowingFeed, getDiscoverFeed, getMyDiscoverFeed } from "./social/feeds"
 
 export {
   listNotifications,

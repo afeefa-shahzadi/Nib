@@ -8,6 +8,7 @@ import { HELD_FIELDS, applyPending, clearHeld, holdEdits } from "@/lib/content/p
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { revalidatePath, updateTag } from "next/cache"
+import { after } from "next/server"
 import { CO_COLS, slugify, publishSlug, ensureUserWorkspace } from "../../helpers"
 import { assertNotRestricted, moderationMessage } from "@/lib/restrictions"
 import { markdownToBlocks } from "@/lib/import/markdown-to-blocks"
@@ -291,8 +292,8 @@ export async function updatePiece(args: { data?: any } = {}) {
     if (updated?.status === "published") await notifyPieceMentions(await createServiceRoleClient(), data.id)
 
     if (isNewPublish && pieceDetails && authorDetails) {
-      // Background async process to send emails
-      ;(async () => {
+      // After the response: a bare promise can be cut off when the server goes idle.
+      after(async () => {
         try {
           const { data: follows } = await context.supabase
             .from("follows")
@@ -351,7 +352,7 @@ export async function updatePiece(args: { data?: any } = {}) {
         } catch (err) {
           console.error("Failed to send notification emails:", err)
         }
-      })()
+      })
     }
 
     // Public caches (discover feed, author profile, related) hold published

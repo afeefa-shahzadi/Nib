@@ -5,6 +5,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { UserError } from "@/lib/user-error"
+import { blockedBy } from "@/lib/blocks.server"
 
 // ---------- FOLLOW (counts and status: actions/reader-state.ts) ----------
 export async function followAuthor(args: { data?: any } = {}) {
@@ -30,6 +31,7 @@ export async function followAuthor(args: { data?: any } = {}) {
     if (!rl.ok) throw new UserError("You're following and unfollowing a lot. Try again later.")
     const { data: target } = await supabaseAdmin.from("profiles").select("id").eq("id", data.author_id).maybeSingle()
     if (!target) throw new UserError("That writer doesn't exist.")
+    if ((await blockedBy(supabaseAdmin, context.userId, [data.author_id])).size) throw new UserError("You can't follow this writer.")
     // The follows insert fires a follower-count trigger that writes profiles;
     // under the cookie client (authenticated role) that write is grant-denied and
     // rolls back the whole insert, so the follow never persists. follower_id is

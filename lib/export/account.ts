@@ -12,6 +12,8 @@ export const ACCOUNT_TABLES = {
   reading_history: ["reading_history", `last_read_at, ${PIECE}`, "user_id", "content_object_id"],
   reading_events: ["telemetry_events", "event, piece_id, mode, depth, created_at", "viewer_id", "id"],
   finished_collection_pieces: ["collection_progress", `completed_at, collection:collections(title), ${PIECE}`, "user_id", "id"],
+  topics_and_digest: ["reader_preferences", "topics, weekly_digest, digest_sent_at", "user_id", "user_id"],
+  muted_and_blocked: ["user_blocks", `kind, created_at, person:profiles!user_blocks_target_id_fkey(${PERSON})`, "user_id", "target_id"],
   recommendation_feedback: ["recommendation_feedback", `is_like, created_at, ${PIECE}`, "user_id", "id"],
   newsletters_you_get: ["author_subscribers", `subscriber_email, created_at, confirmed_at, writer:profiles!author_id(${PERSON})`, "subscriber_id", "id"],
   // Money you spent

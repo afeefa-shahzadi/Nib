@@ -1303,6 +1303,17 @@ export function MyceliumComposer({ pieceId }: Props) {
         onRedo={onRedo}
         publishConfirmOpen={publishConfirmOpen}
         setPublishConfirmOpen={setPublishConfirmOpen}
+        publishDetails={{
+          title,
+          summary,
+          setSummary,
+          tags,
+          setTags,
+          cover: coverImageUrl,
+          setCover: (v) => setMeta((m) => ({ ...m, coverImageUrl: v })),
+          membersOnly,
+          setMembersOnly,
+        }}
       />
 
       {status === "published" && hasUnpublished && (

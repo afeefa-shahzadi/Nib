@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { blockedBy } from "@/lib/blocks.server"
 
 // Tiptap's mention node: <span data-type="mention" ... data-id="handle" ...>@handle</span>
 const MENTION = /<span\b[^>]*data-type="mention"[^>]*data-id="([^"]+)"[^>]*>[\s\S]*?<\/span>/g
@@ -33,10 +34,12 @@ export async function enforceMentionPolicy(
         .in("follower_id", picky.map((p) => p.id))
     : { data: [] }
   const followsMe = new Set((follows ?? []).map((f) => f.follower_id as string))
+  const blockers = await blockedBy(admin, authorId, others.map((p) => p.id as string))
   const blocked = new Set(
     others
       .filter(
         (p) =>
+          blockers.has(p.id) ||
           p.mention_policy === "none" ||
           (p.mention_policy === "following" && !followsMe.has(p.id))
       )

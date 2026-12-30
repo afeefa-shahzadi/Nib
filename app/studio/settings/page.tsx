@@ -42,6 +42,8 @@ import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PasswordInput } from "@/components/auth/password-input"
 import { AvatarDialog } from "@/components/settings/avatar-dialog"
 import { LinksEditor } from "@/components/settings/links-editor"
+import { BlockedList } from "@/components/settings/blocked-list"
+import { DigestAndTopics } from "@/components/settings/digest-and-topics"
 import { PurchasesSection } from "@/components/settings/purchases-section"
 import { useMyPlan } from "@/hooks/use-my-plan"
 import { AccessibilitySettings } from "@/components/accessibility-settings"
@@ -606,6 +608,7 @@ function NotificationsSection() {
       >
         <Switch id="set-email-pieces" checked={q.data?.newPieces ?? true} onCheckedChange={toggle} disabled={!q.data || saving} />
       </Row>
+      <DigestAndTopics emailsOn={q.data?.newPieces ?? true} />
       <p className="py-5 text-sm text-muted-foreground">
         Account emails (sign-in links, password resets, receipts) are always sent.
       </p>
@@ -1034,9 +1037,10 @@ function DataSection() {
         help="You still earn points and XP; you just aren't listed on the public or Studio leaderboards."
       />
       <MentionPolicyRow />
+      <BlockedList />
       <Row title="Saved pieces" help="Your saved list is private. Only collections you make public appear on your profile.">
         <Button asChild variant="outline" className="min-h-11">
-          <Link href="/studio/collections">Manage collections</Link>
+          <Link href="/studio/library">Open your library</Link>
         </Button>
       </Row>
       <Row title="Download your data" help="Your profile and everything you've written, plus your activity, purchases, earnings and account records: a zip with one JSON file, plus a Markdown file for each piece you wrote. Free on every plan.">

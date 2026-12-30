@@ -78,6 +78,25 @@ export async function sendEmail(
   }
 }
 
+/** The email followers get when a piece is published. The test email in the publish screen uses it too. */
+export function publishEmail(p: { authorName: string; authorHandle: string; pieceTitle: string; pieceSummary: string; pieceSlug: string; unsubscribeUrl?: string }) {
+  return {
+    from: `"${fromName(p.authorName)} on Nib" <${EMAIL_FROM}>`,
+    subject: `New piece: ${p.pieceTitle}`,
+    html: nibLayout(
+      `<h1>${esc(p.pieceTitle)}</h1>` +
+        `<p>${esc(p.pieceSummary || "A new piece has been published.")}</p>` +
+        nibButton("Read the full piece", `${APP_URL}/u/${p.authorHandle}/${p.pieceSlug}`),
+      {
+        preview: `${p.authorName} published: ${p.pieceTitle}`,
+        eyebrow: `New from ${p.authorName}`,
+        footer: `You received this because you follow @${p.authorHandle} on Nib.`,
+        unsubscribeUrl: p.unsubscribeUrl,
+      }
+    ),
+  }
+}
+
 /**
  * Notifies an author's audience when a new piece is published. One personalized
  * email per recipient so each carries a working unsubscribe link + one-click
@@ -103,19 +122,8 @@ export async function sendPublishEmail({
 }) {
   if (!recipientEmails || recipientEmails.length === 0) return
 
-  const pieceUrl = `${APP_URL}/u/${authorHandle}/${pieceSlug}`
   const UNSUB = "__NIB_UNSUB__"
-  const body = nibLayout(
-    `<h1>${esc(pieceTitle)}</h1>` +
-      `<p>${esc(pieceSummary || "A new piece has been published.")}</p>` +
-      nibButton("Read the full piece", pieceUrl),
-    {
-      preview: `${authorName} published: ${pieceTitle}`,
-      eyebrow: `New from ${authorName}`,
-      footer: `You received this because you follow @${authorHandle} on Nib.`,
-      unsubscribeUrl: UNSUB,
-    }
-  )
+  const mail = publishEmail({ authorName, authorHandle, pieceTitle, pieceSummary, pieceSlug, unsubscribeUrl: UNSUB })
 
   try {
     const t = await getTransporter()
@@ -125,12 +133,12 @@ export async function sendPublishEmail({
     }
     const { sent, queued, lost } = await sendBulkDispatch({
       transporter: t,
-      from: `"${fromName(authorName)} on Nib" <${EMAIL_FROM}>`,
-      subject: `New piece: ${pieceTitle}`,
+      from: mail.from,
+      subject: mail.subject,
       recipients: recipientEmails,
       authorId,
       appUrl: APP_URL,
-      html: (unsubUrl) => body.split(UNSUB).join(unsubUrl),
+      html: (unsubUrl) => mail.html.split(UNSUB).join(unsubUrl),
     })
     console.log("[Email API] publish emails sent: %d, queued: %d", sent, queued)
     if (lost) console.error("[Email API] %d publish emails could not be sent or queued", lost)

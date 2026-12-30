@@ -13,13 +13,14 @@ import {
   removeOrgMember,
   deleteInvite,
   deleteOrg,
+  resendInvite,
+  setMemberRole,
   acceptOrgInvite,
 } from "@/actions/orgs"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -43,14 +44,19 @@ const ROLE: Record<string, string> = { owner: "Owner", admin: "Admin", member: "
 const role = (r?: string | null) => ROLE[r ?? ""] ?? r ?? ""
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-// Summarises what a bulk/single invite did; nothing is emailed.
-function inviteToast(r: { count: number; invalid: number; duplicate: number; noSeat: number }) {
+// Summarises what a bulk/single invite did.
+function inviteToast(r: { count: number; emailed: number; invalid: number; duplicate: number; noSeat: number }) {
   const skipped = [
     r.invalid && plural(r.invalid, "invalid address", "invalid addresses"),
     r.duplicate && `${r.duplicate} already invited`,
     r.noSeat && `${r.noSeat} over the seat limit`,
   ].filter(Boolean)
-  const head = r.count ? `${plural(r.count, "invite")} added. Copy each link and send it.` : "No invites added."
+  const unsent = r.count - r.emailed
+  const head = !r.count
+    ? "No invites added."
+    : unsent
+      ? `${plural(r.count, "invite")} added, but ${unsent === r.count ? "not emailed" : `${unsent} couldn't be emailed`}. Copy the link and send it yourself.`
+      : `${plural(r.count, "invite")} emailed.`
   ;(r.count ? toast.success : toast.error)(skipped.length ? `${head} Skipped: ${skipped.join(", ")}.` : head)
 }
 
@@ -115,7 +121,7 @@ export default function OrgPage() {
           </h2>
           <p className="max-w-md text-sm text-muted-foreground">
             {canCreate
-              ? "Invite people by link, give them roles, and share org-only debate rooms."
+              ? "Invite people by email, give them roles, and share org-only debate rooms."
               : "When someone invites you, open their link to join. Creating your own needs the Organizations plan."}
           </p>
           {!canCreate && (
@@ -243,7 +249,10 @@ function OrgDetail({ d, refresh, onGone }: { d: Detail; refresh: () => void; onG
   const isOwner = d.myRole === "owner"
   const canAdmin = isOwner || d.myRole === "admin"
   const pending = d.invites.filter((i) => !i.accepted_at)
-  const used = d.members.length + pending.length
+  const [now] = useState(() => Date.now())
+  const daysLeft = (i: Invite) => Math.min(14, Math.ceil((Date.parse(i.expires_at) - now) / 86_400_000))
+  const open = pending.filter((i) => daysLeft(i) > 0) // expired ones give their seat back
+  const used = d.members.length + open.length
   const full = used >= d.org.seats
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
@@ -289,7 +298,7 @@ function OrgDetail({ d, refresh, onGone }: { d: Detail; refresh: () => void; onG
           <div className="mb-2 flex justify-between text-sm">
             <span className="text-foreground">Seats</span>
             <span className="tabular-nums text-muted-foreground">
-              {used} of {d.org.seats} used{pending.length ? ` · ${plural(pending.length, "pending invite")}` : ""}
+              {used} of {d.org.seats} used{open.length ? ` · ${plural(open.length, "pending invite")}` : ""}
             </span>
           </div>
           <Progress value={Math.min(100, (used / Math.max(1, d.org.seats)) * 100)} aria-label="Seats used" />
@@ -304,14 +313,36 @@ function OrgDetail({ d, refresh, onGone }: { d: Detail; refresh: () => void; onG
       {canAdmin && pending.length > 0 && (
         <div className="surface rounded-lg p-4 sm:p-6">
           <h3 className="font-medium text-foreground">Pending invites</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Nothing is emailed. Copy each link and send it yourself; it only works for that address.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Each link works once, for that address, and stops after 14 days.</p>
           <ul className="mt-4 divide-y divide-border">
             {pending.map((inv) => (
               <li key={inv.id} className="flex flex-wrap items-center gap-2 py-3">
-                <span className="min-w-0 flex-1 truncate text-sm text-foreground">{inv.email}</span>
-                <Badge variant="outline">{role(inv.role)}</Badge>
-                <Button variant="outline" className="min-h-11" onClick={() => copy(inv.token)}>
-                  <Copy className="size-4" aria-hidden /> Copy link
+                <span className="min-w-0 flex-1 basis-full sm:basis-0">
+                  <span className="block truncate text-sm text-foreground">{inv.email}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {role(inv.role)} · {daysLeft(inv) > 0 ? `expires in ${plural(daysLeft(inv), "day")}` : "expired"}
+                  </span>
+                </span>
+                {daysLeft(inv) > 0 && (
+                  <Button variant="outline" className="min-h-11" onClick={() => copy(inv.token)}>
+                    <Copy className="size-4" aria-hidden /> Copy link
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={async () => {
+                    try {
+                      const { emailed } = await resendInvite(inv.id)
+                      if (emailed) toast.success(`Sent again to ${inv.email}. The old link no longer works.`)
+                      else toast.error("New link ready, but the email couldn't be sent. Copy the link and send it yourself.")
+                      refresh()
+                    } catch (e) {
+                      toast.error(errorText(e))
+                    }
+                  }}
+                >
+                  Send again
                 </Button>
                 <Button
                   variant="ghost"
@@ -332,7 +363,7 @@ function OrgDetail({ d, refresh, onGone }: { d: Detail; refresh: () => void; onG
           {d.members.map((m) => {
             const name = m.profile?.display_name || m.profile?.handle || "Unknown user"
             return (
-              <li key={m.id} className="flex items-center gap-3 py-3">
+              <li key={m.id} className="flex flex-wrap items-center gap-3 py-3">
                 <Avatar className="size-10 shrink-0">
                   {m.profile?.avatar_url && <AvatarImage src={m.profile.avatar_url} alt="" />}
                   <AvatarFallback>{name.charAt(0).toUpperCase()}</AvatarFallback>
@@ -348,13 +379,29 @@ function OrgDetail({ d, refresh, onGone }: { d: Detail; refresh: () => void; onG
                     </>
                   )
                   return m.profile?.handle ? (
-                    <Link href={`/u/${m.profile.handle}`} className="min-h-11 min-w-0 flex-1 hover:[&>span:first-child]:text-primary">
+                    <Link href={`/u/${m.profile.handle}`} className="min-h-11 min-w-40 flex-1 hover:[&>span:first-child]:text-primary">
                       {body}
                     </Link>
                   ) : (
-                    <div className="min-w-0 flex-1">{body}</div>
+                    <div className="min-w-40 flex-1">{body}</div>
                   )
                 })()}
+                {isOwner && m.role !== "owner" && (
+                  <Select
+                    value={m.role}
+                    onValueChange={(v) =>
+                      run(() => setMemberRole(m.id, v as "admin" | "member"), v === "admin" ? `${name} is now an admin` : `${name} is now a member`)
+                    }
+                  >
+                    <SelectTrigger className="min-h-11 w-32" aria-label={`Role for ${name}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="member" className="min-h-11">Member</SelectItem>
+                      <SelectItem value="admin" className="min-h-11">Admin</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
                 {canAdmin && m.role !== "owner" && m.id !== d.myMemberId && (
                   <ConfirmDialog
                     trigger={
@@ -421,8 +468,7 @@ function InviteCard({ orgId, full, refresh }: { orgId: string; full: boolean; re
     setBusy(true)
     try {
       if (list.length === 1) {
-        await inviteToOrg({ data: { org_id: orgId, email: list[0], role: inviteRole } })
-        inviteToast({ count: 1, invalid: 0, duplicate: 0, noSeat: 0 })
+        inviteToast(await inviteToOrg({ data: { org_id: orgId, email: list[0], role: inviteRole } }))
       } else {
         inviteToast(await bulkInviteMembers({ data: { org_id: orgId, emails: list, role: inviteRole } }))
       }
@@ -440,7 +486,7 @@ function InviteCard({ orgId, full, refresh }: { orgId: string; full: boolean; re
         <h3 className="flex items-center gap-2 font-medium text-foreground">
           <UserPlus className="size-4" aria-hidden /> Invite people
         </h3>
-        <p className="mt-1 text-sm text-muted-foreground">One address, or several separated by commas or new lines.</p>
+        <p className="mt-1 text-sm text-muted-foreground">One address, or several separated by commas or new lines. Each person gets an email with their own link. Admins can invite and remove people.</p>
       </div>
       <Label htmlFor="invite-emails" className="sr-only">Email addresses</Label>
       <Textarea
@@ -462,7 +508,7 @@ function InviteCard({ orgId, full, refresh }: { orgId: string; full: boolean; re
           </SelectContent>
         </Select>
         <Button type="submit" className="min-h-11" disabled={busy || full || !list.length}>
-          {busy ? "Adding…" : list.length > 1 ? `Add ${list.length} invites` : "Add invite"}
+          {busy ? "Sending…" : list.length > 1 ? `Send ${list.length} invites` : "Send invite"}
         </Button>
       </div>
     </form>

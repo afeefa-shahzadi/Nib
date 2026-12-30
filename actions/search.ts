@@ -1,22 +1,28 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
-import { toTsQuery, titlePattern, profileQuery } from "@/lib/search-query"
+import { searchTerms, titlePattern, profileQuery } from "@/lib/search-query"
+import { hiddenPeople } from "@/lib/blocks.server"
 import { embed } from "ai"
 import { createMistral } from "@ai-sdk/mistral"
 
-// Full-text search across published pieces. Uses Postgres tsvector index
-// (search_tsv) built from title/summary/thesis/tags. Falls back to ilike if
-// the query is too short to FTS effectively.
+const PIECE_COLUMNS = "id, title, slug, summary, author_id, published_at, tags, cover_image_url"
+
+async function viewerId() {
+  const { data } = await (await createClient()).auth.getUser()
+  return data?.user?.id ?? null
+}
+
+// Looks in titles, summaries, topics and article text (search_pieces in the
+// database skips anything members-only, paid or mature), then tops up with
+// partial title matches and typo tolerance.
 export async function searchPieces(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
 
   const __handler = async ({ data }: { data: { q: string } }) => {
-    const q = data.q.trim()
+    const q = data.q.trim().slice(0, 200)
     if (!q) return []
-
-    const tsq = toTsQuery(q)
 
     let rows: Array<{
       id: string
@@ -27,18 +33,23 @@ export async function searchPieces(args: { data?: any } = {}) {
       published_at: string | null
     }> = []
 
-    if (tsq) {
-      const { data: ftsData, error } = await excludeNsfw(
-        supabaseAdmin
-          .from("content_objects")
-          .select("id, title, slug, summary, author_id, published_at, tags, cover_image_url")
-          .eq("status", "published")
-          .eq("visibility", "public")
+    // Adds pieces found by the database, in its order.
+    const addByIds = async (ids: string[] | null) => {
+      const seen = new Set(rows.map((r) => r.id))
+      const fresh = (ids ?? []).filter((id) => !seen.has(id))
+      if (!fresh.length) return
+      const { data: found } = await excludeNsfw(
+        supabaseAdmin.from("content_objects").select(PIECE_COLUMNS).in("id", fresh)
       )
-        .textSearch("search_tsv", tsq, { config: "english" })
-        .order("published_at", { ascending: false })
-        .limit(30)
-      if (!error && ftsData) rows = ftsData
+      const byId = new Map((found ?? []).map((r) => [r.id as string, r]))
+      for (const id of fresh) if (byId.has(id)) rows.push(byId.get(id) as (typeof rows)[number])
+    }
+
+    const terms = searchTerms(q)
+    if (terms.length) {
+      const { data: ids, error } = await supabaseAdmin.rpc("search_pieces", { terms, lim: 30 })
+      if (error) console.error("[search]", error)
+      await addByIds(ids as string[] | null)
     }
 
     // Fallback / supplement with ilike on title
@@ -46,7 +57,7 @@ export async function searchPieces(args: { data?: any } = {}) {
       const { data: ilikeData } = await excludeNsfw(
         supabaseAdmin
           .from("content_objects")
-          .select("id, title, slug, summary, author_id, published_at, tags, cover_image_url")
+          .select(PIECE_COLUMNS)
           .eq("status", "published")
           .eq("visibility", "public")
       )
@@ -57,23 +68,14 @@ export async function searchPieces(args: { data?: any } = {}) {
       for (const r of ilikeData ?? []) if (!seen.has(r.id)) rows.push(r)
     }
 
-    // Typo tolerance (pg_trgm, migration 20261229120000_fuzzy_search). Skipped
-    // silently if the function isn't there yet.
+    // Typo tolerance (pg_trgm).
     if (rows.length < 5) {
       const { data: ids } = await supabaseAdmin.rpc("search_pieces_fuzzy", { q, lim: 20 })
-      const seen = new Set(rows.map((r: { id: string }) => r.id))
-      const fresh = ((ids as string[] | null) ?? []).filter((id) => !seen.has(id))
-      if (fresh.length) {
-        const { data: fuzzy } = await excludeNsfw(
-          supabaseAdmin
-            .from("content_objects")
-            .select("id, title, slug, summary, author_id, published_at, tags, cover_image_url")
-            .in("id", fresh)
-        )
-        const byId = new Map((fuzzy ?? []).map((r: { id: string }) => [r.id, r]))
-        for (const id of fresh) if (byId.has(id)) rows.push(byId.get(id) as (typeof rows)[number])
-      }
+      await addByIds(ids as string[] | null)
     }
+
+    const hidden = await hiddenPeople(supabaseAdmin, await viewerId())
+    rows = rows.filter((r) => !hidden.has(r.author_id))
 
     const authorIds = Array.from(
       new Set(rows.map((r: { author_id: string }) => r.author_id))
@@ -193,7 +195,8 @@ export async function searchProfiles(args: { data?: any } = {}) {
     profiles?.sort((a, b) => Number(b.handle?.toLowerCase() === lower) - Number(a.handle?.toLowerCase() === lower))
 
     // Strip out the content_objects field from the response
-    return (profiles || []).map((p) => ({
+    const hidden = await hiddenPeople(supabaseAdmin, await viewerId())
+    return (profiles || []).filter((p) => !hidden.has(p.id)).map((p) => ({
       id: p.id,
       handle: p.handle,
       display_name: p.display_name,

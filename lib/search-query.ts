@@ -1,14 +1,13 @@
 // Pure query builders for actions/search.ts (kept apart so they can be tested).
 
-// "chart  graphs!" -> "chart:* & graphs:*" for to_tsquery('english', ...).
+// "chart  graphs!" -> ["chart:*", "graphs:*"], one per word, for search_pieces().
 // The english config stems each term, so plurals ("charts") match singulars.
-export function toTsQuery(q: string): string {
+export function searchTerms(q: string): string[] {
   return q
-    .split(/\s+/)
-    .map((t) => t.replace(/[^a-zA-Z0-9_-]/g, ""))
-    .filter((t) => t.length > 0)
+    .split(/[^\p{L}\p{M}\p{N}]+/u) // any alphabet; punctuation has a meaning in to_tsquery
+    .filter(Boolean)
+    .slice(0, 12)
     .map((t) => `${t}:*`)
-    .join(" & ")
 }
 
 // Title substring pattern for ilike. Wildcards are stripped, and a simple

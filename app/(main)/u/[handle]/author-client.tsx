@@ -7,7 +7,7 @@ import { SubscribeDialog } from "@/components/subscribe-dialog"
 import { SubscribeCard } from "@/components/reader/subscribe-card"
 import { PieceRow } from "@/components/piece-row"
 import { useAuth } from "@/hooks/use-auth"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -21,7 +21,7 @@ import { toast } from "sonner"
 import { cn, formatCompactNumber } from "@/lib/utils"
 import { flairClass } from "@/lib/flair"
 import { linkLabel } from "@/lib/profile-links"
-import { ReportButton } from "@/components/report-button"
+import { BlockMenu } from "@/components/block-menu"
 import { askToSignIn } from "@/components/sign-in-prompt"
 import { LinkIcon } from "@/components/brand/link-icon"
 
@@ -85,7 +85,6 @@ export default function AuthorClient({
   }>
 }) {
   const { user } = useAuth()
-  const router = useRouter()
   const initialTab = useSearchParams().get("tab")
   const [graph, setGraph] = useState<Graph | null>(null)
   const [followers, setFollowers] = useState(initialFollowers)
@@ -216,16 +215,6 @@ export default function AuthorClient({
               RSS
             </a>
           </li>
-          {user?.id !== author.id && (
-            <li>
-              <ReportButton
-                authed={!!user}
-                targetType="profile"
-                targetId={author.id}
-                className="-my-1 min-h-11 gap-2 px-0 py-1 text-sm hover:bg-transparent"
-              />
-            </li>
-          )}
         </ul>
 
         <div className="mt-6 flex gap-2">
@@ -244,6 +233,7 @@ export default function AuthorClient({
           <Button variant="outline" size="icon" onClick={share} aria-label="Share profile">
             <Share className="size-4" aria-hidden />
           </Button>
+          {user?.id !== author.id && <BlockMenu personId={author.id} handle={author.handle} authed={!!user} />}
         </div>
         {canSubscribe && (
           <SubscribeDialog

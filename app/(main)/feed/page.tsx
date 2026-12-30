@@ -1,11 +1,13 @@
 import { createClient } from "@/lib/supabase/server"
-import { getFollowingFeed } from "@/actions/social"
+import { getFollowingFeed, getMyDiscoverFeed } from "@/actions/social"
+import { getReaderPreferences } from "@/actions/preferences"
 import { cachedDiscoverFeed } from "@/lib/public-cache"
 import { FeedClient } from "./feed-client"
 import { ComponentProps } from "react"
 
-export default async function FeedPage({ searchParams }: { searchParams: Promise<{ tag?: string }> }) {
-  const tag = (await searchParams).tag?.slice(0, 50) || undefined
+export default async function FeedPage({ searchParams }: { searchParams: Promise<{ tag?: string; topics?: string }> }) {
+  const params = await searchParams
+  const tag = params.tag?.slice(0, 50) || undefined
   const supabase = await createClient()
   const {
     data: { session },
@@ -14,10 +16,14 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   const signedIn = !!session
 
   // Fetch initial data in parallel
-  const [followingRes, discoverRes] = await Promise.all([
+  const [followingRes, discoverRes, prefs] = await Promise.all([
     signedIn ? getFollowingFeed() : Promise.resolve(null),
-    cachedDiscoverFeed(),
+    // Signed in, it leaves out people the reader muted or blocked.
+    signedIn ? getMyDiscoverFeed() : cachedDiscoverFeed(),
+    signedIn ? getReaderPreferences() : null,
   ])
+  const myTopics = prefs?.topics ?? []
+  const mineRes = myTopics.length ? await getMyDiscoverFeed({ data: { mine: true } }) : null
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -36,6 +42,9 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
           key={tag ?? ""}
           signedIn={signedIn}
           initialTag={tag}
+          myTopics={myTopics}
+          editTopics={signedIn && params.topics === "edit"}
+          initialMine={mineRes as ComponentProps<typeof FeedClient>["initialMine"]}
           initialFollowing={
             followingRes as ComponentProps<
               typeof FeedClient

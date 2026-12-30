@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { getDiscoverFeed } from "@/actions/social"
+import { getMyDiscoverFeed } from "@/actions/social"
+import { TopicsDialog } from "./topics-dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -19,6 +20,9 @@ import { toast } from "sonner"
 import { errorText } from "@/lib/user-error"
 
 type Discover = { pieces: Piece[]; trending: { tag: string; count: number }[]; hasMore?: boolean }
+
+const VIEW = "inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm transition-colors hover:bg-accent"
+const VIEW_ON = "border-primary bg-primary/10 text-primary hover:bg-primary/10"
 
 function TopicChip({ label, count, active, onClick }: { label: string; count?: number; active?: boolean; onClick: () => void }) {
   return (
@@ -42,16 +46,26 @@ export function FeedClient({
   initialDiscover,
   signedIn,
   initialTag,
+  myTopics = [],
+  initialMine = null,
+  editTopics = false,
 }: {
   initialFollowing: { pieces: Piece[]; empty: boolean } | null
   initialDiscover: Discover
   signedIn: boolean
   initialTag?: string
+  /** Topics this reader picked. Discover starts with them. */
+  myTopics?: string[]
+  initialMine?: Discover | null
+  editTopics?: boolean
 }) {
   const [tab, setTab] = useState<"following" | "discover">("discover")
   const [q, setQ] = useState("")
   const [debouncedQ, setDebouncedQ] = useState("")
   const [tag, setTag] = useState<string | undefined>(initialTag)
+  const [topicsOpen, setTopicsOpen] = useState(editTopics)
+  // Starts on only when there is something in them, so nobody lands on an empty feed.
+  const [mine, setMine] = useState(!initialTag && !!initialMine?.pieces.length)
   const [sort, setSort] = useState<FeedSort>("newest")
   const [since, setSince] = useState<FeedSince>("any")
   const [tagged, setTagged] = useState<"all" | "tagged" | "untagged">("all")
@@ -72,13 +86,13 @@ export function FeedClient({
   useEffect(() => {
     if (!filtered) return
     let live = true
-    getDiscoverFeed({ data: { q: debouncedQ || undefined, tag, sort, since, tagged: tagged === "all" ? undefined : tagged, page: 0 } }).then(
+    getMyDiscoverFeed({ data: { q: debouncedQ || undefined, tag, mine, sort, since, tagged: tagged === "all" ? undefined : tagged, page: 0 } }).then(
       (r) => live && setResults(r as Discover)
     )
     return () => {
       live = false
     }
-  }, [filtered, debouncedQ, tag, sort, since, tagged])
+  }, [filtered, debouncedQ, tag, mine, sort, since, tagged])
 
   // Changing a filter resets paging; results arrive from the effect above.
   const reset = () => {
@@ -92,7 +106,7 @@ export function FeedClient({
     set(v)
   }
 
-  const base = filtered ? results : initialDiscover
+  const base = filtered ? results : mine ? initialMine : initialDiscover
   const loading = filtered && !results
   const pieces = [...(base?.pieces ?? []), ...extra]
   const hasMore = more ?? base?.hasMore ?? false
@@ -113,7 +127,7 @@ export function FeedClient({
     if (loadingMore) return
     setLoadingMore(true)
     try {
-      const d = (await getDiscoverFeed({ data: { q: debouncedQ || undefined, tag, sort, since, tagged: tagged === "all" ? undefined : tagged, page: page + 1 } })) as Discover
+      const d = (await getMyDiscoverFeed({ data: { q: debouncedQ || undefined, tag, mine, sort, since, tagged: tagged === "all" ? undefined : tagged, page: page + 1 } })) as Discover
       const seen = new Set(pieces.map((p) => p.id))
       setExtra([...extra, ...d.pieces.filter((p) => !seen.has(p.id))])
       setMore(d.hasMore ?? false)
@@ -134,12 +148,18 @@ export function FeedClient({
     setQ("")
     setDebouncedQ("")
     setTag(undefined)
+    setMine(false)
     setSort("newest")
     setSince("any")
     setTagged("all")
   }
 
-  const pickTag = change(setTag)
+  // A single topic looks everywhere, not only inside the reader's own topics.
+  const pickTag = change((t: string | undefined) => {
+    setTag(t)
+    if (t) setMine(false)
+  })
+  const pickMine = change(setMine)
   const trending = initialDiscover.trending
   const topics = trending.length > 0 && (
     <div className="flex gap-2 overflow-x-auto no-scrollbar lg:flex-wrap lg:overflow-visible">
@@ -283,6 +303,21 @@ export function FeedClient({
                 {topics}
               </div>
 
+              {signedIn && (
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                  {myTopics.length > 0 && (
+                    <>
+                      <button type="button" aria-pressed={mine} onClick={() => !mine && pickMine(true)} className={cn(VIEW, mine && VIEW_ON)}>Your topics</button>
+                      <button type="button" aria-pressed={!mine} onClick={() => mine && pickMine(false)} className={cn(VIEW, !mine && VIEW_ON)}>Everything</button>
+                    </>
+                  )}
+                  <Button variant="link" className="min-h-11 px-2" onClick={() => setTopicsOpen(true)}>
+                    {myTopics.length ? "Change topics" : "Choose topics for your feed"}
+                  </Button>
+                  <TopicsDialog key={myTopics.join()} open={topicsOpen} onOpenChange={setTopicsOpen} current={myTopics} options={trending.map((t) => t.tag)} />
+                </div>
+              )}
+
               {filtered && (
                 <div className="mb-2 flex min-h-11 items-center justify-between gap-4 text-sm text-muted-foreground">
                   <span>{debouncedQ ? `Results for “${debouncedQ}”` : "Filtered pieces"}</span>
@@ -296,7 +331,7 @@ export function FeedClient({
                 </div>
               ) : pieces.length === 0 ? (
                 <p className="hairline-t hairline-b py-12 text-muted-foreground">
-                  {filtered ? "No pieces match. Try a different search or filter." : "No pieces published yet."}
+                  {filtered ? "No pieces match. Try a different search or filter." : mine ? "Nothing in your topics yet. Try Everything, or change your topics." : "No pieces published yet."}
                 </p>
               ) : (
                 <>

@@ -8,6 +8,7 @@ import { SupabaseClient } from "@supabase/supabase-js"
 import { notifyActivity } from "@/lib/activity-notifications"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { UserError } from "@/lib/user-error"
+import { assertNotBlocked, hiddenPeople } from "@/lib/blocks.server"
 
 const MAX_REPLY = 10_000
 const STANCES = ["for", "against", "comment", "question"]
@@ -123,12 +124,15 @@ export async function listMessages(args: { data?: any } = {}) {
       .maybeSingle()
     if (!room || !(await canAccessRoom(client, room as RoomAccess, userId)))
       throw new UserError("Not authorized")
-    const { data: msgs, error } = await client
+    const hidden = await hiddenPeople(client, userId)
+    // ponytail: the newest 500 only, and the For/Against totals count those; page it when a room gets that busy.
+    const { data: newest, error } = await client
       .from("debate_messages")
       .select("id, user_id, stance, body, created_at, block_id")
       .eq("room_id", data.room_id)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(500)
+    const msgs = (newest ?? []).filter((m: { user_id: string }) => !hidden.has(m.user_id)).reverse()
     if (error) {
       console.error("[server]", error)
       throw new UserError("Request failed. Please try again.")
@@ -345,6 +349,12 @@ export async function postMessage(args: { data?: any } = {}) {
     ) {
       throw new UserError("Not authorized")
     }
+    const { data: owner } = await context.supabase
+      .from("content_objects")
+      .select("author_id")
+      .eq("id", (room as { content_object_id: string }).content_object_id)
+      .maybeSingle()
+    await assertNotBlocked(context.supabase, context.userId, [owner?.author_id])
     if (!STANCES.includes(data.stance)) throw new UserError("Pick a stance for your reply.")
     const text = String(data.body ?? "").trim()
     if (!text) throw new UserError("Write a reply first.")
@@ -543,6 +553,7 @@ export async function searchInvitableUsers(args: { data?: any } = {}) {
       ])
     )
     if (!ids.length) return []
+    const hidden = await hiddenPeople(supabaseAdmin, me)
     let q = supabaseAdmin
       .from("profiles")
       .select("id, handle, display_name, avatar_url")
@@ -557,7 +568,7 @@ export async function searchInvitableUsers(args: { data?: any } = {}) {
       console.error("[server]", error)
       throw new UserError("Request failed. Please try again.")
     }
-    return profiles ?? []
+    return (profiles ?? []).filter((p) => !hidden.has(p.id))
   }
   return await __handler({
     data: args?.data as { query: string },
