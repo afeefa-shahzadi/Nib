@@ -15,7 +15,7 @@ test("reads past the 1,000-row cap, and fails rather than return part", async ()
   assert.deepEqual(asked, [100, 100, 50])
 })
 
-let user: { id: string } | null = { id: "u1" }
+let user: { id: string; email?: string } | null = { id: "u1", email: "Wren@example.com" }
 let allowed = true
 let broken = ""
 const PIECE = (status: string, visibility: string) => ({ id: "p", title: "Title", slug: "s", status, visibility, author: { handle: "nib" } })
@@ -37,6 +37,11 @@ const rows: Record<string, any[]> = {
     { choice: "No", block: { question: "HIDDEN QUESTION", piece: PIECE("draft", "public") } },
   ],
   collections: [{ id: "l1", title: "List" }],
+  collection_progress: [{ completed_at: "2026", collection: { title: "List" }, piece: PIECE("draft", "public") }],
+  reading_history: [{ last_read_at: "2026", piece: PIECE("published", "public") }],
+  purchases: [{ id: "b1", kind: "piece", item_type: null, amount_paise: 5000, status: "reversed", payment_id: "pay_1", piece: PIECE("archived", "public") }],
+  payout_methods: [{ method_type: "bank", account_name: "W", account_number: "123456789012", pan: "ABCDE1234F", ifsc: "X" }],
+  moderation_actions: [{ action: "takedown", reason: "INTERNAL NOTE" }, { action: "suspended", reason: "spam" }],
   collection_items: [{ collection_id: "l1", created_at: "2026", piece: PIECE("published", "private") }],
 }
 const client = {
@@ -78,6 +83,17 @@ test("a free account gets all of its data, without the stored API key", async ()
   assert.equal(d.poll_answers[1].choice, "No")
   assert.ok(!json.includes("HIDDEN QUESTION"))
   assert.deepEqual(d.collections[0].pieces, [{ added_at: "2026", piece: { id: "p" } }])
+  // Account records: each table is read by its owner column, never whole.
+  const { ACCOUNT_TABLES } = await import("@/lib/export/account")
+  for (const [table, , owner] of Object.values(ACCOUNT_TABLES)) assert.ok(asked.includes(`${table}.${owner}=u1`), `${table}.${owner}`)
+  assert.equal(d.account.email, "Wren@example.com")
+  assert.deepEqual(d.finished_collection_pieces[0].piece, { id: "p" })
+  assert.equal(d.reading_history[0].piece.title, "Title")
+  // A receipt keeps the name of what was bought, but doesn't link to a piece that's gone.
+  assert.deepEqual([d.purchases[0].refunded, d.purchases[0].piece], [true, { id: "p", title: "Title", url: null }])
+  assert.equal(d.payout_methods[0].account_last4, "9012")
+  assert.ok(!json.includes("123456789012") && !json.includes("ABCDE1234F"))
+  assert.ok(!json.includes("INTERNAL NOTE") && json.includes("spam"))
   // Two pieces with one slug must not overwrite each other.
   assert.equal(Object.keys(zip.files).filter((f) => f.endsWith(".md")).length, 2)
 })

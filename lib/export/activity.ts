@@ -2,25 +2,29 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { SITE_URL } from "@/lib/brand"
 import { fetchAll, fetchAllFor } from "@/lib/export/fetch-all"
 
-const PIECE = "piece:content_objects(id, title, slug, status, visibility, author:profiles!author_id(handle))"
+export const PIECE = "piece:content_objects(id, title, slug, status, visibility, author:profiles!author_id(handle))"
 
-type Piece = { id: string; title: string | null; slug: string | null; status: string; visibility: string; author: { handle: string | null } | null }
-type Row = Record<string, unknown> & { piece: Piece | null }
+export type Piece = { id: string; title: string | null; slug: string | null; status: string; visibility: string; author: { handle: string | null } | null }
+export type Row = Record<string, unknown> & { piece: Piece | null }
 
 // Someone else's piece may since have been unpublished or made private: then only its id is ours to give.
-function pieceRef(p: Piece | null) {
+export function pieceRef(p: Piece | null): { id: string; title?: string | null; url?: string | null } | null {
   if (!p) return null
   if (p.status !== "published" || !["public", "members_only"].includes(p.visibility)) return { id: p.id }
   return { id: p.id, title: p.title, url: p.slug && p.author?.handle ? `${SITE_URL}/u/${p.author.handle}/${p.slug}` : null }
 }
 
+// Every row of a table that belongs to one person.
+export const ownRows = (db: SupabaseClient, userId: string, table: string, columns: string, owner: string, order: string[]) =>
+  fetchAll<Row>((from, to) =>
+    order.reduce((q, key) => q.order(key), db.from(table).select(columns).eq(owner, userId)).range(from, to) as unknown as PromiseLike<{ data: unknown[] | null; error: unknown }>
+  )
+
 // What a person did as a reader. `db` is the service role, so every query must name the user:
 // only their own words and actions, never the replies, claps or notes of others.
 export async function readerActivity(db: SupabaseClient, userId: string) {
   const mine = (table: string, columns: string, owner = "user_id", key = "id") =>
-    fetchAll<Row>((from, to) =>
-      db.from(table).select(columns).eq(owner, userId).order("created_at").order(key).range(from, to) as unknown as PromiseLike<{ data: unknown[] | null; error: unknown }>
-    ).then((rows) => rows.map((r): Record<string, unknown> => ({ ...r, piece: pieceRef(r.piece) })))
+    ownRows(db, userId, table, columns, owner, ["created_at", key]).then((rows) => rows.map((r): Record<string, unknown> => ({ ...r, piece: pieceRef(r.piece) })))
 
   const [comments, debate, highlights, saves, claps, following, votes, polls, collections] = await Promise.all([
     mine("piece_responses", `id, body, quoted_text, reply_to:parent_id, created_at, edited_at, ${PIECE}`),
