@@ -7,7 +7,7 @@ export const SECTIONS = [
   },
   {
     h: "2. Data we collect",
-    b: "Account data: email, handle, display name, role (reader or author), and optional profile fields you provide. Content data: drafts, published pieces, outlines, AI-assisted variants, and metadata you create in the composer. Interaction data: follows, notifications, tips, debate participation, and analytics needed to render your dashboard. Payout data, if you withdraw earnings: your bank account or UPI ID and PAN, stored encrypted and shown back only masked. Technical data: device, browser, IP address, and basic logs needed to operate the service securely.",
+    b: "Account data: email, handle, display name, role (reader or author), and optional profile fields you provide. Content data: drafts, published pieces, outlines, AI-assisted variants, and metadata you create in the composer. Interaction data: follows, notifications, tips, debate participation, and analytics needed to render your dashboard. Reading activity: while you are signed in, which pieces you open and finish, for Continue reading and reading quests. Authors see totals, never who read what. Payout data, if you withdraw earnings: your bank account or UPI ID and PAN, stored encrypted and shown back only masked. Technical data: device, browser, IP address, and basic logs needed to operate the service securely.",
   },
   {
     h: "3. How we use your data",

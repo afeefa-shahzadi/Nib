@@ -1,7 +1,8 @@
 "use client"
-import { createContext, useContext, useEffect, useRef, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { Hand } from "lucide-react"
 import { getMyClaps, getPieceClapStats, setMyClaps } from "@/actions/claps"
+import { mergeClaps } from "@/lib/clap-merge"
 import { cn, formatCompactNumber } from "@/lib/utils"
 import { toast } from "sonner"
 
@@ -29,24 +30,41 @@ function useClapState({ pieceId, authed, guestTotal, onSignInRequired }: Provide
   const saved = useRef(0) // what the server last confirmed
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => {
-    if (!authed && guestTotal !== undefined) return
-    let live = true
-    Promise.all([
+  // Saves send the reader's whole count, so none may go out before the count they
+  // already had is known. Taps made while it loads are added to it.
+  const loaded = useRef(false)
+  const cleared = useRef(false)
+  const loading = useRef<Promise<void> | null>(null)
+  const load = useCallback(() => {
+    loading.current ??= Promise.all([
       getPieceClapStats({ data: { piece_id: pieceId } }),
       authed ? getMyClaps({ data: { piece_id: pieceId } }) : Promise.resolve({ count: 0 }),
     ])
       .then(([s, m]) => {
-        if (!live) return
-        mineRef.current = saved.current = m.count
-        setMine(m.count)
+        if (loaded.current && mineRef.current !== saved.current) return // a save is on its way
+        mineRef.current = mergeClaps({
+          server: m.count,
+          shown: mineRef.current,
+          saved: saved.current,
+          cleared: cleared.current,
+          max: MAX,
+        })
+        saved.current = m.count
+        cleared.current = false
+        loaded.current = true
+        setMine(mineRef.current)
         setStats({ total: s.total, mineAtLoad: m.count })
       })
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [pieceId, authed, guestTotal])
+      .finally(() => {
+        loading.current = null
+      })
+    return loading.current
+  }, [pieceId, authed])
+
+  useEffect(() => {
+    if (!authed && guestTotal !== undefined) return
+    load().catch(() => {}) // the first save tries again
+  }, [load, authed, guestTotal])
 
   // One save at a time, always for the latest count, so an older request can't land last.
   const inFlight = useRef(false)
@@ -54,6 +72,16 @@ function useClapState({ pieceId, authed, guestTotal, onSignInRequired }: Provide
     if (inFlight.current) return
     inFlight.current = true
     try {
+      if (!loaded.current) {
+        try {
+          await load()
+        } catch {
+          mineRef.current = saved.current
+          setMine(saved.current)
+          toast.error("Couldn't save your claps. Try again.")
+          return
+        }
+      }
       while (mineRef.current !== saved.current) {
         const n = mineRef.current
         try {
@@ -103,6 +131,7 @@ function useClapState({ pieceId, authed, guestTotal, onSignInRequired }: Provide
   }
 
   const undo = () => {
+    if (!loaded.current) cleared.current = true
     setCount(0)
     flush()
     toast.success("Claps removed")

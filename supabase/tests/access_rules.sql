@@ -107,6 +107,13 @@ INSERT INTO result SELECT 'update: ' || name, ok FROM ids, LATERAL (VALUES
   ('nothing left waiting', NOT EXISTS (SELECT 1 FROM public.piece_pending_edits WHERE piece_id = pub))
 ) t(name, ok);
 
+-- Reading events: who read what stays private, and nobody can forge a read.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', author, 'role', 'authenticated')::text, true) FROM ids \g /dev/null
+INSERT INTO result SELECT 'author: cannot see who read a piece', pg_temp.refused('SELECT viewer_id FROM public.telemetry_events');
+INSERT INTO result SELECT 'reader: cannot forge a read', pg_temp.refused(format('INSERT INTO public.telemetry_events (piece_id, content_object_id, event_type, event) VALUES (%L, %L, ''full_read'', ''full_read'')', pub, pub)) FROM ids;
+RESET ROLE;
+
 SELECT CASE WHEN ok THEN 'pass ' ELSE 'FAIL ' END || name FROM result ORDER BY ok, name;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM result WHERE ok IS NOT TRUE) THEN RAISE EXCEPTION 'access rules: % open', (SELECT count(*) FROM result WHERE ok IS NOT TRUE); END IF;

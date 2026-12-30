@@ -64,6 +64,8 @@ interface Props {
 
 export function DebateRoom({ roomId, title, prompt, authed }: Props) {
   const [msgs, setMsgs] = useState<DebateMessage[]>([])
+  const [load, setLoad] = useState<"loading" | "ready" | "failed">("loading")
+  const [attempt, setAttempt] = useState(0)
   const [body, setBody] = useState("")
   const [stance, setStance] = useState<Stance>("comment")
   const [showAll, setShowAll] = useState(false)
@@ -87,9 +89,14 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
 
   useEffect(() => {
     let active = true
-    fetchMsgs({ data: { room_id: roomId } }).then((r) => {
-      if (active) setMsgs(r)
-    })
+    fetchMsgs({ data: { room_id: roomId } })
+      .then((r) => {
+        if (!active) return
+        // Keep a reply sent while the list was still loading.
+        setMsgs((prev) => [...r, ...prev.filter((m) => m.user_id === "optimistic")])
+        setLoad("ready")
+      })
+      .catch(() => active && setLoad("failed"))
     getRoomContext({ data: { room_id: roomId } })
       .then((c) => {
         if (!active) return
@@ -119,7 +126,7 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
       active = false
       supabase.removeChannel(channel)
     }
-  }, [roomId, fetchMsgs])
+  }, [roomId, fetchMsgs, attempt])
 
   useEffect(() => {
     const onPick = (e: Event) => {
@@ -177,7 +184,8 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
           block_id: currentBlock,
         },
       })
-      // Subscription will automatically trigger fetchMsgs to overwrite this optimistic update
+      // Swap the placeholder for the saved reply; if this fails the reply is still posted.
+      await fetchMsgs({ data: { room_id: roomId } }).then(setMsgs).catch(() => {})
     } catch (e: any) {
       toast.error(e instanceof Error ? e.message : "Failed to post")
       // Revert optimistic update on failure
@@ -269,10 +277,25 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
       )}
 
       <div className="mt-6">
-        {msgs.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No replies yet. Start the argument.
+        {msgs.length === 0 && load !== "failed" && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {load === "loading" ? "Loading replies…" : "No replies yet. Start the argument."}
           </p>
+        )}
+        {load === "failed" && (
+          <div role="alert" className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            Couldn&apos;t load the replies.
+            <Button
+              variant="ghost"
+              className="min-h-11 text-primary"
+              onClick={() => {
+                setLoad("loading")
+                setAttempt((n) => n + 1)
+              }}
+            >
+              Try again
+            </Button>
+          </div>
         )}
         {hidden > 0 && (
           <Button
@@ -374,7 +397,7 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
                 <ToggleGroupItem
                   key={s}
                   value={s}
-                  className="min-h-11 flex-1 px-3"
+                  className="min-h-11 flex-auto px-1 sm:px-3"
                 >
                   {STANCE[s].label}
                 </ToggleGroupItem>
