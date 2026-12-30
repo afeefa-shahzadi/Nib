@@ -66,3 +66,21 @@ test("listMyRooms returns rooms on the writer's pieces with piece, reply count a
   assert.equal(res.rooms[0].reply_count, 2)
   assert.equal(res.rooms[0].last_activity, "2026-03-01T00:00:00Z")
 })
+
+const org = { id: "r1", created_by: "ex", access_mode: "org", org_id: "o1", content_object_id: "p1" }
+const roomFake = (room: any, user: string) =>
+  makeFakeClient(({ table, op }: ResolveCtx): any => (table === "debate_rooms" && op === "select" ? { data: room } : { data: null }), user)
+const post = (over = {}) => debate.postMessage({ data: { room_id: "r1", stance: "comment", body: "hi", ...over } })
+
+test("leaving an organization closes its rooms, even ones you opened", async () => {
+  currentFake = roomFake(org, "ex")
+  await assert.rejects(post(), /Not authorized/)
+})
+
+test("replies must have a known stance and a sensible length", async () => {
+  currentFake = roomFake({ ...org, access_mode: "public" }, "u2")
+  await assert.rejects(post({ stance: "x" }), /stance/)
+  await assert.rejects(post({ body: "  " }), /Write a reply/)
+  await assert.rejects(post({ body: "a".repeat(10_001) }), /10,000/)
+  assert.ok(!currentFake.calls.some((c: any) => c.op === "insert"))
+})

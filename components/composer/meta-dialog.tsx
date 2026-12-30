@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import Image from "next/image"
 import { toast } from "sonner"
+import { useMyPlan } from "@/hooks/use-my-plan"
 import { supabase } from "@/lib/supabase/client"
 import { addCreatorSponsorship, getActiveSponsorships, removeCreatorSponsorship } from "@/actions/monetization"
 
@@ -95,6 +96,7 @@ export function MetaDialog({
   onSuggestMeta,
   aiMetaBusy,
 }: MetaDialogProps) {
+  const { launchFree } = useMyPlan()
   const [sponsorsList, setSponsorsList] = useState<Sponsor[]>([])
   const [sponsorName, setSponsorName] = useState("")
   const [sponsorUrl, setSponsorUrl] = useState("")
@@ -375,6 +377,7 @@ export function MetaDialog({
                   <Label htmlFor="members-only">Members only</Label>
                   <p className="text-xs text-muted-foreground">
                     Only your members can read this piece. Everyone else sees its title, summary and a prompt to join.
+                    {launchFree && " Memberships open after the free launch, so until then only you and any members you already have can read it."}
                   </p>
                 </div>
                 <Switch

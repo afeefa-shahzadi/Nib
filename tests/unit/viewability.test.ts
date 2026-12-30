@@ -142,11 +142,10 @@ const memberFake = (isMember: boolean) =>
     return { data: [] }
   }, "reader")
 
-test("members-only piece is viewable to everyone during the free launch", async () => {
+test("members-only piece stays closed to non-members during the free launch", async () => {
   delete process.env.LAUNCH_FREE
   fake = memberFake(false)
-  const rows: any = await comments.listComments({ data: { piece_id: "m1" } })
-  assert.equal(rows.length, 1)
+  assert.deepEqual(await comments.listComments({ data: { piece_id: "m1" } }), [])
 })
 
 test("members-only piece needs membership when launch is off", async () => {

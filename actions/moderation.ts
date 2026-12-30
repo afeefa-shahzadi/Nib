@@ -60,8 +60,23 @@ export async function listReports(status?: string) {
     }
   }
 
-  return (reports ?? []).map((r: { content_object_id: string | null }) => ({
+  // What was actually said, so a moderator can judge the response itself.
+  const commentIds = (reports ?? [])
+    .filter((r: { target_type: string | null; target_id: string | null }) => r.target_type === "comment" && r.target_id)
+    .map((r: { target_id: string | null }) => r.target_id as string)
+  const { data: comments } = commentIds.length
+    ? await supabaseAdmin.from("piece_responses").select("id, body").in("id", commentIds)
+    : { data: [] }
+  const commentById = new Map(
+    (comments ?? []).map((c: { id: string; body: string | null }) => [
+      c.id,
+      String(c.body ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 500),
+    ])
+  )
+
+  return (reports ?? []).map((r: { content_object_id: string | null; target_id: string | null }) => ({
     ...r,
+    comment: r.target_id ? (commentById.get(r.target_id) ?? null) : null,
     piece: r.content_object_id ? (pieceMap.get(r.content_object_id) ?? null) : null,
   }))
 }
@@ -78,12 +93,25 @@ export async function takedownContent({
 }) {
   const { supabaseAdmin, userId } = await requireAdmin()
 
+  // A report about a response must never take down the piece it was posted on.
+  if (reportId) {
+    const { data: report } = await supabaseAdmin
+      .from("content_reports")
+      .select("target_type, content_object_id")
+      .eq("id", reportId)
+      .maybeSingle()
+    if (!report || report.content_object_id !== contentObjectId)
+      return { success: false, error: "That report doesn't match this piece." }
+    if (report.target_type === "comment")
+      return { success: false, error: "This report is about a response. Remove the response instead." }
+  }
+
   // For CSAM/illegal content, evidence MUST be preserved and reported per
   // docs/moderation-plan.md §2.B (IT Rules / POCSO duties) BEFORE hard-deleting —
   // complete the legal-hold step first; never silently delete.
   const { data: piece, error } = await supabaseAdmin
     .from("content_objects")
-    .update({ status: action })
+    .update({ status: action, moderation_hold: "takedown" })
     .eq("id", contentObjectId)
     .select("author_id")
     .maybeSingle()
@@ -127,6 +155,62 @@ export async function takedownContent({
     })
   }
 
+  return { success: true }
+}
+
+// Removes the reported response only. The piece and its author are untouched;
+// the strike goes to whoever wrote the response.
+export async function removeReportedComment({ reportId }: { reportId: string }) {
+  const { supabaseAdmin, userId } = await requireAdmin()
+
+  const { data: report } = await supabaseAdmin
+    .from("content_reports")
+    .select("target_type, target_id, content_object_id")
+    .eq("id", reportId)
+    .eq("status", "pending")
+    .maybeSingle()
+  if (!report || report.target_type !== "comment" || !report.target_id)
+    return { success: false, error: "That report was already handled." }
+
+  const { data: removed, error } = await supabaseAdmin
+    .from("piece_responses")
+    .delete()
+    .eq("id", report.target_id)
+    .select("user_id, body")
+    .maybeSingle()
+  if (error) {
+    console.error("[server] Removing response failed:", error)
+    return { success: false, error: "Couldn't remove the response" }
+  }
+
+  // Every open report on this response is settled by the one removal.
+  await supabaseAdmin
+    .from("content_reports")
+    .update({ status: "resolved" })
+    .eq("target_type", "comment")
+    .eq("target_id", report.target_id)
+    .eq("status", "pending")
+  if (!removed) return { success: true } // its writer had already deleted it
+
+  // The row is gone, so the audit entry keeps what it said and who wrote it.
+  const { error: auditError } = await supabaseAdmin.from("moderation_actions").insert({
+    moderator_id: userId,
+    content_object_id: report.content_object_id,
+    report_id: reportId,
+    action: "comment_removed",
+    reason: `response by ${removed.user_id}: ${String(removed.body ?? "").slice(0, 2000)}`,
+  })
+  if (auditError) console.error("[server] Failed to write audit row:", auditError)
+
+  if (removed.user_id) {
+    await applyStrike(supabaseAdmin, {
+      authorId: removed.user_id,
+      moderatorId: userId,
+      contentObjectId: report.content_object_id,
+      reportId,
+      what: "response",
+    })
+  }
   return { success: true }
 }
 
@@ -238,9 +322,18 @@ export async function liftRestriction(args: { data: { userId: string } }) {
 export async function restoreContent({ contentObjectId }: { contentObjectId: string }) {
   const { supabaseAdmin, userId } = await requireAdmin()
 
+  // A copyright removal has its own waiting period and counter-notice.
+  const { data: held } = await supabaseAdmin
+    .from("content_objects")
+    .select("moderation_hold")
+    .eq("id", contentObjectId)
+    .maybeSingle()
+  if (held?.moderation_hold === "dmca")
+    return { success: false, error: "This piece is under a copyright hold. Restore it from its counter-notice." }
+
   const { error } = await supabaseAdmin
     .from("content_objects")
-    .update({ status: "published" })
+    .update({ status: "published", moderation_hold: null })
     .eq("id", contentObjectId)
   if (error) {
     console.error("[server] Restore failed:", error)

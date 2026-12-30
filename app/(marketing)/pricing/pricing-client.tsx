@@ -173,7 +173,7 @@ export function PricingPlans() {
                         variant={t.accent ? "default" : "outline"}
                         size="lg"
                       >
-                        <Link href={user ? t.ctaTo : "/signup?role=organization"}>{t.cta}</Link>
+                        <Link href={user ? t.ctaTo : `/signup?redirect=${t.ctaTo}`}>{t.cta}</Link>
                       </Button>
                     ) : (
                       <Button

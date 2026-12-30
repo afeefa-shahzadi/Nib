@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
+import { moderationMessage } from "@/lib/restrictions"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { notifyPieceMentions } from "@/lib/activity-notifications"
@@ -71,13 +72,13 @@ export async function saveBlocks(args: { data?: any } = {}) {
         .delete()
         .eq("content_object_id", data.content_object_id)
         .not("id", "in", `(${payloadIds.join(",")})`)
-      if (delErr) throw new Error("Failed to prune removed blocks")
+      if (delErr) throw new Error(moderationMessage(delErr) ?? "Failed to prune removed blocks")
     } else {
       const { error: delErr } = await context.supabase
         .from("blocks")
         .delete()
         .eq("content_object_id", data.content_object_id)
-      if (delErr) throw new Error("Failed to prune removed blocks")
+      if (delErr) throw new Error(moderationMessage(delErr) ?? "Failed to prune removed blocks")
     }
 
     if (data.blocks.length === 0) return { ok: true }

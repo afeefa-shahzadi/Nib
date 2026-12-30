@@ -8,7 +8,7 @@ import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { revalidatePath, updateTag } from "next/cache"
 import { CO_COLS, slugify, ensureUserWorkspace } from "../../helpers"
-import { assertNotRestricted } from "@/lib/restrictions"
+import { assertNotRestricted, moderationMessage } from "@/lib/restrictions"
 import { inlineMarkdownToHtml, stripInlineMarkdown } from "@/lib/import/inline-markdown"
 
 // ---------- CREATOR: create a new draft ----------
@@ -351,7 +351,7 @@ export async function updatePiece(args: { data?: any } = {}) {
       .maybeSingle()
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new Error(moderationMessage(error) ?? "Request failed. Please try again.")
     }
     if (data.status === "published") {
       const { tickQuest } = await import("@/lib/quests.server")
@@ -469,7 +469,7 @@ export async function deletePiece(args: { data?: any } = {}) {
       .eq("id", data.id)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new Error(moderationMessage(error) ?? "Request failed. Please try again.")
     }
     revalidatePath("/", "layout")
     updateTag("public")
@@ -577,7 +577,7 @@ export async function bulkUpdatePieces(args: { data?: any } = {}) {
       .in("id", data.ids)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new Error(moderationMessage(error) ?? "Request failed. Please try again.")
     }
     revalidatePath("/", "layout")
     updateTag("public")
@@ -614,8 +614,12 @@ export async function bulkDeletePieces(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     // Manually cascade delete blocks
-    await context.supabase.from("blocks").delete().in("content_object_id", data.ids)
-    
+    const { error: blockError } = await context.supabase.from("blocks").delete().in("content_object_id", data.ids)
+    if (blockError) {
+      console.error("[server]", blockError)
+      throw new Error(moderationMessage(blockError) ?? "Request failed. Please try again.")
+    }
+
     const { error } = await context.supabase
       .from("content_objects")
       .delete()

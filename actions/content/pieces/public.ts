@@ -2,7 +2,7 @@
 "use server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
-import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess, isPieceViewable, gateBlocks, gateBranches } from "../helpers"
+import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess, viewerHoldsAccess, isPieceViewable, gateBlocks, gateBranches } from "../helpers"
 
 // ---------- PUBLIC: list latest published pieces ----------
 export async function listPublishedPieces() {
@@ -55,8 +55,7 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
     }
-    // Members-only pieces open for the author's members (and for everyone
-    // during the free launch); anyone else gets the same answer as a missing piece.
+    // Members-only pieces open for the author's members; anyone else gets the same answer as a missing piece.
     const piece =
       found && (found.visibility === "public" || (await isPieceViewable(found, await tryGetViewerId())))
         ? found
@@ -231,7 +230,7 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
       piece,
       blocks: safeBlocks,
       commentSources: (responses ?? []).flatMap((r: { sources?: import("@/lib/types/content").SourceCitation[] }) => r.sources || []),
-      branches: gateBranches(branches ?? [], hasAccess),
+      branches: gateBranches(branches ?? [], await viewerHoldsAccess(viewerId, piece.author_id, piece.id)),
       author,
       prev,
       next,

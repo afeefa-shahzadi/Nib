@@ -208,9 +208,11 @@ export async function actionDmcaNotice(args: {
   // A prior notice may have already archived this piece. Re-archiving is a
   // no-op; the point is to NOT stack a second strike or re-email the author.
   const alreadyDown = (piece as any).status === "archived"
-  if (!alreadyDown) {
-    await supabaseAdmin.from("content_objects").update({ status: "archived" }).eq("id", targetId)
-  }
+  // The hold is set either way: the author may have archived it themselves.
+  await supabaseAdmin
+    .from("content_objects")
+    .update({ moderation_hold: "dmca", ...(alreadyDown ? {} : { status: "archived" }) })
+    .eq("id", targetId)
 
   await supabaseAdmin.from("moderation_actions").insert({
     moderator_id: userId,
@@ -301,17 +303,17 @@ export async function restoreFromCounterNotice(args: { counterNoticeId: string }
   const targetId = (notice as any).target_content_object_id
   const { data: piece } = await supabaseAdmin
     .from("content_objects")
-    .select("status")
+    .select("status, moderation_hold")
     .eq("id", targetId)
     .maybeSingle()
   if (!piece) return { success: false, error: "The content no longer exists." }
-  if ((piece as any).status !== "archived")
+  if ((piece as any).status !== "archived" || (piece as any).moderation_hold === "takedown")
     return {
       success: false,
       error: "This content is no longer under the copyright hold and can't be restored here.",
     }
 
-  await supabaseAdmin.from("content_objects").update({ status: "published" }).eq("id", targetId)
+  await supabaseAdmin.from("content_objects").update({ status: "published", moderation_hold: null }).eq("id", targetId)
   await supabaseAdmin.from("moderation_actions").insert({
     moderator_id: userId,
     content_object_id: targetId,

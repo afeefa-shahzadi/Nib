@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import {
   actionDmcaNotice,
@@ -139,15 +140,23 @@ export function DmcaQueue({
                       >
                         Reject
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={b || !n.piece}
-                        title={n.piece ? undefined : "Match the reported URL to a piece first"}
-                        onClick={() => run(n.id, () => actionDmcaNotice({ id: n.id, decision: "disable" }), "Content disabled")}
-                      >
-                        Disable
-                      </Button>
+                      <ConfirmDialog
+                        destructive
+                        title="Disable this piece?"
+                        description="Readers see a copyright notice instead. The author can't republish it, but can file a counter-notice."
+                        confirmLabel="Disable piece"
+                        onConfirm={() => run(n.id, () => actionDmcaNotice({ id: n.id, decision: "disable" }), "Content disabled")}
+                        trigger={
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={b || !n.piece}
+                            title={n.piece ? undefined : "Match the reported URL to a piece first"}
+                          >
+                            Disable
+                          </Button>
+                        }
+                      />
                     </div>
                   )}
                   {n.status === "rejected" && (

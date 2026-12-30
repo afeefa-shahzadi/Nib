@@ -78,8 +78,9 @@ test("createBundle rejected for free profile when LAUNCH_FREE=0", async () => {
 })
 
 test("createOrg allowed for free profile under launch", async () => {
-  await orgs.createOrg({ data: { name: "Acme" } })
-  assert.ok(currentFake.calls.some((c) => c.table === "organizations" && c.op === "insert"))
+  await orgs.createOrg({ data: { name: "Acme", seats: 500 } as any })
+  const org: any = currentFake.calls.find((c) => c.table === "organizations" && c.op === "insert")
+  assert.equal(org.rows.seats, 3) // seats sent by the browser are ignored
 })
 
 test("createOrg rejected for free profile when LAUNCH_FREE=0", async () => {

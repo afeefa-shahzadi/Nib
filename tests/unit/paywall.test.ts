@@ -70,9 +70,9 @@ test("viewerHasAuthorAccess non-member when off", async () => {
   assert.equal(await helpers.viewerHasAuthorAccess("u1", "a1"), false)
 })
 
-test("tier debate room visible without membership under launch; org room stays private", async () => {
+test("tier and org debate rooms stay private without membership, launch or not", async () => {
   const rooms: any[] = await debate.listRoomsForPiece({ data: { content_object_id: "c1" } })
-  assert.deepEqual(rooms.map((r) => r.id), ["r1"])
+  assert.deepEqual(rooms, [])
 })
 
 test("tier debate room hidden without membership when off", async () => {
