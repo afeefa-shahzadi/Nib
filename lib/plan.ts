@@ -11,9 +11,9 @@ export function isLaunchFree(): boolean {
 
 /**
  * Studio-tier feature access: custom domain, analytics, gating, tiers,
- * bundles, export. Org seats inherit all Studio perks.
+ * bundles, subscriber export. Org seats inherit all Studio perks.
  * Single source of truth — was duplicated as `plan === "studio" || plan === "org"`
- * across analytics/settings/tiers/bundles/export.
+ * across analytics/settings/tiers/bundles/subscriber export.
  */
 export function hasStudioAccess(plan: string | null | undefined): boolean {
   return isLaunchFree() || plan === "studio" || plan === "org"

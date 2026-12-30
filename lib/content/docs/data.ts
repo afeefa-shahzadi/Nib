@@ -192,7 +192,7 @@ export const BUNDLE_TYPES = [
 
 export const PRIVACY_POINTS = [
   "Your follower list (ID, display name, handle, follow date) is exportable as CSV. Email addresses are not included — your readers' inbox belongs to them.",
-  "Full data export from Studio → Settings → Data Export: a .zip with data.json (profile, pieces, blocks, branches) and one Markdown file per piece.",
+  "Free on every plan: Studio → Settings → Privacy and data → Download your data gives you a .zip with data.json (profile, pieces, blocks, branches) and one Markdown file per piece.",
   "No third-party trackers. No retargeting pixels. No sold audience data.",
   "Deleting your account (Studio → Settings) removes your pieces, bundles, membership tiers, and your login.",
 ]
@@ -339,7 +339,7 @@ export const IMPORT_EXPORT = [
   },
   {
     k: "Export",
-    v: "Studio → Settings → Data Export: the full .zip, plus a subscribers CSV.",
+    v: "Studio → Settings → Privacy and data: a .zip of everything you've written, free on every plan. Studio plans can also export their subscriber list as CSV.",
   },
   {
     k: "/feed.xml",
