@@ -38,12 +38,21 @@ const safeUrl = (u: string) => {
   return "#"
 }
 
+/** Where to put the cursor: the end of the text, or a point on screen. */
+export type FocusPoint = "end" | { left: number; top: number }
+
+function focusEditor(editor: Editor, at: FocusPoint) {
+  const pos = at === "end" ? null : editor.view.posAtCoords(at)?.pos
+  editor.commands.focus(pos ?? "end")
+}
+
 interface Props {
   value: string
   onChange: (html: string, text: string) => void
   placeholder?: string
   className?: string
-  autoFocus?: boolean
+  /** Take the cursor when mounted, or when this is set later. */
+  focusPoint?: FocusPoint | null
   onFocus?: () => void
   /** Detect "/" at start of empty block to open slash menu. */
   onSlashTrigger?: (rect: DOMRect, query: string) => void
@@ -64,7 +73,7 @@ export function RichBlockEditor({
   onChange,
   placeholder,
   className,
-  autoFocus,
+  focusPoint,
   onFocus,
   onSlashTrigger,
   onSlashClose,
@@ -135,7 +144,6 @@ export function RichBlockEditor({
     extensions,
     content: value,
     immediatelyRender: false,
-    autofocus: autoFocus ? "end" : false,
     onCreate: ({ editor }) => {
       // With Collaboration enabled tiptap takes the editor's state from the
       // shared document and ignores `content`. That document is created fresh
@@ -143,11 +151,10 @@ export function RichBlockEditor({
       // block for editing showed an empty editor — and its first update wrote
       // that emptiness back over the stored text. Seed the block's fragment
       // here, before any update can fire.
-      if (!ydoc || !blockUid) return
-      const fragment = ydoc.getXmlFragment(blockUid)
-      if (fragment.length === 0 && value) {
+      if (ydoc && blockUid && value && ydoc.getXmlFragment(blockUid).length === 0) {
         editor.commands.setContent(value, { emitUpdate: false })
       }
+      if (focusPoint) focusEditor(editor, focusPoint)
     },
     onUpdate: ({ editor }) => {
       // Mounting the view renders the (still empty) collab fragment over the
@@ -232,10 +239,17 @@ export function RichBlockEditor({
     if (!editor) return
     if (editor.getHTML() !== value) {
       setTimeout(() => {
-        editor?.commands.setContent(value || "", { emitUpdate: false })
+        // onCreate may have filled it meanwhile; setting it again moves the cursor.
+        if (editor.isDestroyed || editor.getHTML() === value) return
+        editor.commands.setContent(value || "", { emitUpdate: false })
       }, 0)
     }
   }, [value, editor])
+
+  // Already mounted (a block converted in place): onCreate has been and gone.
+  useEffect(() => {
+    if (focusPoint && editor?.isInitialized) focusEditor(editor, focusPoint)
+  }, [focusPoint, editor])
 
   const openLink = () => {
     if (!editor) return

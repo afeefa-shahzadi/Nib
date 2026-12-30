@@ -19,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import Image from "next/image"
 import { toast } from "sonner"
 import { useMyPlan } from "@/hooks/use-my-plan"
+import { piecePriceProblem } from "@/lib/piece-price"
 import { supabase } from "@/lib/supabase/client"
 import { addCreatorSponsorship, getActiveSponsorships, removeCreatorSponsorship } from "@/actions/monetization"
 
@@ -96,6 +97,7 @@ export function MetaDialog({
   onSuggestMeta,
   aiMetaBusy,
 }: MetaDialogProps) {
+  const priceProblem = piecePriceProblem(price)
   const { launchFree } = useMyPlan()
   const [sponsorsList, setSponsorsList] = useState<Sponsor[]>([])
   const [sponsorName, setSponsorName] = useState("")
@@ -341,8 +343,15 @@ export function MetaDialog({
                   placeholder="Not for sale"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
+                  aria-invalid={!!priceProblem}
+                  aria-describedby={priceProblem ? "piece-price-error" : "piece-price-help"}
                 />
-                <p className="text-xs text-muted-foreground">
+                {priceProblem && (
+                  <p id="piece-price-error" role="alert" className="text-sm text-destructive">
+                    {`${priceProblem} The price isn't saved until you change it. Everything else is.`}
+                  </p>
+                )}
+                <p id="piece-price-help" className="text-xs text-muted-foreground">
                   Readers can buy this piece to open its supporters-only blocks. Leave empty to keep them for members. ₹10 to ₹10,000.
                 </p>
               </div>

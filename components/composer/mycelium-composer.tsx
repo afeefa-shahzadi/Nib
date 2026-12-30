@@ -22,8 +22,21 @@ import dynamic from "next/dynamic"
 const ScheduleDialog = dynamic(() => import("./schedule-dialog").then((m) => m.ScheduleDialog), { ssr: false })
 const MinimapDialog = dynamic(() => import("./minimap-dialog").then((m) => m.MinimapDialog), { ssr: false })
 import { VoiceDictation } from "./voice-dictation"
-import { createSaveQueue } from "./save-queue"
-import { lastTextEditor } from "./rich-block-editor"
+import { autosaveDelay, createSaveQueue } from "./save-queue"
+import {
+  DEFAULT_META,
+  clearBackup,
+  metaFromPiece,
+  metaToUpdate,
+  readBackup,
+  recoveryFor,
+  snapshotKey,
+  writeBackup,
+  type LocalBackup,
+  type PieceMeta,
+} from "./local-backup"
+import { piecePriceProblem } from "@/lib/piece-price"
+import { lastTextEditor, type FocusPoint } from "./rich-block-editor"
 import {
   makeBlock,
   decodeBlock,
@@ -51,49 +64,8 @@ interface Props {
   pieceId: string
 }
 
-const AUTOSAVE_MS = 3000
-
 /** Transaction origin for block add/remove/move — what undo/redo operates on. */
 const STRUCTURAL_ORIGIN = "structural"
-
-// Fix #13: piece metadata as a single object instead of 9 flat useState calls
-interface PieceMeta {
-  title: string
-  summary: string
-  thesis: string
-  tags: string
-  tipsEnabled: boolean
-  sponsorshipEnabled: boolean
-  repostCreditsRequired: boolean
-  isNsfw: boolean
-  isAiGenerated: boolean
-  proseOnly: boolean
-  curatorShare: boolean
-  /** Rupees as typed; "" = not for sale. */
-  price: string
-  allowInlineComments: boolean
-  /** Whole piece readable only by the author's members. */
-  membersOnly: boolean
-  coverImageUrl: string | null
-}
-
-const DEFAULT_META: PieceMeta = {
-  title: "",
-  summary: "",
-  thesis: "",
-  tags: "",
-  tipsEnabled: true,
-  sponsorshipEnabled: false,
-  repostCreditsRequired: true,
-  isNsfw: false,
-  isAiGenerated: false,
-  proseOnly: false,
-  curatorShare: false,
-  price: "",
-  allowInlineComments: true,
-  membersOnly: false,
-  coverImageUrl: null,
-}
 
 const WIDE = "(min-width: 1024px)"
 const subscribeWide = (cb: () => void) => {
@@ -134,6 +106,10 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   // Fix #13: single meta object replaces 9 independent useState calls
   const [meta, setMeta] = useState<PieceMeta>(DEFAULT_META)
+  // The details as they came from the server; null until then. The page waits
+  // for this, and nothing is saved before it: saving the defaults would replace
+  // the real title, summary and tags.
+  const [loadedMeta, setLoadedMeta] = useState<PieceMeta | null>(null)
   const title = meta.title
   const summary = meta.summary
   const thesis = meta.thesis
@@ -170,6 +146,9 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const [blocks, setBlocks] = useState<BlockDraft[]>([])
   const [activeUid, setActiveUid] = useState<string | null>(null)
+  // The block that should take the cursor as it opens (clicked, or just added).
+  // Not set on load, so opening a piece doesn't pull focus into the text.
+  const [focusAt, setFocusAt] = useState<{ uid: string; at: FocusPoint } | null>(null)
   const [previewMode, setPreviewMode] = useState<ReadingMode | null>(null)
   const [aiMetaBusy, setAiMetaBusy] = useState(false)
   const [aiBlockBusy, setAiBlockBusy] = useState(false)
@@ -177,16 +156,12 @@ export function MyceliumComposer({ pieceId }: Props) {
   const [savedAgo, setSavedAgo] = useState("—")
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  // Block and meta saves overlap; "saving" stays on until both are done.
-  const inFlight = useRef(0)
-  const beginSave = () => { inFlight.current++; if (mountedRef.current) setSaving(true) }
-  const endSave = () => { inFlight.current = Math.max(0, inFlight.current - 1); if (mountedRef.current && !inFlight.current) setSaving(false) }
   const [saveFailed, setSaveFailed] = useState(false)
   const [showMeta, setShowMeta] = useState(false)
   const [showMinimap, setShowMinimap] = useState(false)
   // Guided Tour — only auto-starts once the piece actually loads, so it never
   // fires over the "Piece not found"/error state.
-  const { startTour } = useComposerTour(!!q.data?.piece)
+  const { startTour } = useComposerTour(!!loadedMeta)
   const [diffingUid, setDiffingUid] = useState<string | null>(null)
   const [diffingMode, setDiffingMode] = useState<ReadingMode | null>(null)
   const [showSchedule, setShowSchedule] = useState(false)
@@ -257,6 +232,18 @@ export function MyceliumComposer({ pieceId }: Props) {
   const blocksDirty = useRef(false)
   const dirtyBlocksRef = useRef<Set<string>>(new Set())
   const metaDirty = useRef(false)
+  // Block and meta saves overlap; "saving" stays on until both are done.
+  const inFlight = useRef(0)
+  const beginSave = () => { inFlight.current++; if (mountedRef.current) setSaving(true) }
+  const endSave = useCallback(() => {
+    inFlight.current = Math.max(0, inFlight.current - 1); if (mountedRef.current && !inFlight.current) setSaving(false)
+    if (!inFlight.current && !blocksDirty.current && !metaDirty.current) clearBackup(pieceId)
+  }, [pieceId])
+  // When the oldest unsaved edit was made (null = none waiting for the timer).
+  const blocksSince = useRef<number | null>(null)
+  const metaSince = useRef<number | null>(null)
+  // The last state the server confirmed.
+  const server = useRef<{ blocks: BlockDraft[]; meta: PieceMeta } | null>(null)
 
   useEffect(() => {
     const syncBlocks = (events?: Y.YEvent<Y.AbstractType<unknown>>[], txn?: Y.Transaction) => {
@@ -329,6 +316,23 @@ export function MyceliumComposer({ pieceId }: Props) {
   // Load from server — only once per pieceId, so a refetch after autosave
   // doesn't overwrite locally edited blocks (which caused phantom duplicates).
   const loadedFor = useRef<string | null>(null)
+  const applyBackup = useCallback(
+    (backup: LocalBackup) => {
+      yDoc.transact(() => {
+        yBlocks.delete(0, yBlocks.length)
+        backup.blocks.forEach((b) => {
+          const m = new Y.Map()
+          Object.entries(b).forEach(([k, v]) => m.set(k, v))
+          yBlocks.push([m])
+          dirtyBlocksRef.current.add(b.uid)
+        })
+      }, STRUCTURAL_ORIGIN)
+      blocksDirty.current = true
+      setMeta(backup.meta)
+      setActiveUid(backup.blocks[0]?.uid ?? null)
+    },
+    [yDoc, yBlocks]
+  )
   useEffect(() => {
     if (!q.data?.piece) return
     // Wait for the durable snapshot to load first. Seeding DB blocks before it
@@ -343,23 +347,9 @@ export function MyceliumComposer({ pieceId }: Props) {
     const dataBlocks = q.data.blocks
 
     savedVisibility.current = piece.visibility ?? null
-    setMeta({
-      title: piece.title,
-      summary: piece.summary ?? "",
-      thesis: piece.canonical_thesis ?? "",
-      tags: (piece.tags ?? []).join(", "),
-      tipsEnabled: piece.tips_enabled ?? true,
-      sponsorshipEnabled: piece.sponsorship_enabled ?? false,
-      repostCreditsRequired: piece.repost_credits_required ?? true,
-      isNsfw: piece.is_nsfw ?? false,
-      isAiGenerated: piece.is_ai_generated ?? false,
-      proseOnly: piece.prose_only ?? false,
-      curatorShare: piece.curator_share_enabled ?? false,
-      price: piece.price_paise ? String(piece.price_paise / 100) : "",
-      allowInlineComments: piece.allow_inline_comments ?? true,
-      membersOnly: piece.visibility === "members_only",
-      coverImageUrl: piece.cover_image_url ?? null,
-    })
+    const serverMeta = metaFromPiece(piece)
+    setMeta(serverMeta)
+    setLoadedMeta(serverMeta)
     const loaded = dataBlocks.map((b: Parameters<typeof decodeBlock>[0]) =>
       decodeBlock(b)
     )
@@ -379,7 +369,27 @@ export function MyceliumComposer({ pieceId }: Props) {
     blocksDirty.current = false
     dirtyBlocksRef.current.clear() // the seeding transaction above isn't an edit
     metaDirty.current = false
-  }, [q.data, pieceId, yDoc, yBlocks, hydrated])
+    server.current = { blocks: loaded, meta: serverMeta }
+
+    // Work from last time that never reached the server.
+    const backup = readBackup(pieceId)
+    const shown = yBlocks.toArray().map((m) => m.toJSON() as BlockDraft)
+    const recovery = recoveryFor(backup, shown, serverMeta)
+    if (!backup || recovery === "none") clearBackup(pieceId)
+    else if (recovery === "apply") {
+      applyBackup(backup)
+      toast.success("Restored changes that weren't saved last time.")
+    } else {
+      toast(`This browser has unsaved changes from ${new Date(backup.at).toLocaleString()}.`, {
+        id: `unsaved-${pieceId}`,
+        description: "The piece has changed since. Restoring replaces what you see now.",
+        duration: Infinity,
+        action: { label: "Restore", onClick: () => applyBackup(backup) },
+        cancel: { label: "Discard", onClick: () => clearBackup(pieceId) },
+      })
+    }
+  }, [q.data, pieceId, yDoc, yBlocks, hydrated, applyBackup])
+  useEffect(() => () => { toast.dismiss(`unsaved-${pieceId}`) }, [pieceId])
 
   // ---------- mutations ----------
   const updateBlock = useCallback(
@@ -488,6 +498,7 @@ export function MyceliumComposer({ pieceId }: Props) {
         }
       }, STRUCTURAL_ORIGIN)
       setActiveUid(nb.uid)
+      setFocusAt({ uid: nb.uid, at: "end" })
       dirtyBlocksRef.current.add(nb.uid)
       blocksDirty.current = true
     },
@@ -600,6 +611,20 @@ export function MyceliumComposer({ pieceId }: Props) {
   // Fix #4: always-current ref so flushBlocks never reads stale closure blocks
   const blocksRef = useRef(blocks)
   useEffect(() => { blocksRef.current = blocks }, [blocks])
+  const metaRef = useRef(meta)
+  useEffect(() => { metaRef.current = meta }, [meta])
+
+  // Keep unsent work in this browser. Cleared by endSave once the server has it.
+  const keepLocalCopy = useCallback(() => {
+    if (!server.current) return
+    if (!blocksDirty.current && !metaDirty.current && !inFlight.current) return
+    writeBackup(pieceId, {
+      at: Date.now(),
+      base: snapshotKey(server.current.blocks, server.current.meta),
+      blocks: blocksRef.current,
+      meta: metaRef.current,
+    })
+  }, [pieceId])
 
   // Resolves true once the server holds the current blocks, false if it doesn't
   // (offline or the save failed) so publish/schedule can stop.
@@ -609,11 +634,12 @@ export function MyceliumComposer({ pieceId }: Props) {
     // unmount) never outrun it.
     if (!blocksDirty.current || saveQueue.paused) return saveQueue.idle().then(() => !blocksDirty.current)
     // Fix #4: read from ref so unmount flush always has the latest blocks
-    const payload = blocksRef.current.map((b) => ({
+    const sent = blocksRef.current
+    const payload = sent.map((b) => ({
       ...encodeBlock(b),
       is_dirty: dirtyBlocksRef.current.has(b.uid),
     }))
-    const ser = JSON.stringify(blocksRef.current.map(encodeBlock))
+    const ser = JSON.stringify(sent.map(encodeBlock))
     if (ser === lastSerialized.current) {
       blocksDirty.current = false
       return saveQueue.idle().then(() => !blocksDirty.current)
@@ -621,7 +647,7 @@ export function MyceliumComposer({ pieceId }: Props) {
 
     // Offline: nothing is sent, so don't claim a save. blocksDirty stays set
     // and the reconnect effect sends it.
-    if (!navigator.onLine) return false
+    if (!navigator.onLine) { keepLocalCopy(); return false }
 
     blocksDirty.current = false // optimistic
     const dirtySet = new Set(dirtyBlocksRef.current)
@@ -635,18 +661,20 @@ export function MyceliumComposer({ pieceId }: Props) {
           data: { content_object_id: pieceId, blocks: payload },
         })
         lastSerialized.current = ser
+        if (server.current) server.current.blocks = sent
         ok = true
         if (mountedRef.current) { setSavedAt(Date.now()); setSaveFailed(false) }
       } catch (e) {
         blocksDirty.current = true // revert
         // restore dirty blocks if failed
         dirtySet.forEach(uid => dirtyBlocksRef.current.add(uid))
+        keepLocalCopy()
         if (mountedRef.current) { setSaveFailed(true); toast.error((e as Error).message) }
       }
     })
     await run.finally(endSave)
     return ok
-  }, [pieceId, saveQueue])
+  }, [pieceId, saveQueue, keepLocalCopy, endSave])
 
   // Version restore fencing (see save-queue.ts): wait for the save in flight,
   // drop queued pre-restore saves, pause autosave until the restore returns.
@@ -667,10 +695,12 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   // debounced server sync
   useEffect(() => {
-    if (!q.data?.piece) return
+    if (!q.data?.piece || !blocksDirty.current) return
+    blocksSince.current ??= Date.now()
     const t = setTimeout(() => {
+      blocksSince.current = null
       if (blocksDirty.current) void flushBlocks()
-    }, AUTOSAVE_MS)
+    }, autosaveDelay(blocksSince.current, Date.now()))
     return () => clearTimeout(t)
   }, [blocks, flushBlocks, q.data])
 
@@ -734,65 +764,40 @@ export function MyceliumComposer({ pieceId }: Props) {
   const flushMeta = useCallback(
     async (extra: Record<string, unknown> = {}): Promise<boolean> => {
       if (!metaDirty.current && Object.keys(extra).length === 0) return true
-      if (!navigator.onLine) return false
+      if (!navigator.onLine) { keepLocalCopy(); return false }
+      const sent = metaRef.current
+      const wasDirty = metaDirty.current
+      metaDirty.current = false // optimistic: an edit made while this runs sets it again
       beginSave()
       try {
-        const nextVisibility = membersOnly
+        const nextVisibility = sent.membersOnly
           ? savedVisibility.current === "members_only" ? null : "members_only"
           : savedVisibility.current === "members_only" ? "public" : null
         await updatePiece({
           data: {
             id: pieceId,
-            title: title.trim() || "Untitled",
-            summary: summary || null,
-            canonical_thesis: thesis || null,
-            tags: tags
-              .split(",")
-              .map((t: string) => t.trim())
-              .filter(Boolean),
-            tips_enabled: tipsEnabled,
-            sponsorship_enabled: sponsorshipEnabled,
-            repost_credits_required: repostCreditsRequired,
-            is_nsfw: isNsfw,
-            is_ai_generated: isAiGenerated,
-            prose_only: proseOnly,
-            curator_share_enabled: curatorShare,
-            price_paise: price.trim() ? Math.round(Number(price) * 100) : null,
-            allow_inline_comments: allowInlineComments,
-            cover_image_url: coverImageUrl,
+            ...metaToUpdate(sent),
             ...(nextVisibility ? { visibility: nextVisibility } : {}),
             ...extra,
           },
         })
         if (nextVisibility) savedVisibility.current = nextVisibility
-        metaDirty.current = false
+        if (server.current)
+          server.current.meta = piecePriceProblem(sent.price)
+            ? { ...sent, price: server.current.meta.price }
+            : sent
         if (mountedRef.current) { setSavedAt(Date.now()); setSaveFailed(false) }
         return true
       } catch (e) {
+        if (wasDirty) metaDirty.current = true
+        keepLocalCopy()
         if (mountedRef.current) { setSaveFailed(true); toast.error((e as Error).message) }
         return false
       } finally {
         endSave()
       }
     },
-    [
-      pieceId,
-      title,
-      summary,
-      thesis,
-      tags,
-      tipsEnabled,
-      sponsorshipEnabled,
-      repostCreditsRequired,
-      isNsfw,
-      isAiGenerated,
-      proseOnly,
-      curatorShare,
-      price,
-      allowInlineComments,
-      membersOnly,
-      coverImageUrl,
-    ]
+    [pieceId, keepLocalCopy, endSave]
   )
 
   const prevOnline = useRef(isOnline)
@@ -804,21 +809,19 @@ export function MyceliumComposer({ pieceId }: Props) {
     prevOnline.current = isOnline
   }, [isOnline, flushBlocks, flushMeta])
 
-  const isLoaded = !!q.data?.piece
-  const initialMetaLoad = useRef(true)
+  const isLoaded = !!loadedMeta
   useEffect(() => {
-    if (!isLoaded) return
-    if (initialMetaLoad.current) {
-      initialMetaLoad.current = false
-      return
-    }
+    // Same object = exactly what the server sent: nobody has edited it.
+    if (!loadedMeta || meta === loadedMeta) return
     metaDirty.current = true
+    metaSince.current ??= Date.now()
     const t = setTimeout(() => {
+      metaSince.current = null
       void flushMeta()
-    }, AUTOSAVE_MS)
+    }, autosaveDelay(metaSince.current, Date.now()))
     return () => clearTimeout(t)
   // meta is a single object — no need to list every field separately
-  }, [meta, flushMeta, isLoaded])
+  }, [meta, flushMeta, loadedMeta])
 
   // Leaving an untouched "New piece" draft: remove it instead of leaving an
   // empty "Untitled piece" behind. The server re-checks before deleting.
@@ -837,19 +840,29 @@ export function MyceliumComposer({ pieceId }: Props) {
     }
   }, [pieceId])
 
-  // Closing the tab or reloading can't wait for a server action, so ask the
-  // browser to confirm while anything is unsent.
+  // Closing the tab or reloading can't wait for a server action, so send what
+  // is unsent, keep a copy here in case it doesn't arrive, and ask the browser
+  // to confirm. Phones skip beforeunload and may kill a hidden page without
+  // another event, so going to the background does the same.
   useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (blocksDirty.current || metaDirty.current || inFlight.current) {
-        void flushBlocks()
-        void flushMeta()
-        e.preventDefault()
-      }
+    const save = () => {
+      if (!blocksDirty.current && !metaDirty.current && !inFlight.current) return false
+      void flushBlocks()
+      void flushMeta()
+      keepLocalCopy()
+      return true
     }
+    const onBeforeUnload = (e: BeforeUnloadEvent) => { if (save()) e.preventDefault() }
+    const onHidden = () => { if (document.visibilityState === "hidden") save() }
     window.addEventListener("beforeunload", onBeforeUnload)
-    return () => window.removeEventListener("beforeunload", onBeforeUnload)
-  }, [flushBlocks, flushMeta])
+    window.addEventListener("pagehide", save)
+    document.addEventListener("visibilitychange", onHidden)
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload)
+      window.removeEventListener("pagehide", save)
+      document.removeEventListener("visibilitychange", onHidden)
+    }
+  }, [flushBlocks, flushMeta, keepLocalCopy])
 
   // flush on unmount
   useEffect(
@@ -860,7 +873,17 @@ export function MyceliumComposer({ pieceId }: Props) {
     [flushBlocks, flushMeta]
   )
 
+  // Going live with a price that was never saved would sell it at the old one.
+  const priceBlocks = useCallback(() => {
+    const problem = piecePriceProblem(metaRef.current.price)
+    if (!problem) return false
+    toast.error(`${problem} Change the price, or leave it empty.`)
+    setShowMeta(true)
+    return true
+  }, [])
+
   const togglePublish = useCallback(async () => {
+    if (status !== "published" && priceBlocks()) return
     if (!(await flushBlocks())) {
       toast.error("Couldn't save your latest changes. Check your connection and try again before publishing.")
       return
@@ -877,7 +900,7 @@ export function MyceliumComposer({ pieceId }: Props) {
           : undefined,
       })
     await q.refetch()
-  }, [flushBlocks, flushMeta, status, q, currentUser.handle, slug])
+  }, [flushBlocks, flushMeta, priceBlocks, status, q, currentUser.handle, slug])
 
   // keyboard shortcut: Cmd/Ctrl+S (save), Cmd/Ctrl+Enter (publish/unpublish)
   useEffect(() => {
@@ -1040,6 +1063,7 @@ export function MyceliumComposer({ pieceId }: Props) {
         content: { ...b.content, text: "", html: "" },
       })
       setActiveUid(slash.uid)
+      setFocusAt({ uid: slash.uid, at: "end" })
     } else {
       // For the html we use a simple text-strip since the slash is always at the end
       const strippedHtml = (b.content.html || "")
@@ -1068,6 +1092,8 @@ export function MyceliumComposer({ pieceId }: Props) {
   const onDelete = async () => {
     try {
       await deletePiece({ data: { id: pieceId } })
+      blocksDirty.current = metaDirty.current = false
+      clearBackup(pieceId)
       toast.success("Piece deleted")
       router.push("/studio/drafts")
     } catch (e) {
@@ -1091,6 +1117,7 @@ export function MyceliumComposer({ pieceId }: Props) {
 
   const handleScheduleSubmit = useCallback(
     async (when: Date) => {
+      if (priceBlocks()) return false
       if (!(await flushBlocks())) {
         toast.error("Couldn't save your latest changes. Check your connection and try again before scheduling.")
         return false
@@ -1102,10 +1129,10 @@ export function MyceliumComposer({ pieceId }: Props) {
       if (ok) await q.refetch()
       return ok
     },
-    [flushBlocks, flushMeta, q]
+    [flushBlocks, flushMeta, priceBlocks, q]
   )
 
-  if (q.isLoading)
+  if (q.isLoading || (q.data?.piece && !loadedMeta))
     return (
       <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-8" aria-busy="true" aria-label="Loading your piece">
         <Skeleton className="h-12 w-3/4" />
@@ -1299,6 +1326,8 @@ export function MyceliumComposer({ pieceId }: Props) {
             blocks={blocks}
             activeUid={activeUid}
             setActiveUid={setActiveUid}
+            focusAt={focusAt}
+            setFocusAt={setFocusAt}
             presences={presences}
             generateVariant={generateVariant}
             acceptDiff={acceptDiff}
