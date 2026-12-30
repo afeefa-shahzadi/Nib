@@ -23,7 +23,7 @@ export const SECTIONS = [
   },
   {
     h: "6. Your rights",
-    b: "You can edit or delete your profile, unpublish or delete your pieces, and request full account deletion at any time. Indian users have rights under the Digital Personal Data Protection Act, 2023. EU/UK users have rights of access, rectification, erasure, restriction, portability, and objection under GDPR; California residents have analogous rights under CCPA.",
+    b: "You can edit or delete your profile, unpublish or delete your pieces, download a copy of your data from Settings, Privacy and data, and request full account deletion at any time. Indian users have rights under the Digital Personal Data Protection Act, 2023. EU/UK users have rights of access, rectification, erasure, restriction, portability, and objection under GDPR; California residents have analogous rights under CCPA.",
   },
   {
     h: "7. Data retention",
