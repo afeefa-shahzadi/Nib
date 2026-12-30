@@ -26,7 +26,7 @@ export default async function ModerationPage({
   const dmcaCounters = (await listDmcaCounterNotices()) as DmcaCounter[]
 
   return (
-    <div className="mx-auto w-full max-w-350 space-y-8 p-6 md:p-8">
+    <main className="mx-auto w-full max-w-350 space-y-8 p-6 md:p-8">
       <header>
         <p className="mb-2 inline-flex items-center gap-2 text-xs tracking-[0.2em] text-muted-foreground uppercase">
           <ShieldAlert className="size-3.5" /> Admin
@@ -48,6 +48,6 @@ export default async function ModerationPage({
       <section>
         <DmcaQueue notices={dmcaNotices} counters={dmcaCounters} activeStatus={dmcaStatus} />
       </section>
-    </div>
+    </main>
   )
 }

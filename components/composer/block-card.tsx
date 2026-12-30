@@ -788,6 +788,7 @@ export const BlockCard = memo(function BlockCard({
           <div className={RICH_KIND_CLASS[block.kind] ?? ""}>
             {isActive ? (
               <RichBlockEditor
+                label={`${meta.label}, block ${index + 1}${isVariantMode ? `, ${localMode} version` : ""}`}
                 value={activeContent.html || (activeContent.text ? `<p>${activeContent.text}</p>` : "")}
                 onChange={(html) => {
                   handleUpdateContent({ html, text: htmlToText(html) })
@@ -807,7 +808,7 @@ export const BlockCard = memo(function BlockCard({
                 className="prose prose-sm dark:prose-invert max-w-none text-foreground min-h-[1.75rem] cursor-text rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 role="textbox"
                 tabIndex={0}
-                aria-label={`${meta.label}. Press Enter to edit`}
+                aria-label={`${meta.label}, block ${index + 1}. Press Enter to edit`}
                 onKeyDown={(e) => {
                   if (e.key !== "Enter" || e.target !== e.currentTarget) return
                   e.preventDefault()

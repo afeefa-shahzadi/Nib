@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Check, Edit2, Info, X } from "lucide-react"
 import { gradeExercise, matchChoices, matchCorrect, validOptions as visibleOptions } from "@/lib/exercise-grade"
 import { Button } from "@/components/ui/button"
@@ -46,15 +46,27 @@ export function InteractiveExercise({
   const [poll, setPoll] = useState<PollResults | null>(null)
   const isPoll = exerciseType === "poll"
 
+  // Check and Revise replace each other: hand keyboard focus to the one that appears.
+  const actionRef = useRef<HTMLButtonElement>(null)
+  const moveFocus = useRef(false)
+  useEffect(() => {
+    if (moveFocus.current) actionRef.current?.focus()
+    moveFocus.current = false
+  }, [isCommitted])
+
   // A returning voter sees the current results straight away.
   useEffect(() => {
     if (isPoll && isCommitted && !poll) getPollResults(blockId).then((r) => r && setPoll(r)).catch(() => {})
   }, [isPoll, isCommitted, poll, blockId])
 
   const submit = async () => {
-    if (!isPoll) return setIsCommitted(true)
+    if (!isPoll) {
+      moveFocus.current = true
+      return setIsCommitted(true)
+    }
     try {
       setPoll(await castPollVote(blockId, userAnswer as string, voterId()))
+      moveFocus.current = true
       setIsCommitted(true)
     } catch (e) {
       toast.error(errorText(e))
@@ -306,6 +318,7 @@ export function InteractiveExercise({
 
         {!isCommitted ? (
           <Button
+            ref={actionRef}
             onClick={submit}
             disabled={isAnswerEmpty()}
             className="min-h-11 w-full gap-2 sm:w-auto lg:h-11"
@@ -323,9 +336,13 @@ export function InteractiveExercise({
             )}
             <div className="flex items-center gap-3">
               <Button
+                ref={actionRef}
                 variant="outline"
                 size="sm"
-                onClick={() => setIsCommitted(false)}
+                onClick={() => {
+                  moveFocus.current = true
+                  setIsCommitted(false)
+                }}
                 className="h-11 gap-2 text-muted-foreground"
               >
                 <Edit2 className="size-3" />

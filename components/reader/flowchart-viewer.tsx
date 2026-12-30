@@ -21,7 +21,7 @@ interface Props {
 
 function FlowchartRenderer({ nodes, edges, className }: Props) {
   const { resolvedTheme } = useTheme()
-  // We recreate the nodes but map them so they look exactly like they did in the editor
+  // We recreate the nodes but map them so they show the same text as in the editor
   // but without the interactivity callbacks
   const displayNodes = useMemo(() => {
     return nodes.map((node) => ({
@@ -30,8 +30,8 @@ function FlowchartRenderer({ nodes, edges, className }: Props) {
       selectable: false,
       data: {
         ...node.data,
-        // Empty onChange since it's view-only
-        onChange: () => {},
+        // No onChange: the node then shows text instead of form boxes and edit buttons.
+        onChange: undefined,
       },
     }))
   }, [nodes])

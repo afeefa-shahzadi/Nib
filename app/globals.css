@@ -265,6 +265,9 @@
     text-wrap: balance;
   }
 
+  /* One very long word or link must not push the page sideways. */
+  body { overflow-wrap: break-word; }
+
   /* No one-word last lines in running text. */
   p, li, dd, blockquote {
     text-wrap: pretty;
@@ -309,6 +312,14 @@
 @layer components {
   .prose ul { list-style-type: disc; padding-left: 1.5em; }
   .prose ol { list-style-type: decimal; padding-left: 1.5em; }
+  .prose { overflow-wrap: anywhere; }
+  .prose > * + *, .prose li > * + * { margin-top: 0.75em; }
+  .prose li + li { margin-top: 0.25em; }
+  .prose > * + :is(h1, h2, h3, h4) { margin-top: 1.25em; }
+  .prose :is(h1, h2) { font-size: 1.4em; line-height: 1.3; }
+  .prose :is(h3, h4) { font-size: 1.2em; line-height: 1.35; }
+  .prose blockquote { border-left: 2px solid var(--color-border); padding-left: 1em; }
+  .prose pre { overflow-x: auto; }
   .prose a { text-decoration-line: underline; text-underline-offset: 3px; }
 }
 

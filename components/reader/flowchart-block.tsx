@@ -5,6 +5,7 @@ import { Maximize2 } from "lucide-react"
 import dynamic from "next/dynamic"
 import { Block, getStr } from "../block-renderer"
 import { MediaLightbox } from "./media-lightbox"
+import { TextAlternative } from "./text-alternative"
 
 const FlowchartViewer = dynamic(
   () => import("./flowchart-viewer").then((mod) => mod.FlowchartViewer),
@@ -28,15 +29,18 @@ export function FlowchartBlock({ block }: { block: Block }) {
 
   if (nodes.length === 0) return null
 
+  const name = cap ? `Flowchart: ${cap}` : "Flowchart"
+  const title = (id: string) => nodes.find((n) => n.id === id)?.data?.title || "Untitled"
+
   return (
-    <figure className="my-8 flex flex-col items-center">
+    <figure aria-label={name} className="my-8 flex flex-col items-center">
       <div className="group relative w-full">
         <FlowchartViewer nodes={nodes} edges={edges} />
         <button
           onClick={openLightbox}
-          className="absolute top-2 right-2 flex size-8 items-center justify-center rounded-md border border-border bg-background/80 text-muted-foreground opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-          title="Fullscreen"
-          aria-label="Fullscreen"
+          className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-md border border-border bg-background/80 text-muted-foreground backdrop-blur-sm hover:bg-muted hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+          title="Full screen"
+          aria-label="Open flowchart full screen"
         >
           <Maximize2 className="size-4" />
         </button>
@@ -46,8 +50,22 @@ export function FlowchartBlock({ block }: { block: Block }) {
           {cap}
         </figcaption>
       )}
+      <TextAlternative label="Show flowchart as a list">
+        <ul className="list-disc space-y-1 pl-6">
+          {nodes.map((n) => {
+            const next = edges.filter((e) => e.source === n.id).map((e) => title(e.target))
+            return (
+              <li key={n.id}>
+                {title(n.id)}
+                {n.data?.subtitle ? ` (${n.data.subtitle})` : ""}
+                {next.length > 0 && `, leads to ${next.join(", ")}`}
+              </li>
+            )
+          })}
+        </ul>
+      </TextAlternative>
 
-      <MediaLightbox open={open} onClose={closeLightbox}>
+      <MediaLightbox label={name} open={open} onClose={closeLightbox}>
         <div className="h-[85vh] w-[88vw] overflow-hidden rounded-lg bg-background">
           <FlowchartViewer nodes={nodes} edges={edges} className="h-full" />
         </div>

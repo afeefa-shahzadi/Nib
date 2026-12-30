@@ -50,7 +50,7 @@ export function MembershipTiers({
       </h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {tiers.map((t) => (
-          <article key={t.id} className="surface flex flex-col rounded-md p-5">
+          <article key={t.id} className="surface flex min-w-0 flex-col rounded-md p-5 wrap-anywhere">
             <p className="font-display text-lg text-foreground">{t.name}</p>
             <p className="mt-1 font-display text-2xl text-foreground">
               ₹{(t.price_cents / 100).toLocaleString("en-IN")}

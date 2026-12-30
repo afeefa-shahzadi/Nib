@@ -467,7 +467,7 @@ export function ReaderActions({
         <Button
           variant="ghost"
           onClick={toggleSave}
-          disabled={busy}
+          aria-disabled={busy}
           aria-pressed={saved}
           aria-label={saved ? "Saved, remove from Saved" : "Save"}
           title={saved ? "Remove from Saved" : "Save"}

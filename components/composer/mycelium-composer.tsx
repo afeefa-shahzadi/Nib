@@ -53,6 +53,7 @@ import {
   discardEmptyDraft,
   createPieceVersion,
 } from "@/actions/content"
+import { publishWarnings } from "@/lib/publish-warnings"
 import { discardPieceEdits, publishPieceUpdate } from "@/actions/content/pieces/creator/pending"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { generateModeVariant, suggestPieceMeta } from "@/actions/ai"
@@ -1291,6 +1292,7 @@ export function MyceliumComposer({ pieceId }: Props) {
         }}
         onPublish={togglePublish}
         onUpdate={publishUpdate}
+        warnings={publishConfirmOpen ? publishWarnings(blocks) : undefined}
         hasUnpublished={hasUnpublished}
         onDelete={onDelete}
         titleText={q.data.piece.title || "delete"}

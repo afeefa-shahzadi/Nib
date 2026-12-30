@@ -67,6 +67,20 @@ export function InlineThreadPopover({
     }
   }, [])
 
+  // Put keyboard users back where they were when the box closes, and let Escape close it.
+  useEffect(() => {
+    const from = document.activeElement as HTMLElement | null
+    const onKey = (e: KeyboardEvent) => {
+      // The first Escape closes an open @mention list, not the whole box.
+      if (e.key === "Escape" && !document.querySelector("[data-tippy-root]")) closeRef.current()
+    }
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("keydown", onKey)
+      if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true })
+    }
+  }, [])
+
   if (!anchorRect) return null
 
   const ESTIMATED_HEIGHT = 450
@@ -101,15 +115,18 @@ export function InlineThreadPopover({
   return createPortal(
     <div
       id="inline-thread-popover"
-      style={{ top, left: Math.min(left, window.innerWidth - 320) }}
-      className="absolute z-50 flex w-[320px] flex-col rounded-lg border border-border bg-background shadow-xl animate-in zoom-in-95 duration-200 max-h-[calc(100vh-40px)] overflow-hidden"
+      role="dialog"
+      aria-label="Comment thread"
+      style={{ "--top": `${top}px`, "--left": `${Math.min(left, window.innerWidth - 336)}px` } as React.CSSProperties}
+      // Beside the text on wide screens, a sheet along the bottom on phones.
+      className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-lg sm:absolute sm:inset-auto sm:top-(--top) sm:left-(--left) sm:w-80 sm:rounded-lg border border-border bg-background shadow-xl animate-in zoom-in-95 duration-200 max-h-[calc(100dvh-40px)] overflow-hidden"
     >
       <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3 py-2">
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
           {parentComment?.is_pinned && <Pin className="size-3 text-primary" />}
           Thread
         </span>
-        <button onClick={onClose} className="rounded-sm p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+        <button onClick={onClose} aria-label="Close thread" className="-my-2 -mr-3 flex size-11 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground">
           <X className="size-3.5" />
         </button>
       </div>
@@ -191,10 +208,11 @@ export function InlineThreadPopover({
           onChange={(html) => setBody(html)}
           onSubmit={submit}
           disabled={posting}
-          placeholder="Reply to thread..."
+          placeholder={parentComment ? "Reply to thread…" : "Write a comment…"}
+          autoFocus
         />
         <div className="mt-2 flex justify-end">
-          <Button size="sm" onClick={submit} disabled={!body.trim() || posting}>
+          <Button className="min-h-11" onClick={submit} disabled={!body.trim() || posting}>
             {posting ? "Posting..." : <><Send className="mr-1 size-3" />Reply</>}
           </Button>
         </div>

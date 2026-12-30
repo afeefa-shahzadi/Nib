@@ -2,6 +2,7 @@ import { Suspense } from "react"
 import { StudioSkeleton } from "@/components/studio/studio-skeleton"
 import { ReaderDashboardServer } from "../reader-dashboard-server"
 
+export const metadata = { title: "Reading — Studio · Nib" }
 export const dynamic = "force-dynamic"
 
 // The reading desk, reachable for writers too (the dashboard at /studio is theirs).

@@ -238,7 +238,6 @@ test("More menu actions still work for a signed-in reader", async ({ page }) => 
     await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20_000 })
     await page.goto(PIECE)
     await dismissCookies(page)
-    await page.getByRole("button", { name: "Maybe later" }).click({ timeout: 2000 }).catch(() => {})
     const more = bar(page).getByRole("button", { name: "More actions" })
     const item = (name: RegExp) => page.getByRole("menu").getByRole("menuitem", { name })
 

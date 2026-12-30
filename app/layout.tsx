@@ -1,3 +1,4 @@
+import { SkipLink } from "@/components/skip-link"
 import type { Metadata } from "next"
 import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google"
 import { Toaster } from "@/components/ui/sonner"
@@ -59,6 +60,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: ACCENT_SCRIPT }} />
       </head>
       <body>
+        <SkipLink />
         <Providers>{children}</Providers>
         <Toaster richColors closeButton />
       </body>

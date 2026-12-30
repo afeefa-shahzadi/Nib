@@ -41,6 +41,8 @@ interface ComposerHeaderProps {
   onPublish: () => void | Promise<void>
   /** Published piece: make the waiting edits live. */
   onUpdate: () => void | Promise<void>
+  /** Shown in the publish box; the writer can still go ahead. */
+  warnings?: string[]
   hasUnpublished: boolean
   onDelete: () => Promise<void>
   titleText: string
@@ -55,7 +57,7 @@ interface ComposerHeaderProps {
 
 import { dispatchNewsletter } from "@/actions/newsletter"
 import { toast } from "sonner"
-import { Mail, HelpCircle } from "lucide-react"
+import { Mail, HelpCircle, TriangleAlert } from "lucide-react"
 import { errorText } from "@/lib/user-error"
 
 export function ComposerHeader({
@@ -79,6 +81,7 @@ export function ComposerHeader({
   onSave,
   onPublish,
   onUpdate,
+  warnings = [],
   hasUnpublished,
   onDelete,
   titleText,
@@ -222,11 +225,18 @@ export function ComposerHeader({
           }
           title={live ? "Update the published piece?" : "Publish this piece?"}
           description={
-            live
-              ? "Readers will see your changes straight away. The current version is kept in History."
-              : "It will appear on your profile and in the feed straight away."
+            <>
+              {live
+                ? "Readers will see your changes straight away. The current version is kept in History."
+                : "It will appear on your profile and in the feed straight away."}
+              {warnings.map((w) => (
+                <span key={w} className="mt-3 flex items-start gap-2 text-foreground">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden /> {w}
+                </span>
+              ))}
+            </>
           }
-          confirmLabel={live ? "Update" : "Publish"}
+          confirmLabel={`${live ? "Update" : "Publish"}${warnings.length ? " anyway" : ""}`}
           onConfirm={() => run(live ? onUpdate : onPublish)}
           open={publishConfirmOpen}
           onOpenChange={setPublishConfirmOpen}
@@ -240,11 +250,14 @@ export function ComposerHeader({
           onOpenChange={setUnpublishOpen}
         />
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button id="tour-more" size="icon" variant="ghost" className="size-11 lg:size-11" aria-label="More actions">
-              <MoreHorizontal className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
+          {/* The tour's id sits on a wrapper: on the button it replaced the one the menu points to. */}
+          <span id="tour-more" className="inline-flex">
+            <DropdownMenuTrigger asChild>
+              <Button size="icon" variant="ghost" className="size-11 lg:size-11" aria-label="More actions">
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+          </span>
           <DropdownMenuContent align="end" className="[&_[role=menuitem]]:min-h-11">
             {status === "published" && (
               <DropdownMenuItem
