@@ -9,6 +9,7 @@ import { subscribeToTier } from "@/lib/razorpay/checkout-client"
 import { useAuth } from "@/hooks/use-auth"
 import { Sparkles } from "lucide-react"
 import { TierItem } from "@/lib/types/content"
+import { askToSignIn } from "@/components/sign-in-prompt"
 import { errorText } from "@/lib/user-error"
 
 export function MembershipTiers({
@@ -27,7 +28,7 @@ export function MembershipTiers({
   const [busy, setBusy] = useState<string | null>(null)
 
   async function subscribe(tierId: string) {
-    if (!user) return router.push("/login")
+    if (!user) return askToSignIn("become a member")
     setBusy(tierId)
     try {
       if (await subscribeToTier(tierId)) {

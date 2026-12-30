@@ -8,7 +8,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   takedown_archived: "Piece unpublished",
   takedown_deleted: "Piece deleted",
   restored: "Piece restored",
-  comment_removed: "Response removed",
+  comment_removed: "Response or message removed",
   dismissed: "Report dismissed",
   dmca_disable: "Copyright removal",
   dmca_restore: "Copyright restore",

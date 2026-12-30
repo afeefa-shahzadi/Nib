@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { supabase } from "@/lib/supabase/client"
 import { toast } from "sonner"
-import { LoginRequiredDialog } from "@/components/login-required-dialog"
+import { askToSignIn } from "@/components/sign-in-prompt"
 import {
   followAuthor,
   unfollowAuthor,
@@ -31,7 +31,6 @@ export function FollowButton({
 }: Props) {
   const followFn = followAuthor
   const unfollowFn = unfollowAuthor
-  const [loginOpen, setLoginOpen] = useState(false)
 
   const [me, setMe] = useState<string | null>(null)
   const [followingState, setFollowingState] = useState<boolean | null>(null)
@@ -80,7 +79,7 @@ export function FollowButton({
 
   const toggle = async () => {
     if (!me) {
-      setLoginOpen(true)
+      askToSignIn(`follow @${authorHandle}`)
       return
     }
     if (busy) return
@@ -137,13 +136,6 @@ export function FollowButton({
           {following ? "Following" : "Follow"}
         </Button>
       </div>
-      <LoginRequiredDialog
-        open={loginOpen}
-        onOpenChange={setLoginOpen}
-        title={`Sign in to follow @${authorHandle}`}
-        description="Create a free account or sign in — we'll bring you back to this profile."
-        redirectTo={`/u/${authorHandle}`}
-      />
     </>
   )
 }

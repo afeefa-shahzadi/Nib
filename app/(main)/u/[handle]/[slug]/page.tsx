@@ -80,7 +80,7 @@ export default async function ReaderPage({
               </Button>
             )}
             <Button asChild variant="outline">
-              <Link href="/login">Sign in</Link>
+              <Link href={`/login?redirect=${encodeURIComponent(`/u/${res.handle ?? "_"}/${slug}`)}`}>Sign in</Link>
             </Button>
           </div>
         </div>

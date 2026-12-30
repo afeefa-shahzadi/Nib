@@ -28,6 +28,7 @@ export function InteractiveExercise({
   prompt,
   hint,
   answer,
+  explanation,
   exerciseType = "short_answer",
   options = [],
 }: {
@@ -35,6 +36,7 @@ export function InteractiveExercise({
   prompt: string
   hint?: string | null
   answer?: string | null
+  explanation?: string | null
   exerciseType?: string
   options?: { id?: string; text?: string; isCorrect?: boolean; pairText?: string }[]
 }) {
@@ -356,6 +358,7 @@ export function InteractiveExercise({
             </div>
 
             {(answer ||
+              explanation ||
               (options && options.some((o) => o.isCorrect || o.pairText))) &&
               exerciseType !== "poll" && (
                 <div className="rounded-md border border-success/20 bg-success/5 p-4">
@@ -396,6 +399,13 @@ export function InteractiveExercise({
                         </div>
                       ))}
                     </div>
+                  )}
+
+                  {explanation && (
+                    <p className="mt-3 text-sm whitespace-pre-wrap text-foreground/90">
+                      <span className="font-medium">Why: </span>
+                      {explanation}
+                    </p>
                   )}
                 </div>
               )}

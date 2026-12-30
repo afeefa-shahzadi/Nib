@@ -611,6 +611,7 @@ export type Database = {
           content_object_id: string | null
           created_at: string | null
           id: string
+          position: number | null
         }
         ComputedFields: never
         Insert: {
@@ -618,12 +619,14 @@ export type Database = {
           content_object_id?: string | null
           created_at?: string | null
           id?: string
+          position?: number | null
         }
         Update: {
           collection_id?: string | null
           content_object_id?: string | null
           created_at?: string | null
           id?: string
+          position?: number | null
         }
         Relationships: [
           {
@@ -788,6 +791,7 @@ export type Database = {
           reposted_from: string | null
           scheduled_for: string | null
           slug: string | null
+          slug_custom: boolean
           source_url: string | null
           sources: Json | null
           sponsorship_enabled: boolean | null
@@ -819,6 +823,7 @@ export type Database = {
           reposted_from?: string | null
           scheduled_for?: string | null
           slug?: string | null
+          slug_custom?: boolean
           source_url?: string | null
           sources?: Json | null
           sponsorship_enabled?: boolean | null
@@ -849,6 +854,7 @@ export type Database = {
           reposted_from?: string | null
           scheduled_for?: string | null
           slug?: string | null
+          slug_custom?: boolean
           source_url?: string | null
           sources?: Json | null
           sponsorship_enabled?: boolean | null
@@ -895,7 +901,7 @@ export type Database = {
       }
       content_reports: {
         Row: {
-          content_object_id: string
+          content_object_id: string | null
           created_at: string
           id: string
           reason: string
@@ -906,7 +912,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          content_object_id: string
+          content_object_id?: string | null
           created_at?: string
           id?: string
           reason: string
@@ -916,7 +922,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
-          content_object_id?: string
+          content_object_id?: string | null
           created_at?: string
           id?: string
           reason?: string
@@ -2209,6 +2215,21 @@ export type Database = {
             foreignKeyName: "piece_crdt_piece_id_fkey"
             columns: ["piece_id"]
             isOneToOne: true
+            referencedRelation: "content_objects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      piece_old_slugs: {
+        Row: { created_at: string; piece_id: string; slug: string }
+        ComputedFields: never
+        Insert: { created_at?: string; piece_id: string; slug: string }
+        Update: { created_at?: string; piece_id?: string; slug?: string }
+        Relationships: [
+          {
+            foreignKeyName: "piece_old_slugs_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
             referencedRelation: "content_objects"
             referencedColumns: ["id"]
           },
@@ -3531,6 +3552,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      reorder_collection: {
+        Args: { p_collection: string; p_pieces: string[]; p_user: string }
+        Returns: undefined
+      }
+      set_piece_slug: {
+        Args: { p_piece: string; p_slug: string; p_user: string }
+        Returns: undefined
+      }
       match_blocks: {
         Args: {
           match_count: number

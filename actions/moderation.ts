@@ -25,6 +25,9 @@ export async function requireAdmin() {
   return { supabaseAdmin, userId }
 }
 
+const plain = (html: string | null) =>
+  String(html ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 500)
+
 export async function listReports(status?: string) {
   const { supabaseAdmin } = await requireAdmin()
 
@@ -71,13 +74,27 @@ export async function listReports(status?: string) {
   const commentById = new Map(
     (comments ?? []).map((c: { id: string; body: string | null }) => [
       c.id,
-      String(c.body ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 500),
+      plain(c.body),
     ])
   )
 
-  return (reports ?? []).map((r: { content_object_id: string | null; target_id: string | null }) => ({
+  const targets = (type: string) =>
+    (reports ?? []).filter((r) => r.target_type === type && r.target_id).map((r) => r.target_id as string)
+  const messageIds = targets("debate_message")
+  const { data: messages } = messageIds.length
+    ? await supabaseAdmin.from("debate_messages").select("id, body").in("id", messageIds)
+    : { data: [] }
+  for (const m of messages ?? []) commentById.set(m.id, plain(m.body))
+  const personIds = targets("profile")
+  const { data: people } = personIds.length
+    ? await supabaseAdmin.from("profiles").select("id, handle, display_name").in("id", personIds)
+    : { data: [] }
+  const personById = new Map((people ?? []).map((p) => [p.id as string, { handle: p.handle as string | null, name: p.display_name as string }]))
+
+  return (reports ?? []).map((r) => ({
     ...r,
     comment: r.target_id ? (commentById.get(r.target_id) ?? null) : null,
+    person: r.target_id ? (personById.get(r.target_id) ?? null) : null,
     piece: r.content_object_id ? (pieceMap.get(r.content_object_id) ?? null) : null,
   }))
 }
@@ -103,8 +120,8 @@ export async function takedownContent({
       .maybeSingle()
     if (!report || report.content_object_id !== contentObjectId)
       return { success: false, error: "That report doesn't match this piece." }
-    if (report.target_type === "comment")
-      return { success: false, error: "This report is about a response. Remove the response instead." }
+    if (report.target_type && report.target_type !== "piece")
+      return { success: false, error: "This report isn't about the piece itself, so the piece stays up." }
   }
 
   // For CSAM/illegal content, evidence MUST be preserved and reported per
@@ -160,8 +177,8 @@ export async function takedownContent({
   return { success: true }
 }
 
-// Removes the reported response only. The piece and its author are untouched;
-// the strike goes to whoever wrote the response.
+// Removes the reported response or debate message only. The piece and its author are
+// untouched; the strike goes to whoever wrote it.
 export async function removeReportedComment({ reportId }: { reportId: string }) {
   const { supabaseAdmin, userId } = await requireAdmin()
 
@@ -171,25 +188,27 @@ export async function removeReportedComment({ reportId }: { reportId: string }) 
     .eq("id", reportId)
     .eq("status", "pending")
     .maybeSingle()
-  if (!report || report.target_type !== "comment" || !report.target_id)
+  const debate = report?.target_type === "debate_message"
+  const what = debate ? "debate message" : "response"
+  if (!report || !(debate || report.target_type === "comment") || !report.target_id)
     return { success: false, error: "That report was already handled." }
 
   const { data: removed, error } = await supabaseAdmin
-    .from("piece_responses")
+    .from(debate ? "debate_messages" : "piece_responses")
     .delete()
     .eq("id", report.target_id)
     .select("user_id, body")
     .maybeSingle()
   if (error) {
     console.error("[server] Removing response failed:", error)
-    return { success: false, error: "Couldn't remove the response" }
+    return { success: false, error: `Couldn't remove the ${what}` }
   }
 
-  // Every open report on this response is settled by the one removal.
+  // Every open report on it is settled by the one removal.
   await supabaseAdmin
     .from("content_reports")
     .update({ status: "resolved" })
-    .eq("target_type", "comment")
+    .eq("target_type", report.target_type)
     .eq("target_id", report.target_id)
     .eq("status", "pending")
   if (!removed) return { success: true } // its writer had already deleted it
@@ -201,7 +220,7 @@ export async function removeReportedComment({ reportId }: { reportId: string }) 
     report_id: reportId,
     target_user_id: removed.user_id ?? null,
     action: "comment_removed",
-    reason: `response by ${removed.user_id}: ${String(removed.body ?? "").slice(0, 2000)}`,
+    reason: `${what} by ${removed.user_id}: ${String(removed.body ?? "").slice(0, 2000)}`,
   })
   if (auditError) console.error("[server] Failed to write audit row:", auditError)
 
@@ -211,7 +230,7 @@ export async function removeReportedComment({ reportId }: { reportId: string }) 
       moderatorId: userId,
       contentObjectId: report.content_object_id,
       reportId,
-      what: "response",
+      what,
     })
   }
   return { success: true }

@@ -36,7 +36,7 @@ export default function NotificationsPage() {
               Sign in to view your notifications.
             </p>
             <Button asChild>
-              <Link href="/login">Sign in</Link>
+              <Link href="/login?redirect=/notifications">Sign in</Link>
             </Button>
           </div>
         )}

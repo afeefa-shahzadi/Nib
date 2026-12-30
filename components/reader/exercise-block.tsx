@@ -7,6 +7,7 @@ export function ExerciseBlock({ block }: { block: Block }) {
   const prompt = getStr(block.content, "prompt") ?? getText(block.content)
   const answer = getStr(block.content, "answer")
   const hint = getStr(block.content, "hint")
+  const explanation = getStr(block.content, "explanation")
   const exerciseType =
     getStr(block.content, "exerciseType") || "short_answer"
   const options = Array.isArray(block.content.options)
@@ -19,6 +20,7 @@ export function ExerciseBlock({ block }: { block: Block }) {
       prompt={prompt}
       hint={hint}
       answer={answer}
+      explanation={explanation}
       exerciseType={exerciseType}
       options={options}
     />

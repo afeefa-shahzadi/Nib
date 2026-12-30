@@ -22,11 +22,15 @@ import { useMyPlan } from "@/hooks/use-my-plan"
 import { piecePriceProblem } from "@/lib/piece-price"
 import { supabase } from "@/lib/supabase/client"
 import { addCreatorSponsorship, getActiveSponsorships, removeCreatorSponsorship } from "@/actions/monetization"
+import { AddressField } from "./address-field"
 import { errorText } from "@/lib/user-error"
 
 interface MetaDialogProps {
   pieceId: string
   published: boolean
+  slug: string
+  authorHandle: string
+  onAddressSaved: () => void
   open: boolean
   onOpenChange: (open: boolean) => void
   summary: string
@@ -69,6 +73,9 @@ type Sponsor = {
 export function MetaDialog({
   pieceId,
   published,
+  slug,
+  authorHandle,
+  onAddressSaved,
   open,
   onOpenChange,
   summary,
@@ -253,6 +260,7 @@ export function MetaDialog({
                 placeholder="tags, comma-separated"
               />
             </div>
+            <AddressField pieceId={pieceId} slug={slug} handle={authorHandle} published={published} onSaved={onAddressSaved} />
 
             <div className="hairline-t space-y-4 pt-4">
               <p className="text-xs text-muted-foreground">

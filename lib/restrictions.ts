@@ -104,7 +104,7 @@ export async function applyStrike(
     contentObjectId?: string | null
     reportId?: string | null
     reason?: string | null
-    what?: "piece" | "response"
+    what?: "piece" | "response" | "debate message"
   }
 ): Promise<{ strikes: number; until: string | null }> {
   const { authorId, moderatorId, contentObjectId, reportId, reason, what = "piece" } = opts
@@ -151,7 +151,7 @@ export async function applyStrike(
           ]
         : [
             `A ${what} was removed — warning`,
-            `<h1>A ${what} was removed</h1><p>One of your ${what}s was removed for a policy violation.</p><div class="nib-note">Warning <strong>${next} of ${WARN_LIMIT}</strong>. Repeated violations lead to a publishing restriction.</div><p style="margin-top:16px">You can revise the piece and publish it again.</p>${nibButton("Go to Studio", studio)}`,
+            `<h1>A ${what} was removed</h1><p>One of your ${what}s was removed for a policy violation.</p><div class="nib-note">Warning <strong>${next} of ${WARN_LIMIT}</strong>. Repeated violations lead to a publishing restriction.</div>${what === "piece" ? `<p style="margin-top:16px">You can revise the piece and publish it again.</p>` : ""}${nibButton("Go to Studio", studio)}`,
           ]
       await sendEmail(email, subject, html, undefined, {
         eyebrow: until ? "Account restricted" : "Policy warning",

@@ -21,6 +21,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ArrowUp, Menu, Moon, Search, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
+import { withRedirect } from "@/lib/auth-landing"
 import { NibLogo } from "@/components/brand/nib-mark"
 import {
   GithubIcon,
@@ -97,6 +98,8 @@ export function SiteHeader() {
     return () => window.removeEventListener("keydown", onKey)
   }, [])
   const path = usePathname() ?? "/"
+  // From something they were reading, signing in brings them back to it.
+  const back = /^\/(u|collections)\//.test(path) ? path : ""
 
   useEffect(() => {
     // supabase-js (~220KB) is loaded after hydration, off the critical path.
@@ -220,10 +223,10 @@ export function SiteHeader() {
           ) : (
             <div className="hidden items-center gap-2 sm:flex">
               <Button asChild size="sm" variant="ghost">
-                <Link prefetch={false} href="/login">Sign in</Link>
+                <Link prefetch={false} href={withRedirect("/login", back)}>Sign in</Link>
               </Button>
               <Button asChild size="sm">
-                <Link prefetch={false} href="/signup">Get started</Link>
+                <Link prefetch={false} href={withRedirect("/signup", back)}>Get started</Link>
               </Button>
             </div>
           )}
@@ -290,10 +293,10 @@ export function SiteHeader() {
             ) : (
               <>
                 <Button asChild>
-                  <Link prefetch={false} href="/signup" onClick={close}>Get started</Link>
+                  <Link prefetch={false} href={withRedirect("/signup", back)} onClick={close}>Get started</Link>
                 </Button>
                 <Button asChild variant="outline">
-                  <Link prefetch={false} href="/login" onClick={close}>Sign in</Link>
+                  <Link prefetch={false} href={withRedirect("/login", back)} onClick={close}>Sign in</Link>
                 </Button>
               </>
             )}

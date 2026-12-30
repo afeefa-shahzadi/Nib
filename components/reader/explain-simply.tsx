@@ -1,13 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Sparkles } from "lucide-react"
 import { generateModeVariant } from "@/actions/ai"
 import { canUseAISummary } from "@/actions/accessibility"
 import { textOf } from "@/components/reader-actions"
-import { withRedirect } from "@/lib/auth-landing"
+import { askToSignIn } from "@/components/sign-in-prompt"
 import { inlineMarkdownToHtml } from "@/lib/import/inline-markdown"
 
 const escapeHtml = (s: string) =>
@@ -24,15 +23,13 @@ type Props = {
 // Teach mode's beginner step: an on-demand, jargon-free explanation of the
 // whole piece (the old ELI5 summary), shown inline above the text.
 export function ExplainSimply({ authed, blocks, articleRef }: Props) {
-  const router = useRouter()
-  const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState("")
   const [error, setError] = useState("")
 
   const explain = async () => {
-    if (!authed) return router.push(withRedirect("/login", pathname))
+    if (!authed) return askToSignIn("get a simple explanation")
     setOpen(true)
     setError("")
     if (result) return

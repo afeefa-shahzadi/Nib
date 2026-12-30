@@ -21,6 +21,7 @@ export type ModerationReport = {
   target_type: string | null
   target_id: string | null
   comment: string | null
+  person: { handle: string | null; name: string } | null
   piece: {
     title: string
     slug: string | null
@@ -66,9 +67,11 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
     <div className="hairline divide-y divide-border overflow-hidden rounded-lg">
       {reports.map((r) => {
         const busy = pending && busyId === r.id
+        const removable = r.target_type === "comment" || r.target_type === "debate_message"
+        const noun = r.target_type === "debate_message" ? "message" : "response"
         return (
           <div key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 basis-full wrap-anywhere sm:flex-1 sm:basis-0">
               <p className="text-sm">
                 {r.piece ? (
                   <Link
@@ -77,8 +80,14 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
                   >
                     {r.piece.title}
                   </Link>
+                ) : r.person ? (
+                  <Link href={`/u/${r.person.handle ?? "_"}`} className="font-medium hover:underline">
+                    {r.person.name} (@{r.person.handle})
+                  </Link>
                 ) : (
-                  <span className="font-medium">Unknown content</span>
+                  <span className="font-medium">
+                    {r.target_type === "debate_message" ? "Debate without a piece" : "Unknown content"}
+                  </span>
                 )}
                 {r.piece?.author_handle && (
                   <span className="text-muted-foreground"> by @{r.piece.author_handle}</span>
@@ -87,37 +96,43 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {r.reason} · {formatRelativeTime(r.created_at)}
               </p>
-              {r.target_type === "comment" && (
+              {removable && (
                 <p className="mt-2 border-l-2 border-border pl-3 text-sm break-words">
-                  {r.comment ?? "This response was already deleted."}
+                  {r.comment ?? `This ${noun} was already deleted.`}
                 </p>
               )}
             </div>
-            <Badge variant="outline">{r.target_type ?? "piece"}</Badge>
+            <Badge variant="outline">{(r.target_type ?? "piece").replace("_", " ")}</Badge>
             {r.piece && r.piece.status !== "published" && (
               <Badge variant="secondary">{r.piece.status}</Badge>
             )}
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
-                size="sm"
+                className="min-h-11"
                 variant="ghost"
                 disabled={busy}
                 onClick={() => run(r.id, () => dismissReport({ reportId: r.id }), "Report dismissed")}
               >
                 Dismiss
               </Button>
-              {r.target_type === "comment" ? (
+              {r.target_type === "profile" ? (
+                r.person?.handle && (
+                  <Button asChild className="min-h-11" variant="outline">
+                    <Link href={`/admin/users?q=${encodeURIComponent(r.person.handle)}`}>Manage account</Link>
+                  </Button>
+                )
+              ) : removable ? (
                 <ConfirmDialog
                   destructive
-                  title="Remove this response?"
-                  description="The response is deleted and its writer gets a strike. The piece stays up. This can't be undone."
-                  confirmLabel="Remove response"
+                  title={`Remove this ${noun}?`}
+                  description={`The ${noun} is deleted and its writer gets a strike. ${r.piece ? "The piece stays up. " : ""}This can't be undone.`}
+                  confirmLabel={`Remove ${noun}`}
                   onConfirm={() =>
-                    run(r.id, () => removeReportedComment({ reportId: r.id }), "Response removed")
+                    run(r.id, () => removeReportedComment({ reportId: r.id }), noun === "message" ? "Message removed" : "Response removed")
                   }
                   trigger={
-                    <Button size="sm" variant="destructive" disabled={busy}>
-                      Remove response
+                    <Button className="min-h-11" variant="destructive" disabled={busy}>
+                      Remove {noun}
                     </Button>
                   }
                 />
@@ -143,7 +158,7 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
                         )
                       }
                       trigger={
-                        <Button size="sm" variant="outline" disabled={busy}>
+                        <Button className="min-h-11" variant="outline" disabled={busy}>
                           Archive
                         </Button>
                       }
@@ -166,7 +181,7 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
                         )
                       }
                       trigger={
-                        <Button size="sm" variant="destructive" disabled={busy}>
+                        <Button className="min-h-11" variant="destructive" disabled={busy}>
                           Delete
                         </Button>
                       }
@@ -174,7 +189,7 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
                   </>
                 ) : (
                   <Button
-                    size="sm"
+                    className="min-h-11"
                     variant="outline"
                     disabled={busy}
                     onClick={() =>

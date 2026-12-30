@@ -73,6 +73,7 @@ import dynamic from "next/dynamic"
 
 // Conditional UI: fetch on first use, not with the reader shell.
 import { debateBlock } from "@/lib/debate-block"
+import { askToSignIn } from "@/components/sign-in-prompt"
 import { errorText } from "@/lib/user-error"
 const DebateRoom = dynamic(() => import("@/components/debate-room").then((m) => m.DebateRoom), { ssr: false })
 const AnnotationDialog = dynamic(() => import("@/components/reader/annotation-dialog").then((m) => m.AnnotationDialog), { ssr: false })
@@ -128,19 +129,14 @@ export function ReaderClient({
 }) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  // Signing in brings them back to this piece.
-  const signIn = (to?: string) => {
-    if (to) toast.info(`Sign in to ${to}.`)
-    router.push(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`)
-  }
   const [subscribeOpen, setSubscribeOpen] = useState(false)
   const subscribe = () => {
-    if (!authed) return signIn()
+    if (!authed) return askToSignIn("join")
     setSubscribeOpen(true)
   }
   // Buying opens this piece only; ?via= credits the collection's curator.
   const buy = async () => {
-    if (!authed) return signIn()
+    if (!authed) return askToSignIn("buy this piece")
     try {
       if (await buyPiece(piece.id, searchParams.get("via") ?? undefined)) {
         toast.success("Unlocked. Thanks for supporting the author.")
@@ -430,7 +426,7 @@ export function ReaderClient({
         pieceTitle={piece.title}
         onAnnotate={(text) => {
           if (!authed) {
-            signIn("add a note")
+            askToSignIn("add a note")
             return
           }
           setSelectedText(text)
@@ -442,7 +438,7 @@ export function ReaderClient({
         }}
         onComment={(text, rect) => {
           if (!authed) {
-            signIn("comment")
+            askToSignIn("comment")
             return
           }
           // Temporarily add it to inlineComments so it gets highlighted
@@ -460,7 +456,7 @@ export function ReaderClient({
         }}
         onHighlight={async (text) => {
           if (!authed) {
-            signIn("highlight")
+            askToSignIn("highlight")
             return
           }
           setOptimisticHighlights((prev) => [
@@ -493,7 +489,7 @@ export function ReaderClient({
       />
 
       {/* One clap state for the bar and the aside Applause card. */}
-      <ClapProvider pieceId={piece.id} authed={authed} guestTotal={guestClapTotal} onSignInRequired={() => signIn()}>
+      <ClapProvider pieceId={piece.id} authed={authed} guestTotal={guestClapTotal} onSignInRequired={() => askToSignIn("clap")}>
       <main className="container-wide grid flex-1 items-start gap-12 py-12 lg:grid-cols-[minmax(0,42rem)_minmax(18rem,1fr)] lg:gap-16 xl:gap-24">
         <article ref={articleRef} className="w-full max-w-[42rem] min-w-0">
           <SponsoredBanner contentObjectId={piece.id} />
@@ -517,6 +513,7 @@ export function ReaderClient({
             minutes={minutes}
             mode={mode}
             isAuthor={viewerId === piece.author_id}
+            debates={rooms.length}
           />
 
           {/* Sticky mode bar */}
@@ -610,7 +607,7 @@ export function ReaderClient({
                   authed={authed}
                   isAuthor={viewerId === piece.author_id}
                   tipRef={tipRef}
-                  onSignInRequired={() => signIn()}
+                  onSignInRequired={() => askToSignIn()}
                   onJoin={subscribe}
             sourcesCount={sourceCount}
             onShowSources={() => setSourcesOpen(true)}
@@ -829,7 +826,7 @@ export function ReaderClient({
             authed={authed}
             isAuthor={viewerId === piece.author_id}
             tipRef={tipRef}
-            onSignInRequired={() => signIn()}
+            onSignInRequired={() => askToSignIn()}
                   onJoin={subscribe}
             sourcesCount={sourceCount}
             onShowSources={() => setSourcesOpen(true)}
@@ -849,7 +846,7 @@ export function ReaderClient({
             authed={authed}
             isAuthor={viewerId === piece.author_id}
             tipRef={tipRef}
-            onSignInRequired={() => signIn()}
+            onSignInRequired={() => askToSignIn()}
                   onJoin={subscribe}
             sourcesCount={sourceCount}
             onShowSources={() => setSourcesOpen(true)}

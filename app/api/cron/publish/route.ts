@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     const { data: readyPieces, error: fetchError } = await supabaseAdmin
       .from("content_objects")
       .select(
-        "id, title, summary, slug, published_at, author_id, author:profiles!content_objects_author_id_profiles_id_fk(display_name, handle)"
+        "id, title, summary, slug, slug_custom, published_at, author_id, author:profiles!content_objects_author_id_profiles_id_fk(display_name, handle)"
       )
       .eq("status", "scheduled")
       .lte("scheduled_for", new Date().toISOString())
@@ -88,7 +88,7 @@ export async function GET(request: Request) {
         continue
       }
 
-      const slug = piece.published_at ? piece.slug : publishSlug(piece.slug, piece.title)
+      const slug = piece.slug_custom || piece.published_at ? piece.slug : publishSlug(piece.slug, piece.title)
 
       // Update piece status to published
       const { error: updateError } = await supabaseAdmin

@@ -24,6 +24,7 @@ import { COMMENTS_PAGE } from "@/lib/comments"
 
 import { CommentActions, type CommentData } from "./comment-actions"
 import { errorText } from "@/lib/user-error"
+import { askToSignIn } from "./sign-in-prompt"
 
 // The editor gives HTML ("<p></p>" when empty); check for real text.
 const hasText = (html: string) => !!html.replace(/<[^>]*>|&nbsp;/g, "").trim()
@@ -395,9 +396,9 @@ export function CommentsSheet({
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground text-center">
-              Sign in to leave a response.
-            </p>
+            <Button className="min-h-11 w-full" variant="outline" onClick={() => askToSignIn("respond")}>
+              Sign in to leave a response
+            </Button>
           )}
         </div>
       </SheetContent>

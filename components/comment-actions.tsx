@@ -5,6 +5,7 @@ import { ConfirmDialog } from "./confirm-dialog"
 import { toggleCommentVote, togglePinComment, deleteComment } from "@/actions/comments"
 import { toast } from "sonner"
 import { ReportButton } from "./report-button"
+import { askToSignIn } from "./sign-in-prompt"
 import { errorText } from "@/lib/user-error"
 
 export type CommentData = {
@@ -52,7 +53,7 @@ export function CommentActions({
   const canPin = isPieceAuthor
 
   async function handleVote(type: 1 | -1) {
-    if (!viewerId) { toast.error("Sign in to vote"); return }
+    if (!viewerId) return askToSignIn("vote")
     if (isCommentAuthor) return
     const prev = userVote
     const before = { up: upvotes, down: downvotes }

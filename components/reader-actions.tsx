@@ -59,7 +59,7 @@ import { createCollection } from "@/actions/monetization"
 import { ReportButton } from "./report-button"
 import { CommentsSheet } from "./comments-sheet"
 import { ClapButton, useClaps } from "./clap-button"
-import { LoginRequiredDialog } from "./login-required-dialog"
+import { askToSignIn } from "./sign-in-prompt"
 import { errorText } from "@/lib/user-error"
 
 /** Any component can open this piece's responses panel (e.g. the end-of-piece call to action). */
@@ -140,7 +140,6 @@ export function ReaderActions({
 }: Props) {
   const router = useRouter()
   const pathname = usePathname()
-  const [loginOpen, setLoginOpen] = useState(false)
   const claps = useClaps()
   const saveFn = savePiece
   const unsaveFn = unsavePiece
@@ -226,9 +225,9 @@ export function ReaderActions({
     []
   )
 
-  const requireAuth = () => {
+  const requireAuth = (to: string) => {
     if (!authed) {
-      router.push(`/login?redirect=${encodeURIComponent(pathname)}`)
+      askToSignIn(to)
       return false
     }
     return true
@@ -335,7 +334,7 @@ export function ReaderActions({
   // One tap: save to Saved, or remove it when it's already saved.
   const toggleSave = async () => {
     if (!authed) {
-      setLoginOpen(true)
+      askToSignIn("save this piece")
       return
     }
     if (busy) return
@@ -422,7 +421,7 @@ export function ReaderActions({
   }
 
   const openRepost = () => {
-    if (!requireAuth()) return
+    if (!requireAuth("repost this piece")) return
     setAddCredits(true)
     setNote("")
     setRepostOpen(true)
@@ -530,7 +529,7 @@ export function ReaderActions({
             {!isOwn && (
               <DropdownMenuItem
                 onSelect={() => {
-                  if (requireAuth()) setReportOpen(true)
+                  if (requireAuth("report this piece")) setReportOpen(true)
                 }}
                 className={ITEM}
               >
@@ -545,14 +544,6 @@ export function ReaderActions({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-
-      <LoginRequiredDialog
-        open={loginOpen}
-        onOpenChange={setLoginOpen}
-        title="Sign in to save this piece"
-        description="Create a free account or sign in. We'll bring you back to this piece."
-        redirectTo={pathname}
-      />
 
       <ReportButton pieceId={pieceId} authed={authed} open={reportOpen} onOpenChange={setReportOpen} />
 

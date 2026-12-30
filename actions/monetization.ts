@@ -32,6 +32,7 @@ export {
   createCollection,
   addToCollection,
   removeFromCollection,
+  reorderCollection,
   listPublicCollections,
   getCollection,
   myCollections,

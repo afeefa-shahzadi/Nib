@@ -12,6 +12,7 @@ import {
   getCollection,
   addToCollection,
   removeFromCollection,
+  reorderCollection,
 } from "@/actions/monetization"
 import { listMyPieces } from "@/actions/content"
 import { Button } from "@/components/ui/button"
@@ -40,7 +41,7 @@ import {
   CommandList,
 } from "@/components/ui/command"
 import { ConfirmDialog } from "@/components/confirm-dialog"
-import { Bookmark, ExternalLink, Pencil, Plus, Trash2, X } from "lucide-react"
+import { ArrowDown, ArrowUp, Bookmark, ExternalLink, Pencil, Plus, Trash2, X } from "lucide-react"
 import { errorText } from "@/lib/user-error"
 
 type Row = Awaited<ReturnType<typeof myCollections>>[number]
@@ -240,6 +241,25 @@ function CollectionPieces({
     (p) => !inIds.has(p.id) && !myPieces.some((m) => m.id === p.id)
   )
 
+  // Shown at once; the saved order replaces it on refetch, or the old one if saving failed.
+  const [moving, setMoving] = useState<Piece[] | null>(null)
+  const [said, setSaid] = useState("")
+  const shown = moving ?? items
+  const move = async (from: number, to: number) => {
+    const next = [...shown]
+    next.splice(to, 0, ...next.splice(from, 1))
+    setMoving(next)
+    try {
+      await reorderCollection(collectionId, next.map((p) => p.id))
+      setSaid(`${next[to].title} is now number ${to + 1} of ${next.length}.`)
+      await iq.refetch()
+    } catch (e) {
+      toast.error(errorText(e))
+    } finally {
+      setMoving(null)
+    }
+  }
+
   const change = async (work: Promise<unknown>, done: string) => {
     try {
       await work
@@ -273,16 +293,32 @@ function CollectionPieces({
   const nothingToAdd = myPieces.length === 0 && savedPieces.length === 0
   return (
     <div className="min-w-0 border-t border-border pt-3">
+      <p className="sr-only" role="status">{said}</p>
       {items.length === 0 ? (
         <p className="py-2 text-sm text-muted-foreground">No pieces yet.</p>
       ) : (
         <ol className="divide-y divide-border">
-          {items.map((p, i) => (
+          {shown.map((p, i) => (
             <li key={p.id} className="flex min-w-0 items-center gap-2">
               <span className="w-6 shrink-0 text-right font-mono text-sm text-muted-foreground tabular-nums">
                 {i + 1}
               </span>
-              <span className="min-w-0 flex-1 truncate text-sm">{p.title}</span>
+              <span className="min-w-0 flex-1 py-2 text-sm wrap-anywhere">{p.title}</span>
+              {shown.length > 1 &&
+                ([[ArrowUp, "up", i - 1], [ArrowDown, "down", i + 1]] as const).map(([Icon, way, to]) => (
+                  <Button
+                    key={way}
+                    variant="ghost"
+                    size="icon"
+                    className="size-11 shrink-0 lg:size-11"
+                    aria-label={`Move ${p.title} ${way}`}
+                    // aria-disabled, not disabled: a disabled button drops keyboard focus mid-move.
+                    aria-disabled={!!moving || to < 0 || to >= shown.length}
+                    onClick={() => !moving && to >= 0 && to < shown.length && void move(i, to)}
+                  >
+                    <Icon className="size-4" aria-hidden />
+                  </Button>
+                ))}
               <Button
                 variant="ghost"
                 size="icon"
