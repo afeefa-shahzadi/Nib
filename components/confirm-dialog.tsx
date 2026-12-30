@@ -15,7 +15,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 interface Props {
-  trigger: ReactNode
+  /** Leave out when `open` is controlled, e.g. from a menu that should close first. */
+  trigger?: ReactNode
   title: string
   description?: ReactNode
   confirmLabel?: string
@@ -71,7 +72,7 @@ export function ConfirmDialog({
         if (!o) setTyped("")
       }}
     >
-      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+      {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>

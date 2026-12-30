@@ -3,6 +3,7 @@
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { hasStudioAccess } from "@/lib/plan"
+import { readPending } from "@/lib/content/pending-edits"
 import { CO_COLS } from "../../helpers"
 
 // ---------- CREATOR: list own pieces ----------
@@ -79,7 +80,15 @@ export async function pageMyPieces(args: {
   }
   const byStatus = Object.fromEntries(PIECE_STATUSES.map((s, i) => [s, counts[i].count ?? 0])) as Record<string, number>
   byStatus.all = PIECE_STATUSES.filter((s) => s !== "deleted").reduce((n, s) => n + byStatus[s], 0)
-  return { rows: data ?? [], total: count ?? 0, counts: byStatus }
+  const { data: waiting } = data?.length
+    ? await supabase
+        .from("piece_pending_edits")
+        .select("piece_id")
+        .in("piece_id", data.map((p) => p.id))
+        .or("blocks.not.is.null,meta.not.is.null")
+    : { data: null }
+  const waitingIds = new Set((waiting ?? []).map((w: { piece_id: string }) => w.piece_id))
+  return { rows: (data ?? []).map((p) => ({ ...p, unpublished: waitingIds.has(p.id) })), total: count ?? 0, counts: byStatus }
 }
 
 // ---------- CREATOR: get own piece w/ blocks ----------
@@ -149,9 +158,12 @@ export async function getMyPiece(args: { data?: any } = {}) {
       }
     }
 
+    // The author carries on from the edits readers can't see yet.
+    const pending = piece.author_id === context.userId ? await readPending(context.supabase, piece.id) : null
     return {
-      piece,
-      blocks: blocks ?? [],
+      piece: { ...piece, ...pending?.meta } as typeof piece,
+      blocks: (pending?.blocks as typeof blocks) ?? blocks ?? [],
+      unpublished: !!pending,
       branches: branches ?? [],
       originalPiece,
       originalAuthor,

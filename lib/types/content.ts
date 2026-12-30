@@ -340,6 +340,8 @@ export interface DebateRoomItem {
 
 // Piece shape returned by listMyPieces (creator studio draft list)
 export interface DraftPiece {
+  /** Published, with edits readers can't see yet. */
+  unpublished?: boolean
   id: string
   title: string
   slug: string

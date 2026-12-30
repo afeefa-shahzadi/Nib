@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { holdEdits } from "@/lib/content/pending-edits"
 import { ActionContext } from "@/lib/types/actions"
 
 export async function createPieceVersion(args: { data?: any } = {}) {
@@ -190,7 +191,7 @@ export async function restorePieceVersion(args: { data?: any } = {}) {
     // piece if RLS on `blocks` were ever relaxed.
     const { data: piece } = await context.supabase
       .from("content_objects")
-      .select("author_id")
+      .select("author_id, status")
       .eq("id", version.piece_id)
       .maybeSingle()
     if (!piece || piece.author_id !== context.userId)
@@ -212,6 +213,12 @@ export async function restorePieceVersion(args: { data?: any } = {}) {
       monetization_eligible: b.monetization_eligible ?? false,
       is_nsfw: b.is_nsfw ?? false,
     }))
+
+    // Published: the old version waits for Update like any other edit.
+    if (piece.status === "published") {
+      await holdEdits(await createServiceRoleClient(), version.piece_id, { blocks: snapshot })
+      return { ok: true, held: true, blocks: snapshot }
+    }
 
     // ponytail: delete-then-insert is not atomic across two PostgREST calls — a
     // mid-insert DB failure can leave the piece empty. Upgrade to a Postgres
@@ -253,7 +260,7 @@ export async function restorePieceVersion(args: { data?: any } = {}) {
         blocks_snapshot: version.blocks_snapshot,
       })
 
-    return { ok: true, blocks: restored }
+    return { ok: true, held: false, blocks: restored }
   }
   return await __handler({
     data: args?.data as { version_id: string },

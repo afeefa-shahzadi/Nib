@@ -4,6 +4,7 @@ import { insertNotifications, notifyPieceMentions } from "@/lib/activity-notific
 import { assertCanPost } from "@/lib/parental-consent"
 import { isUntouchedDraft, publishProblem } from "@/lib/content/publishable"
 import { normalizePiecePrice } from "@/lib/piece-price"
+import { HELD_FIELDS, applyPending, clearHeld, holdEdits } from "@/lib/content/pending-edits"
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { revalidatePath, updateTag } from "next/cache"
@@ -247,6 +248,8 @@ export async function updatePiece(args: { data?: any } = {}) {
       tags?: string[]
       visibility?: "public" | "members_only" | "private"
       status?: "draft" | "scheduled" | "published" | "archived"
+      /** From the composer: on a published piece, what readers read waits for Update. */
+      hold?: boolean
       scheduled_for?: string | null
       tips_enabled?: boolean
       sponsorship_enabled?: boolean
@@ -285,6 +288,38 @@ export async function updatePiece(args: { data?: any } = {}) {
     if (data.price_paise !== undefined) patch.price_paise = normalizePiecePrice(data.price_paise)
     if (data.visibility !== undefined && !PIECE_VISIBILITIES.includes(data.visibility))
       throw new Error("Choose a visibility: public, members only or private.")
+
+    let held = false
+    let applyAfter = false
+    const svc = data.hold ? await createServiceRoleClient() : null
+    if (svc) {
+      const { data: current } = await context.supabase
+        .from("content_objects")
+        .select(`author_id, status, ${HELD_FIELDS.join(", ")}`)
+        .eq("id", data.id)
+        .maybeSingle()
+      const live = current as Record<string, unknown> | null
+      if (!live || live.author_id !== context.userId) throw new Error("Not authorized")
+      if (live.status === "published" && data.status === undefined) {
+        const meta: Record<string, unknown> = {}
+        for (const k of HELD_FIELDS) {
+          if (patch[k] === undefined) continue
+          meta[k] = patch[k]
+          if (JSON.stringify(patch[k]) !== JSON.stringify(live[k])) held = true
+          delete patch[k]
+        }
+        await holdEdits(svc, data.id, { meta: held ? meta : null })
+        if (Object.keys(patch).length === 0) return { ok: true, held }
+      } else {
+        // These details are written directly below. A status change also brings
+        // in any waiting text: before going live, after coming down.
+        await clearHeld(svc, data.id, "meta")
+        if (data.status !== undefined) {
+          if (live.status === "published") applyAfter = true
+          else await applyPending(svc, data.id)
+        }
+      }
+    }
 
     // Check if we are transitioning to published
     let isNewPublish = false
@@ -353,6 +388,7 @@ export async function updatePiece(args: { data?: any } = {}) {
       console.error("[server]", error)
       throw new Error(moderationMessage(error) ?? "Request failed. Please try again.")
     }
+    if (svc && applyAfter) await applyPending(svc, data.id)
     if (data.status === "published") {
       const { tickQuest } = await import("@/lib/quests.server")
       await tickQuest(context.userId!, "publish_1")
@@ -426,7 +462,7 @@ export async function updatePiece(args: { data?: any } = {}) {
     // Public caches (discover feed, author profile, related) hold published
     // piece rows; draft autosaves leave them alone.
     if (data.status || updated?.status === "published") updateTag("public")
-    return { ok: true }
+    return { ok: true, held }
   }
   return await __handler({
     data: args?.data as {

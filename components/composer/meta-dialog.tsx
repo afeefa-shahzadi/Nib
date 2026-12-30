@@ -25,6 +25,7 @@ import { addCreatorSponsorship, getActiveSponsorships, removeCreatorSponsorship 
 
 interface MetaDialogProps {
   pieceId: string
+  published: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   summary: string
@@ -66,6 +67,7 @@ type Sponsor = {
 
 export function MetaDialog({
   pieceId,
+  published,
   open,
   onOpenChange,
   summary,
@@ -203,7 +205,9 @@ export function MetaDialog({
         <DialogHeader>
           <DialogTitle>Piece meta</DialogTitle>
           <DialogDescription>
-            Settings for your piece. Autosaves.
+            {published
+              ? "Saves by itself. Summary, thesis, tags and cover go live when you update; the other settings apply right away."
+              : "Settings for your piece. Autosaves."}
           </DialogDescription>
         </DialogHeader>
         

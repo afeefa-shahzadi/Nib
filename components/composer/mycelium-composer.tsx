@@ -53,6 +53,8 @@ import {
   discardEmptyDraft,
   createPieceVersion,
 } from "@/actions/content"
+import { discardPieceEdits, publishPieceUpdate } from "@/actions/content/pieces/creator/pending"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { generateModeVariant, suggestPieceMeta } from "@/actions/ai"
 import { getMyProfile } from "@/actions/content"
 import { isUntouchedDraft } from "@/lib/content/publishable"
@@ -157,6 +159,8 @@ export function MyceliumComposer({ pieceId }: Props) {
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
+  // Published piece with edits readers can't see yet.
+  const [hasUnpublished, setHasUnpublished] = useState(false)
   const [showMeta, setShowMeta] = useState(false)
   const [showMinimap, setShowMinimap] = useState(false)
   // Guided Tour — only auto-starts once the piece actually loads, so it never
@@ -350,6 +354,7 @@ export function MyceliumComposer({ pieceId }: Props) {
     const serverMeta = metaFromPiece(piece)
     setMeta(serverMeta)
     setLoadedMeta(serverMeta)
+    setHasUnpublished(q.data.unpublished)
     const loaded = dataBlocks.map((b: Parameters<typeof decodeBlock>[0]) =>
       decodeBlock(b)
     )
@@ -657,9 +662,10 @@ export function MyceliumComposer({ pieceId }: Props) {
     let ok = false
     const run = saveQueue.enqueue(async () => {
       try {
-        await saveBlocks({
+        const res = await saveBlocks({
           data: { content_object_id: pieceId, blocks: payload },
         })
+        if (res.held && mountedRef.current) setHasUnpublished(true)
         lastSerialized.current = ser
         if (server.current) server.current.blocks = sent
         ok = true
@@ -773,14 +779,16 @@ export function MyceliumComposer({ pieceId }: Props) {
         const nextVisibility = sent.membersOnly
           ? savedVisibility.current === "members_only" ? null : "members_only"
           : savedVisibility.current === "members_only" ? "public" : null
-        await updatePiece({
+        const res = await updatePiece({
           data: {
             id: pieceId,
+            hold: true,
             ...metaToUpdate(sent),
             ...(nextVisibility ? { visibility: nextVisibility } : {}),
             ...extra,
           },
         })
+        if (res.held && mountedRef.current) setHasUnpublished(true)
         if (nextVisibility) savedVisibility.current = nextVisibility
         if (server.current)
           server.current.meta = piecePriceProblem(sent.price)
@@ -892,6 +900,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       status: status === "published" ? "draft" : "published",
     })
     if (!ok) return
+    setHasUnpublished(false)
     if (status === "published") toast.success("Unpublished")
     else
       toast.success("Published", {
@@ -902,7 +911,38 @@ export function MyceliumComposer({ pieceId }: Props) {
     await q.refetch()
   }, [flushBlocks, flushMeta, priceBlocks, status, q, currentUser.handle, slug])
 
-  // keyboard shortcut: Cmd/Ctrl+S (save), Cmd/Ctrl+Enter (publish/unpublish)
+  const publishUpdate = useCallback(async () => {
+    if (priceBlocks()) return
+    if (!(await flushBlocks()) || !(await flushMeta())) {
+      toast.error("Couldn't save your latest changes. Check your connection and try again before updating.")
+      return
+    }
+    try {
+      const { updated } = await publishPieceUpdate({ data: { id: pieceId } })
+      setHasUnpublished(false)
+      if (updated) toast.success("Updated. Readers see your changes now.")
+      else toast("Nothing to update. Readers already see the latest version.")
+      await q.refetch()
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }, [flushBlocks, flushMeta, priceBlocks, pieceId, q])
+
+  const discardUnpublished = async () => {
+    try {
+      // Let a save that is on its way land first, or it would bring them back.
+      await saveQueue.beginRestore()
+      await discardPieceEdits({ data: { id: pieceId } })
+      blocksDirty.current = metaDirty.current = false
+      clearBackup(pieceId)
+      window.location.reload()
+    } catch (e) {
+      saveQueue.endRestore()
+      toast.error((e as Error).message)
+    }
+  }
+
+  // keyboard shortcut: Cmd/Ctrl+S (save), Cmd/Ctrl+Enter (publish/update)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
@@ -1180,7 +1220,10 @@ export function MyceliumComposer({ pieceId }: Props) {
               blocks={blocks}
               activeUid={activeUid}
               onJump={scrollTo}
-              onRestore={(snapshot) => handleBlocksUpdated(snapshot)}
+              onRestore={(snapshot) => {
+                handleBlocksUpdated(snapshot)
+                if (status === "published") setHasUnpublished(true)
+              }}
               beforeRestore={beforeRestore}
               afterRestore={afterRestore}
               onCollapse={() => setCollapsed(true)}
@@ -1245,6 +1288,8 @@ export function MyceliumComposer({ pieceId }: Props) {
           void flushMeta()
         }}
         onPublish={togglePublish}
+        onUpdate={publishUpdate}
+        hasUnpublished={hasUnpublished}
         onDelete={onDelete}
         titleText={q.data.piece.title || "delete"}
         pieceId={pieceId}
@@ -1255,6 +1300,23 @@ export function MyceliumComposer({ pieceId }: Props) {
         publishConfirmOpen={publishConfirmOpen}
         setPublishConfirmOpen={setPublishConfirmOpen}
       />
+
+      {status === "published" && hasUnpublished && (
+        <div className="hairline-b flex min-h-11 shrink-0 items-center justify-between gap-2 bg-muted/40 px-4 text-sm">
+          <p role="status" className="py-2">
+            <span className="font-medium">Unpublished changes.</span>{" "}
+            <span className="text-muted-foreground">Readers see the old version until you update.</span>
+          </p>
+          <ConfirmDialog
+            trigger={<Button variant="ghost" className="min-h-11 shrink-0">Discard</Button>}
+            title="Discard your unpublished changes?"
+            description="The editor goes back to the version readers see now. This can't be undone."
+            destructive
+            confirmLabel="Discard changes"
+            onConfirm={discardUnpublished}
+          />
+        </div>
+      )}
 
       {/* Body: three panes */}
       <div className="flex min-h-0 flex-1 relative overflow-hidden">
@@ -1398,6 +1460,7 @@ export function MyceliumComposer({ pieceId }: Props) {
       {/* Meta dialog */}
       <MetaDialog
         pieceId={pieceId}
+        published={status === "published"}
         open={showMeta}
         onOpenChange={setShowMeta}
         summary={summary}
