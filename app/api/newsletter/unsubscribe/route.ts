@@ -20,8 +20,16 @@ function parse(req: NextRequest) {
   return { email: p.get("e") ?? "", author: p.get("a") ?? "", token: p.get("t") ?? "" }
 }
 
+const what = (author: string) => (author.startsWith("digest:") ? "the weekly digest" : "newsletter emails")
+
 async function suppress(email: string, author: string): Promise<void> {
   const svc = await createServiceRoleClient()
+  // The weekly digest: turns off that switch and leaves writers' emails alone.
+  if (author.startsWith("digest:")) {
+    const { error } = await svc.from("reader_preferences").update({ weekly_digest: false }).eq("user_id", author.slice(7))
+    if (error) throw error
+    return
+  }
   // author "all" → global suppression (author_id NULL), else per-author.
   const author_id = author === "all" ? null : author
   const { error } = await svc
@@ -39,7 +47,7 @@ export async function GET(req: NextRequest) {
   // POST back to this same URL (query preserved) so the action is an explicit
   // click, not a prefetch GET.
   return page(
-    `<h1>Unsubscribe?</h1><p>Stop sending newsletter emails to <strong>${email.replace(/[<>&]/g, "")}</strong>?</p><form method="post"><button type="submit">Unsubscribe</button></form>`
+    `<h1>Unsubscribe?</h1><p>Stop sending ${what(author)} to <strong>${email.replace(/[<>&]/g, "")}</strong>?</p><form method="post"><button type="submit">Unsubscribe</button></form>`
   )
 }
 
@@ -53,5 +61,5 @@ export async function POST(req: NextRequest) {
   } catch {
     return page(`<h1>Something went wrong</h1><p>Please try again, or email support.</p>`, 500)
   }
-  return page(`<h1>You're unsubscribed</h1><p><strong>${email.replace(/[<>&]/g, "")}</strong> will no longer receive these newsletter emails.</p><p><a href="/">Back to Nib</a></p>`)
+  return page(`<h1>You're unsubscribed</h1><p><strong>${email.replace(/[<>&]/g, "")}</strong> will no longer receive ${author.startsWith("digest:") ? "the weekly digest" : "these newsletter emails"}.</p><p><a href="/">Back to Nib</a></p>`)
 }

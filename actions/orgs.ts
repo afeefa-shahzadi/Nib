@@ -5,6 +5,10 @@ import { revalidatePath, unstable_noStore as noStore } from "next/cache"
 import { ActionContext } from "@/lib/types/actions"
 import { hasOrgAccess } from "@/lib/plan"
 import { UserError } from "@/lib/user-error"
+import { checkRateLimit } from "@/lib/rate-limit.server"
+import { escapeHtml, nibButton } from "@/lib/email-layout"
+import { sendEmail } from "@/lib/email"
+import { SITE_URL } from "@/lib/brand"
 
 const slugify = (s: string) =>
   s
@@ -20,15 +24,18 @@ const token = () =>
     .join("")
     .slice(0, 32)
 
+const INVITE_DAYS = 14
+const inviteExpiry = () => new Date(Date.now() + INVITE_DAYS * 86_400_000).toISOString()
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-// Seats cover members plus invites not yet accepted, so an org can't hand out
+// Seats cover members plus invites still open (not accepted, not expired), so an org can't hand out
 // more links than it has room for. Returns how many more can be invited.
 async function seatsLeft(db: any, orgId: string) {
   const [{ data: org }, { data: members }, { data: pending }] = await Promise.all([
     db.from("organizations").select("seats").eq("id", orgId).maybeSingle(),
     db.from("org_members").select("id").eq("org_id", orgId),
-    db.from("org_invites").select("email").eq("org_id", orgId).is("accepted_at", null),
+    db.from("org_invites").select("email").eq("org_id", orgId).is("accepted_at", null).gt("expires_at", new Date().toISOString()),
   ])
   const used = (members ?? []).length + (pending ?? []).length
   return {
@@ -38,8 +45,10 @@ async function seatsLeft(db: any, orgId: string) {
 }
 
 // Checks, de-duplicates and seat-limits a list of addresses, then stores the
-// invites. No email is sent: the admin copies each invite link.
-async function addInvites(db: any, orgId: string, emails: string[], role?: string) {
+// invites and emails each one its link.
+async function addInvites(db: any, orgId: string, emails: string[], role: string | undefined, inviterId: string) {
+  if (!(await checkRateLimit("org-invite", inviterId, 30, 3600)).ok)
+    throw new UserError("You've sent a lot of invites. Try again in an hour.")
   const { left, pending } = await seatsLeft(db, orgId)
   const seen = new Set<string>()
   let invalid = 0
@@ -53,22 +62,103 @@ async function addInvites(db: any, orgId: string, emails: string[], role?: strin
     fresh.push(e)
   }
   const take = fresh.slice(0, left)
+  let emailed = 0
   if (take.length) {
-    const { error } = await db.from("org_invites").insert(
-      take.map((email) => ({
-        org_id: orgId,
-        email,
-        // Only member/admin: an invite must never mint an owner.
-        role: role === "admin" ? "admin" : "member",
-        token: token(),
-      }))
-    )
+    // A fresh invite replaces an expired one to the same address.
+    await db.from("org_invites").delete().eq("org_id", orgId).in("email", take).is("accepted_at", null)
+    const rows = take.map((email) => ({
+      org_id: orgId,
+      email,
+      // Only member/admin: an invite must never mint an owner.
+      role: role === "admin" ? "admin" : "member",
+      token: token(),
+      expires_at: inviteExpiry(),
+    }))
+    const { error } = await db.from("org_invites").insert(rows)
     if (error) {
       console.error("[server]", error)
       throw new UserError("Request failed. Please try again.")
     }
+    emailed = await emailInvites(db, orgId, inviterId, rows)
   }
-  return { ok: true, count: take.length, invalid, duplicate, noSeat: fresh.length - take.length }
+  return { ok: true, count: take.length, emailed, invalid, duplicate, noSeat: fresh.length - take.length }
+}
+
+// Emails invite links and returns how many went out. One that can't be sent still
+// works: the admin sees that and copies the link instead.
+async function emailInvites(db: any, orgId: string, inviterId: string, invites: { email: string; role: string; token: string }[]) {
+  const [{ data: org }, { data: inviter }] = await Promise.all([
+    db.from("organizations").select("name").eq("id", orgId).maybeSingle(),
+    db.from("profiles").select("display_name, handle").eq("id", inviterId).maybeSingle(),
+  ])
+  const orgName = org?.name ?? "an organization"
+  const who = inviter?.display_name || inviter?.handle || "Someone"
+  const sent = await Promise.all(
+    invites.map(async (inv) => {
+      // However many organizations ask, one address gets at most five of these a day.
+      if (!(await checkRateLimit("org-invite-to", inv.email, 5, 86_400)).ok) return false
+      const r = await sendEmail(
+        inv.email,
+        `${who} invited you to ${orgName} on Nib`,
+        `<h1>Join ${escapeHtml(orgName)}</h1>` +
+          `<p>${escapeHtml(who)} invited you to join <strong>${escapeHtml(orgName)}</strong> on Nib as ${inv.role === "admin" ? "an admin" : "a member"}.</p>` +
+          nibButton("Accept the invite", `${SITE_URL}/studio/org?invite=${inv.token}`) +
+          `<p class="nib-muted">The link works for ${INVITE_DAYS} days, and only for ${escapeHtml(inv.email)}. If you weren't expecting this, you can ignore it.</p>`,
+        undefined,
+        { eyebrow: "Invitation" }
+      )
+      return r.ok
+    })
+  )
+  return sent.filter(Boolean).length
+}
+
+async function assertOrgAdmin(db: any, orgId: string, userId: string | undefined) {
+  const { data: caller } = await db.from("org_members").select("role").eq("org_id", orgId).eq("user_id", userId!).maybeSingle()
+  if (!userId || (caller?.role !== "owner" && caller?.role !== "admin"))
+    throw new UserError("Only an owner or admin can do that.")
+}
+
+/** Emails a pending or expired invite again, with a new link and a new 14 days. The old link stops working. */
+export async function resendInvite(inviteId: string) {
+  const db = await createAdminClient()
+  const { data: auth } = await (await createClient()).auth.getUser()
+  const userId = auth?.user?.id
+  const { data: inv } = await db
+    .from("org_invites").select("id, org_id, email, role, expires_at, accepted_at").eq("id", inviteId).maybeSingle()
+  if (!inv || inv.accepted_at) throw new UserError("Invite not found.")
+  await assertOrgAdmin(db, inv.org_id, userId)
+  if (!(await checkRateLimit("org-invite", userId!, 30, 3600)).ok)
+    throw new UserError("You've sent a lot of invites. Try again in an hour.")
+  // An expired invite gave its seat back.
+  if (Date.parse(inv.expires_at) <= Date.now() && (await seatsLeft(db, inv.org_id)).left < 1)
+    throw new UserError("All seats are taken. Remove someone or revoke an invite to add more.")
+  const fresh = { token: token(), expires_at: inviteExpiry() }
+  const { error } = await db.from("org_invites").update(fresh).eq("id", inv.id)
+  if (error) {
+    console.error("[server]", error)
+    throw new UserError("Request failed. Please try again.")
+  }
+  return { emailed: (await emailInvites(db, inv.org_id, userId!, [{ email: inv.email, role: inv.role, token: fresh.token }])) === 1 }
+}
+
+/** The owner makes a member an admin, or an admin a member. Nobody becomes or stops being the owner here. */
+export async function setMemberRole(memberId: string, role: "admin" | "member") {
+  if (role !== "admin" && role !== "member") throw new UserError("Choose admin or member.")
+  const db = await createAdminClient()
+  const { data: auth } = await (await createClient()).auth.getUser()
+  const { data: member } = await db.from("org_members").select("org_id, role").eq("id", memberId).maybeSingle()
+  if (!member) throw new UserError("Member not found.")
+  const { data: caller } = await db
+    .from("org_members").select("role").eq("org_id", member.org_id).eq("user_id", auth?.user?.id ?? "").maybeSingle()
+  if (!auth?.user || caller?.role !== "owner") throw new UserError("Only the owner can change roles.")
+  if (member.role === "owner") throw new UserError("The owner's role can't be changed.")
+  const { error } = await db.from("org_members").update({ role }).eq("id", memberId).neq("role", "owner")
+  if (error) {
+    console.error("[server]", error)
+    throw new UserError("Request failed. Please try again.")
+  }
+  return { role }
 }
 
 interface OrgInfo {
@@ -237,7 +327,7 @@ export async function getOrgDetail(args: { data?: any } = {}) {
     const { data: invites } = isAdmin
       ? await context.supabase
           .from("org_invites")
-          .select("id, email, role, token, accepted_at, created_at")
+          .select("id, email, role, token, accepted_at, created_at, expires_at")
           .eq("org_id", data.org_id)
           .is("accepted_at", null)
       : { data: [] }
@@ -292,11 +382,11 @@ export async function inviteToOrg(args: { data?: any } = {}) {
       throw new UserError("Unauthorized: You must be an admin or owner to invite members.")
     }
 
-    const r = await addInvites(context.supabase, data.org_id, [data.email], data.role)
+    const r = await addInvites(context.supabase, data.org_id, [data.email], data.role, context.userId!)
     if (r.invalid) throw new UserError("Enter a valid email address.")
     if (r.duplicate) throw new UserError("That address already has a pending invite.")
     if (r.noSeat) throw new UserError("All seats are taken. Remove someone or revoke an invite to add more.")
-    return { ok: true }
+    return r
   }
   return await __handler({
     data: args?.data as { org_id: string; email: string; role?: string },
@@ -331,7 +421,7 @@ export async function bulkInviteMembers(args: { data?: any } = {}) {
       throw new UserError("Unauthorized: You must be an admin or owner to invite members.")
     }
 
-    return await addInvites(context.supabase, data.org_id, data.emails ?? [], data.role)
+    return await addInvites(context.supabase, data.org_id, data.emails ?? [], data.role, context.userId!)
   }
   return await __handler({
     data: args?.data as { org_id: string; emails: string[]; role?: string },
@@ -375,11 +465,13 @@ async function joinByInvite(args: { data?: any } = {}) {
     const svc = supabaseAdmin
     const { data: inv } = await svc
       .from("org_invites")
-      .select("id, org_id, role, email, accepted_at")
+      .select("id, org_id, role, email, accepted_at, expires_at")
       .eq("token", data.token)
       .maybeSingle()
     if (!inv || inv.accepted_at)
       throw new UserError("Invite is invalid or already used.")
+    if (Date.parse(inv.expires_at) <= Date.now())
+      throw new UserError("This invite has expired. Ask for a new one.")
     // An invite is for the address it was sent to, not whoever holds the link.
     if (inv.email.toLowerCase() !== (context.user?.email ?? "").toLowerCase())
       throw new UserError(`This invite was sent to ${inv.email}. Sign in with that address to accept it.`)

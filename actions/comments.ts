@@ -8,6 +8,7 @@ import { checkRateLimit } from "@/lib/rate-limit.server"
 import { COMMENTS_PAGE } from "@/lib/comments"
 import { notifyActivity } from "@/lib/activity-notifications"
 import { enforceMentionPolicy } from "@/lib/mentions.server"
+import { assertNotBlocked, hiddenPeople, notInList } from "@/lib/blocks.server"
 import { UserError } from "@/lib/user-error"
 
 const sanitizeBody = (body: string) =>
@@ -28,6 +29,7 @@ export async function listComments(args: { data?: any } = {}) {
   const __handler = async ({ data }: { data: { piece_id: string; before?: string; focus?: string } }) => {
     if (data.before && Number.isNaN(Date.parse(data.before))) return []
     if (!(await getViewablePiece(supabaseAdmin, data.piece_id, viewerId))) return []
+    const hidden = await hiddenPeople(supabaseAdmin, viewerId)
     let query = supabaseAdmin
       .from("piece_responses")
       .select("id, body, created_at, user_id, parent_id, sources, quoted_text, serialized_range, is_pinned, edited_at")
@@ -51,7 +53,10 @@ export async function listComments(args: { data?: any } = {}) {
         .eq("piece_id", data.piece_id)
         .in("id", [t.id, t.parent_id].filter(Boolean))
     }
-    const { data: rows, error } = await query
+    // In the query too, so a full page stays full and "older responses" keeps working.
+    if (hidden.size) query = query.not("user_id", "in", notInList(hidden))
+    const { data: found, error } = await query
+    const rows = found?.filter((r: { user_id: string }) => !hidden.has(r.user_id))
 
     if (error) {
       if (error.code !== "42P01") {
@@ -119,8 +124,8 @@ export async function postComment(args: { data?: any } = {}) {
     if (data.quoted_text && data.quoted_text.length > 1_000) throw new UserError("That quote is too long.")
     if (data.serialized_range && JSON.stringify(data.serialized_range).length > 4_000)
       throw new UserError("That selection is too long.")
-    if (!(await getViewablePiece(supabaseAdmin, data.piece_id, userId)))
-      throw new UserError("Piece not found")
+    const piece = await getViewablePiece(supabaseAdmin, data.piece_id, userId)
+    if (!piece) throw new UserError("Piece not found")
     let replyToUserId: string | null = null
     if (data.parent_id) {
       const { data: parent } = await supabaseAdmin
@@ -132,6 +137,7 @@ export async function postComment(args: { data?: any } = {}) {
         throw new UserError("Reply target not found")
       replyToUserId = parent.user_id
     }
+    await assertNotBlocked(supabaseAdmin, userId, [piece.author_id, replyToUserId])
     const sanitizedBody = sanitizeBody(data.body)
 
     const { data: newComment, error } = await supabaseAdmin.from("piece_responses").insert({

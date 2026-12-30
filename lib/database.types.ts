@@ -1757,6 +1757,7 @@ export type Database = {
           accepted_at: string | null
           created_at: string
           email: string
+          expires_at: string
           id: string
           org_id: string
           role: string
@@ -1767,6 +1768,7 @@ export type Database = {
           accepted_at?: string | null
           created_at?: string
           email: string
+          expires_at?: string
           id?: string
           org_id: string
           role?: string
@@ -1776,6 +1778,7 @@ export type Database = {
           accepted_at?: string | null
           created_at?: string
           email?: string
+          expires_at?: string
           id?: string
           org_id?: string
           role?: string

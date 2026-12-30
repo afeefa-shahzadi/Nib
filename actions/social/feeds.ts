@@ -5,6 +5,8 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { ActionContext } from "@/lib/types/actions"
 import { UserError } from "@/lib/user-error"
+import { hiddenPeople } from "@/lib/blocks.server"
+import { cleanTopics } from "@/lib/topics"
 
 // ---------- FEED ----------
 export async function getFollowingFeed() {
@@ -17,13 +19,13 @@ export async function getFollowingFeed() {
   }
 
   const __handler = async ({ context }: { context: ActionContext }) => {
-    const { data: follows } = await context.supabase
-      .from("follows")
-      .select("author_id")
-      .eq("follower_id", context.userId!)
-    const authorIds = (follows ?? []).map(
-      (f: { author_id: string }) => f.author_id
-    )
+    const [{ data: follows }, hidden] = await Promise.all([
+      context.supabase.from("follows").select("author_id").eq("follower_id", context.userId!),
+      hiddenPeople(supabaseAdmin, context.userId),
+    ])
+    const authorIds = (follows ?? [])
+      .map((f: { author_id: string }) => f.author_id)
+      .filter((id: string) => !hidden.has(id))
     // date_of_birth is a sensitive, service-role-only column; reading it via the
     // cookie client runs as `authenticated` and is grant-denied, silently forcing
     // the NSFW age-gate closed for every viewer. Read with the true service role,
@@ -93,8 +95,9 @@ export async function getFollowingFeed() {
   return await __handler({ context })
 }
 
-type DiscoverArgs = { tagged?: "tagged" | "untagged"; tag?: string; q?: string; sort?: FeedSort; since?: FeedSince; page?: number }
+type DiscoverArgs = { topics?: string[]; tagged?: "tagged" | "untagged"; tag?: string; q?: string; sort?: FeedSort; since?: FeedSince; page?: number }
 
+// The same for every visitor, so it can be cached (lib/public-cache). Pages use getMyDiscoverFeed.
 export async function getDiscoverFeed(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
 
@@ -114,6 +117,8 @@ export async function getDiscoverFeed(args: { data?: any } = {}) {
     )
 
     if (data?.tag) query = query.contains("tags", [data.tag])
+    const topics = cleanTopics(data?.topics)
+    if (topics.length) query = query.overlaps("tags", topics)
     if (win.since) query = query.gte("published_at", win.since)
     if (data?.tagged === "tagged") query = query.not("tags", "is", null).not("tags", "eq", "{}")
     if (data?.tagged === "untagged") query = query.eq("tags", "{}")
@@ -235,4 +240,19 @@ export async function getDiscoverFeed(args: { data?: any } = {}) {
     return { pieces: enriched, trending, hasMore }
   }
   return await __handler({ data: args?.data as DiscoverArgs })
+}
+
+// Discover for this reader: without people they muted or blocked, and only their topics when `mine` is set.
+export async function getMyDiscoverFeed(args: { data?: DiscoverArgs & { mine?: boolean } } = {}) {
+  const db = await createAdminClient()
+  const { data: auth } = await (await createClient()).auth.getUser()
+  const userId = auth?.user?.id
+  const { mine, ...data } = args.data ?? {}
+  const [hidden, prefs] = await Promise.all([
+    hiddenPeople(db, userId),
+    mine && userId ? db.from("reader_preferences").select("topics").eq("user_id", userId).maybeSingle() : null,
+  ])
+  const feed = await getDiscoverFeed({ data: { ...data, topics: prefs?.data?.topics } })
+  // A page can come back a little short; "Load more" still follows the full list.
+  return { ...feed, pieces: feed.pieces.filter((p) => !hidden.has(p.author_id)) }
 }

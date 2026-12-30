@@ -11,6 +11,7 @@ import { fromName } from "@/lib/email-layout"
 import React from "react"
 import { assertNotRestricted } from "@/lib/restrictions"
 import { UserError } from "@/lib/user-error"
+import { checkRateLimit } from "@/lib/rate-limit.server"
 
 export async function dispatchNewsletter(_args: { data?: any } = {}) {
   const data = _args.data as { pieceId: string; previewOnly?: boolean }
@@ -138,4 +139,52 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
     queuedCount: queued,
     lostCount: lost,
   }
+}
+
+async function myPiece(pieceId: string) {
+  const { data } = await (await createClient()).auth.getUser()
+  if (!data.user) throw new UserError("Sign in first.")
+  const db = await createAdminClient()
+  const { data: piece } = await db
+    .from("content_objects")
+    .select("slug, author_id, author:profiles!content_objects_author_id_profiles_id_fk(display_name, handle)")
+    .eq("id", pieceId)
+    .maybeSingle()
+  if (!piece || piece.author_id !== data.user.id) throw new UserError("Piece not found.")
+  const author = (Array.isArray(piece.author) ? piece.author[0] : piece.author) as { display_name: string | null; handle: string }
+  return { db, user: data.user, slug: piece.slug as string, author }
+}
+
+/** Publish screen: how many people are emailed when this goes live. Publishing skips the email with no followers. */
+export async function getPublishAudience(pieceId: string): Promise<{ emails: number }> {
+  const { db, user } = await myPiece(pieceId)
+  const { count } = await db.from("follows").select("id", { count: "exact", head: true }).eq("author_id", user.id)
+  if (!count) return { emails: 0 }
+  const { getAuthorRecipientEmails } = await import("@/lib/newsletter-recipients")
+  return { emails: (await getAuthorRecipientEmails(db, user.id)).length }
+}
+
+/** One copy of the publish email, to the writer only, with what the publish screen shows. */
+export async function sendTestEmail(pieceId: string, draft: { title: string; summary: string }) {
+  const { user, slug, author } = await myPiece(pieceId)
+  if (!user.email) return { ok: false as const, error: "Your account has no email address." }
+  if (!(await checkRateLimit("test-email", user.id, 5, 600)).ok)
+    return { ok: false as const, error: "You've sent a few tests already. Try again in a few minutes." }
+  const { getTransporter, publishEmail } = await import("@/lib/email")
+  const transporter = await getTransporter()
+  if (!transporter) return { ok: false as const, error: "Email sending isn't set up on Nib yet." }
+  const mail = publishEmail({
+    authorName: author.display_name || author.handle,
+    authorHandle: author.handle,
+    pieceTitle: String(draft?.title ?? "").trim().slice(0, 300) || "Untitled piece",
+    pieceSummary: String(draft?.summary ?? "").trim().slice(0, 500),
+    pieceSlug: slug,
+  })
+  try {
+    await transporter.sendMail({ ...mail, subject: `[Test] ${mail.subject}`, to: user.email })
+  } catch (e) {
+    console.error("[email] test send failed", e)
+    return { ok: false as const, error: "The test email couldn't be sent. Try again later." }
+  }
+  return { ok: true as const, to: user.email }
 }

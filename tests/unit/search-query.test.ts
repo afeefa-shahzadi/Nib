@@ -1,11 +1,12 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { toTsQuery, titlePattern, profileQuery } from "../../lib/search-query"
+import { searchTerms, titlePattern, profileQuery } from "../../lib/search-query"
 
-test("toTsQuery prefix-ANDs sanitized terms", () => {
-  assert.equal(toTsQuery("  chart  graphs! "), "chart:* & graphs:*")
-  assert.equal(toTsQuery("'); drop"), "drop:*")
-  assert.equal(toTsQuery("!!!"), "")
+test("searchTerms gives one safe prefix term per word, in any alphabet", () => {
+  assert.deepEqual(searchTerms("  chart  graphs! "), ["chart:*", "graphs:*"])
+  assert.deepEqual(searchTerms("'); drop|a&!b -- it's"), ["drop:*", "a:*", "b:*", "it:*", "s:*"])
+  assert.deepEqual(searchTerms("हिन्दी लेख"), ["हिन्दी:*", "लेख:*"])
+  assert.deepEqual(searchTerms("!!!"), [])
 })
 
 test("titlePattern trims plurals and wildcards", () => {

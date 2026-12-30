@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FollowButton } from "@/components/follow-button"
 import { completeOnboarding } from "@/actions/onboarding"
+import { setReaderPreferences } from "@/actions/preferences"
+import { TopicPicker } from "@/components/topic-picker"
 import { errorText } from "@/lib/user-error"
 
 type Writer = { id: string; handle: string; display_name: string | null; bio: string | null; avatar_url: string | null }
@@ -14,11 +16,12 @@ type Writer = { id: string; handle: string; display_name: string | null; bio: st
 export function WelcomeClient({ writers, tags, next }: { writers: Writer[]; tags: string[]; next: string }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
-  const [followed, setFollowed] = useState(0)
+  const [topics, setTopics] = useState<string[]>([])
 
-  const finish = async () => {
+  const finish = async (keep: boolean) => {
     setBusy(true)
     try {
+      if (keep && topics.length) await setReaderPreferences({ topics })
       await completeOnboarding()
       router.replace(next)
     } catch (e) {
@@ -31,24 +34,13 @@ export function WelcomeClient({ writers, tags, next }: { writers: Writer[]; tags
     <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <h1 className="font-display text-3xl text-foreground">Welcome to Nib</h1>
       <p className="mt-2 text-muted-foreground">
-        Follow a few writers so your Following feed has something in it. You can change this any time.
+        Pick what you like to read and follow a few writers. We use it to choose what your feed shows first, and you can change it any time.
       </p>
 
       {tags.length > 0 && (
         <section className="mt-8" aria-labelledby="welcome-topics">
-          <h2 id="welcome-topics" className="mb-3 font-display text-xl">Popular topics</h2>
-          <ul className="flex flex-wrap gap-2">
-            {tags.map((t) => (
-              <li key={t}>
-                <Link
-                  href={`/feed?tag=${encodeURIComponent(t)}`}
-                  className="inline-flex min-h-11 items-center rounded-full border px-4 text-sm hover:bg-accent/40"
-                >
-                  {t}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <h2 id="welcome-topics" className="mb-3 font-display text-xl">Topics you like</h2>
+          <TopicPicker options={tags} value={topics} onChange={setTopics} />
         </section>
       )}
 
@@ -74,7 +66,6 @@ export function WelcomeClient({ writers, tags, next }: { writers: Writer[]; tags
                   authorId={w.id}
                   authorHandle={w.handle}
                   className="min-h-11 w-fit"
-                  onFollowChange={(f) => setFollowed((n) => Math.max(0, n + (f ? 1 : -1)))}
                 />
               </li>
             ))}
@@ -83,11 +74,11 @@ export function WelcomeClient({ writers, tags, next }: { writers: Writer[]; tags
       </section>
 
       <div className="mt-8 flex flex-wrap justify-end gap-3">
-        <Button variant="ghost" className="min-h-11" onClick={finish} disabled={busy}>
+        <Button variant="ghost" className="min-h-11" onClick={() => finish(false)} disabled={busy}>
           Skip
         </Button>
-        <Button className="min-h-11" onClick={finish} disabled={busy}>
-          {followed ? `Continue (${followed} followed)` : "Continue"}
+        <Button className="min-h-11" onClick={() => finish(true)} disabled={busy}>
+          Continue
         </Button>
       </div>
     </main>

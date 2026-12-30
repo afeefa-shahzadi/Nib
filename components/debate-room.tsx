@@ -73,6 +73,7 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
   const [body, setBody] = useState("")
   const [stance, setStance] = useState<Stance>("comment")
   const [showAll, setShowAll] = useState(false)
+  const [filter, setFilter] = useState<Stance | "all">("all")
   const [now] = useState(() => Date.now())
   const [posting, setPosting] = useState(false)
   const [blocks, setBlocks] = useState<{ id: string; excerpt: string }[]>([])
@@ -177,6 +178,8 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
     ])
     setBody("")
     setBlockId("")
+    // Never leave them looking at a list that hides what they just posted.
+    if (filter !== "all" && filter !== currentStance) setFilter("all")
 
     try {
       await send({
@@ -211,8 +214,11 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
     }
   }
 
-  const visible = showAll ? msgs : msgs.slice(-PAGE)
-  const hidden = msgs.length - visible.length
+  const count = (s: Stance) => msgs.filter((m) => m.stance === s).length
+  const sides = { for: count("for"), against: count("against") }
+  const matching = filter === "all" ? msgs : msgs.filter((m) => m.stance === filter)
+  const visible = showAll ? matching : matching.slice(-PAGE)
+  const hidden = matching.length - visible.length
 
   return (
     <section className="surface rounded-lg p-4 sm:p-6" aria-label={title}>
@@ -298,6 +304,40 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
             >
               Try again
             </Button>
+          </div>
+        )}
+        {msgs.length > 0 && (
+          <div className="mb-6 space-y-3">
+            {sides.for + sides.against > 0 && (
+              <div>
+                <p className="flex justify-between gap-4 text-sm font-medium tabular-nums">
+                  <span className="text-success">{sides.for} for</span>
+                  <span className="text-destructive">{sides.against} against</span>
+                </p>
+                <div aria-hidden className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full">
+                  {sides.for > 0 && <span className="bg-success" style={{ flex: sides.for }} />}
+                  {sides.against > 0 && <span className="bg-destructive" style={{ flex: sides.against }} />}
+                </div>
+              </div>
+            )}
+            <ToggleGroup
+              type="single"
+              value={filter}
+              onValueChange={(v) => v && setFilter(v as Stance | "all")}
+              aria-label="Show replies"
+              className="flex-wrap justify-start gap-2"
+            >
+              {(["all", ...Object.keys(STANCE)] as (Stance | "all")[]).map((s) => (
+                <ToggleGroupItem key={s} value={s} className="min-h-11 rounded-full border border-border px-3 tabular-nums">
+                  {s === "all" ? "All" : STANCE[s].label} {s === "all" ? msgs.length : count(s)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {matching.length === 0 && filter !== "all" && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {{ for: "Nobody has argued for this yet.", against: "Nobody has argued against this yet.", comment: "No comments yet.", question: "No questions yet." }[filter]}
+              </p>
+            )}
           </div>
         )}
         {hidden > 0 && (

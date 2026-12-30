@@ -223,6 +223,7 @@ export interface Invite {
   role: string
   token: string
   accepted_at: string | null
+  expires_at: string
 }
 
 // Debate & Room structures

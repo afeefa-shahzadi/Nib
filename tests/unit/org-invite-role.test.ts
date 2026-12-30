@@ -13,6 +13,7 @@ mock.module("@/lib/supabase/server", {
     createServiceRoleClient: async () => fake,
   },
 })
+mock.module("@/lib/email", { namedExports: { sendEmail: async () => ({ ok: true }) } })
 mock.module("next/cache", {
   namedExports: { revalidatePath: () => {}, unstable_noStore: () => {}, updateTag: () => {} },
 })
@@ -34,7 +35,7 @@ const asAdmin = () =>
 test("inviteToOrg never stores an owner invite", async () => {
   fake = asAdmin()
   await orgs.inviteToOrg({ data: { org_id: "o1", email: "X@Y.co", role: "owner" } })
-  const row = (fake.calls.find((c) => c.table === "org_invites") as any).rows[0]
+  const row = (fake.calls.find((c) => c.table === "org_invites" && c.op === "insert") as any).rows[0]
   assert.equal(row.role, "member")
   // org_invites has no invited_by column; writing one made every invite fail.
   assert.equal("invited_by" in row, false)
@@ -44,6 +45,6 @@ test("bulkInviteMembers keeps admin, downgrades anything else", async () => {
   fake = asAdmin()
   await orgs.bulkInviteMembers({ data: { org_id: "o1", emails: ["a@b.co"], role: "admin" } })
   await orgs.bulkInviteMembers({ data: { org_id: "o1", emails: ["c@d.co"], role: "owner" } })
-  const rows = fake.calls.filter((c) => c.table === "org_invites").map((c: any) => c.rows[0].role)
+  const rows = fake.calls.filter((c) => c.table === "org_invites" && c.op === "insert").map((c: any) => c.rows[0].role)
   assert.deepEqual(rows, ["admin", "member"])
 })

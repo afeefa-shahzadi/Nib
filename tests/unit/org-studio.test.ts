@@ -12,6 +12,7 @@ mock.module("@/lib/supabase/server", {
     createServiceRoleClient: async () => fake,
   },
 })
+mock.module("@/lib/email", { namedExports: { sendEmail: async () => ({ ok: true }) } })
 mock.module("next/cache", {
   namedExports: { revalidatePath: () => {}, unstable_noStore: () => {}, updateTag: () => {} },
 })

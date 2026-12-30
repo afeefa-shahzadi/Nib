@@ -3,6 +3,7 @@
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { UserError } from "@/lib/user-error"
+import { blockedBy, hiddenPeople } from "@/lib/blocks.server"
 
 // ---------- INLINE AUTOCOMPLETE ----------
 export async function searchProfilesForMention(args: { data?: any } = {}) {
@@ -32,7 +33,12 @@ export async function searchProfilesForMention(args: { data?: any } = {}) {
       console.error("[server]", error)
       throw new UserError("Request failed. Please try again.")
     }
-    return rows ?? []
+    if (!context.userId || !rows?.length) return rows ?? []
+    const [hidden, blockers] = await Promise.all([
+      hiddenPeople(supabaseAdmin, context.userId),
+      blockedBy(supabaseAdmin, context.userId, rows.map((r) => r.id)),
+    ])
+    return rows.filter((r) => !hidden.has(r.id) && !blockers.has(r.id))
   }
   return await __handler({
     data: args?.data as { q: string; limit?: number },

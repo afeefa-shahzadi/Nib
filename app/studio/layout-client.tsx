@@ -37,6 +37,7 @@ import {
   Bell,
   Settings,
   BookOpen,
+  Library,
   LogOut,
   Globe,
   Menu,
@@ -185,6 +186,7 @@ export default function StudioLayoutClient({
           { href: "/studio", label: "Dashboard", icon: LayoutDashboard },
           { href: "/studio/drafts", label: "Pieces", icon: FileText },
           { href: "/studio/reading", label: "Reading desk", icon: BookOpen },
+          { href: "/studio/library", label: "Library", icon: Library },
           {
             href: "/studio/network",
             label: "Creator network",
@@ -236,6 +238,7 @@ export default function StudioLayoutClient({
         title: "",
         links: [
           { href: "/studio", label: "Reading desk", icon: BookOpen },
+          { href: "/studio/library", label: "Library", icon: Library },
           { href: "/studio/memberships", label: "My memberships", icon: Users },
           {
             href: "/studio/notifications",
@@ -430,7 +433,7 @@ export default function StudioLayoutClient({
                 {!!notificationsCount && (
                   <Badge
                     variant="default"
-                    className="absolute top-2 right-2 size-2 rounded-full bg-destructive"
+                    className="absolute top-2 right-2 size-2 rounded-full border-0 bg-destructive p-0"
                   />
                 )}
               </Link>

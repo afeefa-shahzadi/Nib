@@ -51,13 +51,15 @@ interface ComposerHeaderProps {
   onStartTour?: () => void
   onUndo?: () => void
   onRedo?: () => void
-  publishConfirmOpen?: boolean
-  setPublishConfirmOpen?: (open: boolean) => void
+  publishConfirmOpen: boolean
+  setPublishConfirmOpen: (open: boolean) => void
+  publishDetails: PublishDetails
 }
 
 import { dispatchNewsletter } from "@/actions/newsletter"
 import { toast } from "sonner"
-import { Mail, HelpCircle, TriangleAlert } from "lucide-react"
+import { Mail, HelpCircle } from "lucide-react"
+import { PublishDialog, type PublishDetails } from "./publish-dialog"
 import { errorText } from "@/lib/user-error"
 
 export function ComposerHeader({
@@ -92,6 +94,7 @@ export function ComposerHeader({
   onRedo,
   publishConfirmOpen,
   setPublishConfirmOpen,
+  publishDetails,
 }: ComposerHeaderProps) {
   const router = useRouter()
   const [sending, setSending] = useState(false)
@@ -210,36 +213,30 @@ export function ComposerHeader({
           {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />}
           <span className="hidden sm:inline">Save</span>
         </Button>
-        <ConfirmDialog
-          trigger={
-            <Button
-              className="min-h-11"
-              variant={live && !hasUnpublished ? "outline" : "default"}
-              title="Cmd/Ctrl + Enter"
-              disabled={publishing}
-              aria-busy={publishing}
-            >
-              {publishing && <Loader2 className="mr-1 size-4 animate-spin" aria-hidden />}
-              {live ? "Update" : publishing ? "Publishing…" : "Publish"}
-            </Button>
-          }
-          title={live ? "Update the published piece?" : "Publish this piece?"}
-          description={
-            <>
-              {live
-                ? "Readers will see your changes straight away. The current version is kept in History."
-                : "It will appear on your profile and in the feed straight away."}
-              {warnings.map((w) => (
-                <span key={w} className="mt-3 flex items-start gap-2 text-foreground">
-                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden /> {w}
-                </span>
-              ))}
-            </>
-          }
-          confirmLabel={`${live ? "Update" : "Publish"}${warnings.length ? " anyway" : ""}`}
-          onConfirm={() => run(live ? onUpdate : onPublish)}
+        <Button
+          className="min-h-11"
+          variant={live && !hasUnpublished ? "outline" : "default"}
+          title="Cmd/Ctrl + Enter"
+          disabled={publishing}
+          aria-busy={publishing}
+          aria-haspopup="dialog"
+          onClick={() => setPublishConfirmOpen(true)}
+        >
+          {publishing && <Loader2 className="mr-1 size-4 animate-spin" aria-hidden />}
+          {live ? "Update" : publishing ? "Publishing…" : "Publish"}
+        </Button>
+        <PublishDialog
           open={publishConfirmOpen}
           onOpenChange={setPublishConfirmOpen}
+          live={live}
+          pieceId={pieceId}
+          warnings={warnings}
+          details={publishDetails}
+          onPreview={() => {
+            setPublishConfirmOpen(false)
+            setReaderPreview(true)
+          }}
+          onConfirm={() => run(live ? onUpdate : onPublish)}
         />
         <ConfirmDialog
           title="Unpublish this piece?"
@@ -327,7 +324,7 @@ export function ComposerHeader({
              
               onSelect={() => setShowMeta(true)}
             >
-              Details (summary, tags, cover)
+              Details (summary, tags, address)
             </DropdownMenuItem>
             <DropdownMenuItem
              

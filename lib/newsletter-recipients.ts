@@ -18,6 +18,9 @@ export async function getAuthorRecipientEmails(
   const followerIds = new Set(
     (follows ?? []).map((f: { follower_id: string }) => f.follower_id)
   )
+  // Someone who muted this writer but still follows them doesn't want their email either.
+  const { data: muted } = await supabaseAdmin.from("user_blocks").select("user_id").eq("target_id", authorId)
+  for (const m of muted ?? []) followerIds.delete(m.user_id as string)
 
   if (followerIds.size > 0) {
     // Follower emails live in auth.users (there is no profiles.email column), so

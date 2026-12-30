@@ -171,6 +171,45 @@ INSERT INTO result SELECT 'address: not one that still redirects', pg_temp.fails
 SELECT public.set_piece_slug(me, mine, was) FROM two \g /dev/null
 INSERT INTO result SELECT 'address: can be taken back', NOT EXISTS (SELECT 1 FROM public.piece_old_slugs WHERE slug = was) FROM two;
 
+-- Mute, block, topics and search.
+SET LOCAL ROLE authenticated;
+INSERT INTO result SELECT 'user: cannot read who blocked whom', pg_temp.refused('SELECT user_id FROM public.user_blocks');
+INSERT INTO result SELECT 'user: cannot read topics or digest choices', pg_temp.refused('SELECT topics FROM public.reader_preferences');
+INSERT INTO result SELECT 'user: cannot call the search function', pg_temp.refused('SELECT public.search_pieces(ARRAY[''a:*''])');
+RESET ROLE;
+CREATE TEMP TABLE pair AS SELECT a.id AS a, b.id AS b FROM public.profiles a, public.profiles b WHERE a.id <> b.id LIMIT 1;
+DELETE FROM public.follows f USING pair WHERE f.author_id = a AND f.follower_id = b;
+INSERT INTO public.user_blocks (user_id, target_id, kind) SELECT a, b, 'mute' FROM pair ON CONFLICT (user_id, target_id) DO UPDATE SET kind = 'mute';
+INSERT INTO public.notifications (user_id, type, payload) SELECT a, 'reply', jsonb_build_object('sender_id', b, 'qa', 'muted') FROM pair;
+INSERT INTO public.notifications (user_id, type, payload) SELECT a, 'payout', jsonb_build_object('sender_id', b, 'qa', 'money') FROM pair;
+INSERT INTO public.notifications (user_id, type, payload) SELECT b, 'reply', jsonb_build_object('sender_id', a, 'qa', 'other way') FROM pair;
+INSERT INTO result SELECT 'mute: no notifications from them, everything else arrives',
+  (SELECT array_agg(payload->>'qa' ORDER BY payload->>'qa') FROM public.notifications WHERE payload ? 'qa') = ARRAY['money', 'other way'];
+INSERT INTO public.follows (author_id, follower_id) SELECT a, b FROM pair;
+INSERT INTO result SELECT 'mute: they can still follow', EXISTS (SELECT 1 FROM public.follows, pair WHERE author_id = a AND follower_id = b);
+DELETE FROM public.follows f USING pair WHERE f.author_id = a AND f.follower_id = b;
+UPDATE public.user_blocks SET kind = 'block' FROM pair WHERE user_id = a AND target_id = b;
+INSERT INTO result SELECT 'block: they cannot follow', pg_temp.fails(format('INSERT INTO public.follows (author_id, follower_id) VALUES (%L, %L)', a, b), 'blocked') FROM pair;
+-- One piece whose text holds a made-up word; hide it each way it can be hidden.
+CREATE TEMP TABLE sp AS SELECT c.id AS piece, (SELECT b.id FROM public.blocks b WHERE b.content_object_id = c.id LIMIT 1) AS block
+  FROM public.content_objects c WHERE c.status = 'published' AND c.visibility = 'public' AND c.is_nsfw IS NOT TRUE AND c.moderation_hold IS NULL
+  AND EXISTS (SELECT 1 FROM public.blocks b WHERE b.content_object_id = c.id) LIMIT 1;
+CREATE FUNCTION pg_temp.found(VARIADIC words text[]) RETURNS boolean LANGUAGE sql AS $$ SELECT EXISTS (SELECT 1 FROM public.search_pieces(words) f JOIN sp ON sp.piece = f) $$;
+UPDATE public.blocks SET content = '{"html":"<p>The zyzzogeton hides</p>","text":"","answer":"qwyjibo"}', monetization_eligible = false, is_nsfw = false WHERE id = (SELECT block FROM sp);
+INSERT INTO result SELECT 'search: finds article text', pg_temp.found('zyzzoget:*');
+INSERT INTO result SELECT 'search: small words are ignored', pg_temp.found('the:*', 'zyzzogeton:*');
+INSERT INTO result SELECT 'search: every word must match', NOT pg_temp.found('zyzzogeton:*', 'nosuchwordhere:*');
+INSERT INTO result SELECT 'search: never gives away an answer', NOT pg_temp.found('qwyjibo:*');
+UPDATE public.blocks SET monetization_eligible = true WHERE id = (SELECT block FROM sp);
+INSERT INTO result SELECT 'search: not supporters-only text', NOT pg_temp.found('zyzzogeton:*');
+UPDATE public.blocks SET monetization_eligible = false, is_nsfw = true WHERE id = (SELECT block FROM sp);
+INSERT INTO result SELECT 'search: not mature text', NOT pg_temp.found('zyzzogeton:*');
+UPDATE public.blocks SET is_nsfw = false WHERE id = (SELECT block FROM sp);
+UPDATE public.content_objects SET visibility = 'members_only' WHERE id = (SELECT piece FROM sp);
+INSERT INTO result SELECT 'search: not members-only pieces', NOT pg_temp.found('zyzzogeton:*');
+UPDATE public.content_objects SET visibility = 'public', status = 'draft' WHERE id = (SELECT piece FROM sp);
+INSERT INTO result SELECT 'search: not drafts', NOT pg_temp.found('zyzzogeton:*');
+
 SELECT CASE WHEN ok THEN 'pass ' ELSE 'FAIL ' END || name FROM result ORDER BY ok, name;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM result WHERE ok IS NOT TRUE) THEN RAISE EXCEPTION 'access rules: % open', (SELECT count(*) FROM result WHERE ok IS NOT TRUE); END IF;
