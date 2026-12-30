@@ -6,51 +6,7 @@ import { ActionContext } from "@/lib/types/actions"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { UserError } from "@/lib/user-error"
 
-// ---------- FOLLOW: counts + status ----------
-export async function getFollowStatus(args: { data?: any } = {}) {
-  const supabaseAdmin = await createAdminClient()
-
-  const __handler = async ({ data }: { data: { author_id: string } }) => {
-    const { count } = await supabaseAdmin
-      .from("follows")
-      .select("*", { count: "exact", head: true })
-      .eq("author_id", data.author_id)
-    return { followers: count ?? 0 }
-  }
-  return await __handler({ data: args?.data as { author_id: string } })
-}
-
-export async function isFollowing(args: { data?: any } = {}) {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await (await createClient()).auth.getUser()
-  const context: ActionContext = {
-    user: _auth?.user,
-    userId: _auth?.user?.id,
-    supabase: supabaseAdmin,
-  }
-
-  const __handler = async ({
-    data,
-    context,
-  }: {
-    data: { author_id: string }
-    context: ActionContext
-  }) => {
-    if (!context.userId) return { following: false }
-    const { data: row } = await context.supabase
-      .from("follows")
-      .select("id")
-      .eq("author_id", data.author_id)
-      .eq("follower_id", context.userId!)
-      .maybeSingle()
-    return { following: !!row }
-  }
-  return await __handler({
-    data: args?.data as { author_id: string },
-    context,
-  })
-}
-
+// ---------- FOLLOW (counts and status: actions/reader-state.ts) ----------
 export async function followAuthor(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()

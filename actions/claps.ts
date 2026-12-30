@@ -20,20 +20,6 @@ export async function getPieceClapStats(args: { data?: any } = {}) {
   return { total: Number(data?.total ?? 0), supporters: Number(data?.supporters ?? 0) }
 }
 
-export async function getMyClaps(args: { data?: any } = {}) {
-  const pieceId = String(args?.data?.piece_id ?? "")
-  const { data: auth } = await (await createClient()).auth.getUser()
-  if (!auth.user || !UUID.test(pieceId)) return { count: 0 }
-  const db = await createAdminClient()
-  const { data: row } = await db
-    .from("piece_claps")
-    .select("count")
-    .eq("piece_id", pieceId)
-    .eq("user_id", auth.user.id)
-    .maybeSingle()
-  return { count: row?.count ?? 0 }
-}
-
 // Sets the reader's clap total for a piece (0 removes it). The client sends the
 // total, so repeats are idempotent; the server clamps it and checks who may clap.
 export async function setMyClaps(args: { data?: any } = {}) {

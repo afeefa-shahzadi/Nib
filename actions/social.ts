@@ -1,6 +1,4 @@
 export {
-  getFollowStatus,
-  isFollowing,
   followAuthor,
   unfollowAuthor,
   listFollowers,

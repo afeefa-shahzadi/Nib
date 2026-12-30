@@ -1,4 +1,5 @@
 import { SkipLink } from "@/components/skip-link"
+import { OfflineNotice } from "@/components/offline-notice"
 import type { Metadata } from "next"
 import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google"
 import { Toaster } from "@/components/ui/sonner"
@@ -63,6 +64,7 @@ export default function RootLayout({
         <SkipLink />
         <Providers>{children}</Providers>
         <Toaster richColors closeButton />
+        <OfflineNotice />
       </body>
     </html>
   )

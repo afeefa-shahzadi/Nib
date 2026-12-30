@@ -10,10 +10,9 @@ import { LoginRequiredDialog } from "@/components/login-required-dialog"
 import {
   followAuthor,
   unfollowAuthor,
-  isFollowing,
-  getFollowStatus,
 } from "@/actions/social"
 import { errorText } from "@/lib/user-error"
+import { readFollow } from "@/lib/reader-state"
 
 interface Props {
   authorId: string
@@ -32,8 +31,6 @@ export function FollowButton({
 }: Props) {
   const followFn = followAuthor
   const unfollowFn = unfollowAuthor
-  const checkFn = isFollowing
-  const countFn = getFollowStatus
   const [loginOpen, setLoginOpen] = useState(false)
 
   const [me, setMe] = useState<string | null>(null)
@@ -53,17 +50,15 @@ export function FollowButton({
   }, [])
 
   useEffect(() => {
-    countFn({ data: { author_id: authorId } })
-      .then((r) => setFollowers(r.followers))
-      .catch(() => {})
-  }, [authorId, countFn])
-
-  useEffect(() => {
     if (!me || me === authorId) return
-    checkFn({ data: { author_id: authorId } })
-      .then((r) => setFollowingState(r.following))
-      .catch(() => {})
-  }, [me, authorId, checkFn])
+    readFollow(authorId)
+      .then((r) => {
+        setFollowingState(r.following)
+        setFollowers(r.followers)
+      })
+      // Unknown: offer Follow rather than a dead button. Following twice does nothing.
+      .catch(() => setFollowingState(false))
+  }, [me, authorId])
 
   // A page can render several FollowButtons for the same author (aside,
   // inline card, mobile bar); each holds local state, so a click in one
