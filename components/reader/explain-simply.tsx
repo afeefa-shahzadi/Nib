@@ -1,12 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Sparkles } from "lucide-react"
 import { generateModeVariant } from "@/actions/ai"
 import { canUseAISummary } from "@/actions/accessibility"
 import { textOf } from "@/components/reader-actions"
+import { withRedirect } from "@/lib/auth-landing"
 import { inlineMarkdownToHtml } from "@/lib/import/inline-markdown"
 
 const escapeHtml = (s: string) =>
@@ -23,13 +24,16 @@ type Props = {
 // whole piece (the old ELI5 summary), shown inline above the text.
 export function ExplainSimply({ authed, blocks, articleRef }: Props) {
   const router = useRouter()
+  const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState("")
+  const [error, setError] = useState("")
 
   const explain = async () => {
-    if (!authed) return router.push("/login")
+    if (!authed) return router.push(withRedirect("/login", pathname))
     setOpen(true)
+    setError("")
     if (result) return
     setLoading(true)
     try {
@@ -56,8 +60,7 @@ export function ExplainSimply({ authed, blocks, articleRef }: Props) {
       if (res.error !== undefined) throw new Error(res.error)
       setResult(res.text)
     } catch (e) {
-      toast.error((e as Error).message)
-      setOpen(false)
+      setError((e as Error).message)
     } finally {
       setLoading(false)
     }
@@ -68,6 +71,7 @@ export function ExplainSimply({ authed, blocks, articleRef }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           New to this topic? Start with the simple version.
+          {!authed && " You'll need to sign in."}
         </p>
         <Button
           variant="outline"
@@ -85,6 +89,13 @@ export function ExplainSimply({ authed, blocks, articleRef }: Props) {
         >
           {loading ? (
             <span className="animate-pulse">Writing a simple explanation…</span>
+          ) : error ? (
+            <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+              {error}
+              <Button variant="ghost" className="min-h-11 text-primary" onClick={explain}>
+                Try again
+              </Button>
+            </div>
           ) : (
             result?.split(/\n{2,}/).map((para, i) => (
               <p

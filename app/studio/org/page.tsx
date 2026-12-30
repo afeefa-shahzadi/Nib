@@ -80,6 +80,7 @@ export default function OrgPage() {
     window.history.replaceState(null, "", "/studio/org")
     acceptOrgInvite({ data: { token: t } })
       .then((r) => {
+        if (r.error !== undefined) return void toast.error(r.error, { duration: 10000 })
         toast.success("You joined the organization")
         setActiveId(r.org_id)
         refresh()

@@ -114,6 +114,15 @@ INSERT INTO result SELECT 'author: cannot see who read a piece', pg_temp.refused
 INSERT INTO result SELECT 'reader: cannot forge a read', pg_temp.refused(format('INSERT INTO public.telemetry_events (piece_id, content_object_id, event_type, event) VALUES (%L, %L, ''full_read'', ''full_read'')', pub, pub)) FROM ids;
 RESET ROLE;
 
+-- Whoever owns a new organization is in it, whichever path created it.
+INSERT INTO public.organizations (slug, name, owner_id) SELECT 'org-' || pub, 'T', author FROM ids;
+INSERT INTO result SELECT 'new organization: owner is a member', EXISTS (
+  SELECT 1 FROM public.org_members m JOIN public.organizations o ON o.id = m.org_id
+  WHERE o.slug = 'org-' || pub AND m.user_id = author AND m.role = 'owner') FROM ids;
+INSERT INTO result SELECT 'no owner is outside their organization', NOT EXISTS (
+  SELECT 1 FROM public.organizations o WHERE NOT EXISTS (
+    SELECT 1 FROM public.org_members m WHERE m.org_id = o.id AND m.user_id = o.owner_id));
+
 SELECT CASE WHEN ok THEN 'pass ' ELSE 'FAIL ' END || name FROM result ORDER BY ok, name;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM result WHERE ok IS NOT TRUE) THEN RAISE EXCEPTION 'access rules: % open', (SELECT count(*) FROM result WHERE ok IS NOT TRUE); END IF;

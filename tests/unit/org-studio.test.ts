@@ -81,6 +81,7 @@ test("admins see pending invites", async () => {
 
 test("accepting an invite to a full org fails before joining", async () => {
   fake = world({ seats: 2, members: 2, role: "", email: "me@x.co" })
-  await assert.rejects(orgs.acceptOrgInvite({ data: { token: "t" } }), /full/)
+  // Returned, not thrown: production hides the text of thrown errors.
+  assert.match((await orgs.acceptOrgInvite({ data: { token: "t" } })).error ?? "", /full/)
   assert.ok(!fake.calls.some((c) => c.table === "org_members" && c.op === "insert"))
 })
