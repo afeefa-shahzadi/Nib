@@ -56,8 +56,7 @@ function inviteToast(r: { count: number; invalid: number; duplicate: number; noS
 
 export default function OrgPage() {
   const qc = useQueryClient()
-  const { plan } = useMyPlan()
-  const canCreate = plan === "org"
+  const { hasOrg: canCreate } = useMyPlan()
   const [activeId, setActiveId] = useState<string | null>(null)
 
   const listQ = useQuery({ queryKey: ["my-orgs"], queryFn: () => listMyOrgs() })

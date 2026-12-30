@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useMyRole, type StudioRole } from "@/hooks/use-my-role"
 import { useMyPlan } from "@/hooks/use-my-plan"
-import { hasStudioAccess } from "@/lib/plan"
 import { getMyProfile } from "@/actions/content"
 import { unreadCount } from "@/actions/social"
 import { listMyOrgs } from "@/actions/orgs"
@@ -108,7 +107,7 @@ export default function StudioLayoutClient({
   const settingsSection = useSettingsSection()
   const router = useRouter()
   const { isAuthor } = useMyRole(initialRole)
-  const { plan } = useMyPlan()
+  const { hasStudio, hasOrg } = useMyPlan()
   const [mobileOpen, setMobileOpen] = useState(false)
   const navRef = useRef<HTMLDivElement>(null)
 
@@ -120,8 +119,6 @@ export default function StudioLayoutClient({
       ?.scrollIntoView({ block: "center" })
   }, [pathname, isAuthor])
 
-  const hasStudio = hasStudioAccess(plan)
-  const hasOrg = plan === "org"
 
   const getProfileFn = getMyProfile
   const profileQuery = useQuery({

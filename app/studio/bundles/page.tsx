@@ -54,7 +54,6 @@ import {
   X,
 } from "lucide-react"
 import { useMyPlan } from "@/hooks/use-my-plan"
-import { hasStudioAccess } from "@/lib/plan"
 import Link from "next/link"
 import { errorText } from "@/lib/user-error"
 
@@ -79,8 +78,7 @@ export default function BundlesPage() {
   const [mounted, setMounted] = useState(false)
   useEffect(() => queueMicrotask(() => setMounted(true)), [])
 
-  const { plan, loading: planLoading } = useMyPlan()
-  const hasStudio = hasStudioAccess(plan)
+  const { hasStudio, loading: planLoading } = useMyPlan()
 
   // null = closed; a Draft = new bundle; a BundleItem = editing that bundle
   const [editing, setEditing] = useState<BundleItem | Draft | null>(null)
