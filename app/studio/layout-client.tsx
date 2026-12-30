@@ -44,6 +44,7 @@ import {
   Lock,
 } from "lucide-react"
 import { ArrowLeft } from "lucide-react"
+import { ShieldAlert } from "lucide-react"
 import { SETTINGS_SECTIONS, useSettingsSection, type SettingsSectionId } from "@/lib/settings-sections"
 import {
   Sheet,
@@ -106,7 +107,7 @@ export default function StudioLayoutClient({
   const inSettings = pathname.startsWith("/studio/settings")
   const settingsSection = useSettingsSection()
   const router = useRouter()
-  const { isAuthor } = useMyRole(initialRole)
+  const { isAuthor, role } = useMyRole(initialRole)
   const { hasStudio, hasOrg } = useMyPlan()
   const [mobileOpen, setMobileOpen] = useState(false)
   const navRef = useRef<HTMLDivElement>(null)
@@ -246,6 +247,9 @@ export default function StudioLayoutClient({
         ],
       },
     ]
+
+  if (role === "admin")
+    groups.push({ title: "Admin", links: [{ href: "/admin/users", label: "Users and moderation", icon: ShieldAlert }] })
 
   const renderSidebarContent = () => (
     <div className="flex h-full scrollbar-thumb-sidebar-accent scrollbar-track-sidebar flex-col bg-sidebar text-sidebar-foreground">

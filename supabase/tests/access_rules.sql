@@ -123,6 +123,32 @@ INSERT INTO result SELECT 'no owner is outside their organization', NOT EXISTS (
   SELECT 1 FROM public.organizations o WHERE NOT EXISTS (
     SELECT 1 FROM public.org_members m WHERE m.org_id = o.id AND m.user_id = o.owner_id));
 
+-- Admin user management: only a real admin, never another admin, always on the record.
+CREATE FUNCTION pg_temp.fails(q text, why text) RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN EXECUTE q; RETURN false; EXCEPTION WHEN OTHERS THEN RETURN SQLERRM = why; END $$;
+CREATE TEMP TABLE people AS SELECT
+  (SELECT u.id FROM auth.users u JOIN public.profiles p ON p.id = u.id WHERE u.id NOT IN (SELECT user_id FROM public.user_roles WHERE role::text = 'admin') ORDER BY u.created_at LIMIT 1) AS target,
+  (SELECT r.user_id FROM public.user_roles r JOIN auth.users u ON u.id = r.user_id WHERE r.role::text = 'admin' ORDER BY u.created_at LIMIT 1) AS boss;
+GRANT SELECT ON people TO authenticated;
+SET LOCAL ROLE authenticated;
+INSERT INTO result SELECT 'user: cannot list people', pg_temp.refused('SELECT email FROM public.admin_find_users()');
+INSERT INTO result SELECT 'user: cannot ban', pg_temp.refused(format('SELECT public.admin_set_user_access(%L, %L, ''ban'', NULL, ''x'')', boss, target)) FROM people;
+RESET ROLE;
+INSERT INTO result SELECT 'ban: caller must be an admin', pg_temp.fails(format('SELECT public.admin_set_user_access(%L, %L, ''ban'', NULL, ''x'')', target, target), 'not_admin') FROM people;
+INSERT INTO result SELECT 'ban: admins are protected', pg_temp.fails(format('SELECT public.admin_set_user_access(%L, %L, ''ban'', NULL, ''x'')', boss, boss), 'target_is_admin') FROM people;
+INSERT INTO result SELECT 'ban: needs a reason', pg_temp.fails(format('SELECT public.admin_set_user_access(%L, %L, ''ban'', NULL, '' '')', boss, target), 'reason_required') FROM people;
+INSERT INTO auth.sessions (id, user_id, created_at, updated_at) SELECT gen_random_uuid(), target, now(), now() FROM people;
+SELECT public.admin_set_user_access(boss, target, 'ban', NULL, 'spam') FROM people \g /dev/null
+INSERT INTO result SELECT 'ban: signed out, blocked and recorded',
+  NOT EXISTS (SELECT 1 FROM auth.sessions WHERE user_id = target)
+  AND EXISTS (SELECT 1 FROM auth.users WHERE id = target AND banned_until > now() + interval '50 years' AND banned_until <> 'infinity')
+  AND private.is_restricted(target)
+  AND EXISTS (SELECT 1 FROM public.moderation_actions WHERE target_user_id = target AND moderator_id = boss AND action = 'banned' AND reason = 'spam') FROM people;
+INSERT INTO result SELECT 'search: finds the banned person', EXISTS (SELECT 1 FROM public.admin_find_users('', 'limited') f WHERE f.id = target AND f.banned) FROM people;
+SELECT public.admin_set_user_access(boss, target, 'restore') FROM people \g /dev/null
+INSERT INTO result SELECT 'restore: ban and restriction both gone',
+  NOT private.is_restricted(target) AND (SELECT banned_until IS NULL FROM auth.users WHERE id = target) FROM people;
+
 SELECT CASE WHEN ok THEN 'pass ' ELSE 'FAIL ' END || name FROM result ORDER BY ok, name;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM result WHERE ok IS NOT TRUE) THEN RAISE EXCEPTION 'access rules: % open', (SELECT count(*) FROM result WHERE ok IS NOT TRUE); END IF;

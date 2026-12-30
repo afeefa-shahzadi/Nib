@@ -196,7 +196,7 @@ export function DmcaQueue({
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {eligible
                         ? "Eligible to restore now"
-                        : `Eligible to restore ${new Date(c.restore_eligible_at).toLocaleDateString()}`}
+                        : `Eligible to restore ${new Date(c.restore_eligible_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}`}
                     </p>
                   </div>
                   <Button

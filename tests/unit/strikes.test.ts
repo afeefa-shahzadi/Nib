@@ -154,11 +154,10 @@ test("resolveAppeal: lift clears the restriction and resets strikes", async () =
   currentFake = adminFake(["admin"], { user_id: "u1" })
   const r = await moderation.resolveAppeal({ data: { id: "ap1", decision: "lift" } })
   assert.deepEqual(r, { success: true })
-  const upd = currentFake.calls.find(
-    (c) => c.table === "profiles" && c.op === "update"
-  ) as any
-  assert.equal(upd.vals.restricted_until, null)
-  assert.equal(upd.vals.strikes, 0)
+  // The database function clears the restriction, strikes and any ban together (supabase/tests/access_rules.sql).
+  const call = currentFake.calls.find((c) => c.op === "rpc") as any
+  assert.equal(call.args.p_action, "restore")
+  assert.equal(call.args.p_user, "u1")
 })
 
 test("resolveAppeal: deny leaves the restriction (no profile update)", async () => {

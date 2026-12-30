@@ -5,6 +5,7 @@ import { signEmailToken, verifyEmailToken } from "@/lib/email-tokens"
 import { sendEmail } from "@/lib/email"
 import { escapeHtml, nibButton } from "@/lib/email-layout"
 import { MAX_CHILDREN_PER_PARENT } from "@/lib/consent-methods"
+import { assertNotRestricted } from "@/lib/restrictions"
 import { UserError } from "@/lib/user-error"
 
 const RESEND_GAP_MS = 10 * 60_000
@@ -21,6 +22,7 @@ export async function consentStatus(userId: string): Promise<"not_required" | "p
 // Call at the top of any action that publishes or posts publicly.
 export async function assertCanPost(userId: string) {
   if ((await consentStatus(userId)) === "pending") throw new UserError(CONSENT_PENDING_MESSAGE)
+  await assertNotRestricted(await createAdminClient(), userId, "publish")
 }
 
 // Emails the parent a one-click approval link. Throttled so it can't be used to spam.

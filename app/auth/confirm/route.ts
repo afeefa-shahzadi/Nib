@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     const login = new URL("/login", url)
-    login.searchParams.set("error", "link")
+    login.searchParams.set("error", "code" in error && error.code === "user_banned" ? "banned" : "link")
     return NextResponse.redirect(login)
   }
   // A confirmed under-18 account: now that the email is real, ask the parent.
