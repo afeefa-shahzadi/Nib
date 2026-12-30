@@ -3221,6 +3221,7 @@ export type Database = {
           payload: Json | null
           piece_id: string
           session: string | null
+          viewer_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -3235,6 +3236,7 @@ export type Database = {
           payload?: Json | null
           piece_id: string
           session?: string | null
+          viewer_id?: string | null
         }
         Update: {
           content_object_id?: string
@@ -3248,6 +3250,7 @@ export type Database = {
           payload?: Json | null
           piece_id?: string
           session?: string | null
+          viewer_id?: string | null
         }
         Relationships: [
           {

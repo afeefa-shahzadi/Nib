@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react"
 import { recordTelemetry } from "@/actions/telemetry"
-import { supabase } from "@/lib/supabase/client"
+import { isFullRead, readPercent } from "@/lib/read-progress"
 
 /** Stable session id for grouping a reader's events on this device. */
 function getSessionId(): string {
@@ -31,6 +31,8 @@ interface UseReaderTelemetryOpts {
  *  - one `view` per session-per-piece-per-mount
  *  - `mode_switch` whenever `mode` changes
  *  - `read_depth` at 25/50/75/100% scroll milestones, each fired once.
+ *  - `full_read` once the end was reached and enough time has passed, in either order.
+ * The server works out who the reader is from their session.
  */
 export function useReaderTelemetry({
   pieceId,
@@ -41,21 +43,9 @@ export function useReaderTelemetry({
   const sessionRef = useRef<string>(
     typeof window === "undefined" ? "ssr" : getSessionId()
   )
-  const viewerIdRef = useRef<string | null>(null)
   const sentDepthRef = useRef<Set<number>>(new Set())
   const lastModeRef = useRef<string | null>(null)
   const sentViewRef = useRef(false)
-
-  // resolve viewer id once
-  useEffect(() => {
-    let active = true
-    supabase.auth.getSession().then(({ data }) => {
-      if (active) viewerIdRef.current = data.session?.user?.id ?? null
-    })
-    return () => {
-      active = false
-    }
-  }, [])
 
   type TMode = "skim" | "standard" | "expert" | "teach" | "debate"
   const asMode = useCallback((m: string | null | undefined): TMode | null => {
@@ -81,7 +71,6 @@ export function useReaderTelemetry({
             mode: asMode(extra.mode),
             depth: extra.depth ?? null,
             session: sessionRef.current,
-            viewer_id: viewerIdRef.current,
             payload: extra.timeSpentSeconds !== undefined ? { timeSpentSeconds: extra.timeSpentSeconds } : null,
           },
         }).catch(() => {
@@ -113,58 +102,53 @@ export function useReaderTelemetry({
     }
   }, [mode, fire])
 
-  const mountTimeRef = useRef<number>(0)
-
   // read depth — reset milestones per mode (different content layout)
   useEffect(() => {
     sentDepthRef.current = new Set()
-    mountTimeRef.current = Date.now() // reset time on mode switch
   }, [mode, pieceId])
 
   useEffect(() => {
     let activeTimeMs = 0
     let lastTick = Date.now()
-    
+    let fullReadSent = false
+
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
         activeTimeMs += (Date.now() - lastTick)
       }
       lastTick = Date.now()
+      check() // someone who reached the end early is still reading
     }, 1000)
 
-    const onScroll = () => {
+    const check = () => {
       const el = articleRef.current
       if (!el) return
-      const rect = el.getBoundingClientRect()
-      const total = el.scrollHeight - window.innerHeight
-      const scrolled = Math.max(0, -rect.top)
-      const pct =
-        total > 0 ? Math.min(100, Math.round((scrolled / total) * 100)) : 0
-      
+      const pct = readPercent({
+        height: el.scrollHeight,
+        top: el.getBoundingClientRect().top,
+        viewport: window.innerHeight,
+      })
       const timeSpentSeconds = Math.round(activeTimeMs / 1000)
 
       for (const milestone of [25, 50, 75, 100]) {
         if (pct >= milestone && !sentDepthRef.current.has(milestone)) {
           sentDepthRef.current.add(milestone)
           fire("read_depth", { depth: milestone, mode, timeSpentSeconds } as Record<string, unknown>)
-          
-          if (milestone === 100) {
-            // Estimate based on text content if passed, or default approx reading speed of 200WPM.
-            // 200 WPM = ~3 words per sec. We'll use a conservative 2 words/sec.
-            const wordCount = el.innerText.split(/\s+/).length
-            const estimatedTimeSeconds = Math.max(10, Math.round(wordCount / 3.3)) // 200 WPM
-            
-            if (timeSpentSeconds >= estimatedTimeSeconds * 0.8) {
-              fire("full_read", { mode, timeSpentSeconds })
-            }
-          }
         }
       }
+      if (
+        !fullReadSent &&
+        sentDepthRef.current.has(100) &&
+        isFullRead({ words: el.innerText.split(/\s+/).length, seconds: timeSpentSeconds })
+      ) {
+        fullReadSent = true
+        fire("full_read", { mode, timeSpentSeconds })
+      }
     }
-    onScroll()
-    window.addEventListener("scroll", onScroll, { passive: true })
+    check()
+    window.addEventListener("scroll", check, { passive: true })
     return () => {
-      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("scroll", check)
       clearInterval(interval)
     }
   }, [articleRef, pieceId, fire, mode])

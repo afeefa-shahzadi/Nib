@@ -14,7 +14,6 @@ export async function recordTelemetry(args: { data?: any } = {}) {
   }: {
     data: {
       piece_id: string
-      viewer_id?: string | null
       event: string
       mode?: string | null
       depth?: number | null
@@ -32,7 +31,18 @@ export async function recordTelemetry(args: { data?: any } = {}) {
     if (!piece) return { ok: false }
     // Authors reading their own piece don't count as readers (analytics, leaderboard).
     if (authUserId && piece.author_id === authUserId) return { ok: true, skipped: true }
+    // Re-reading a piece must not push the lifetime total up again.
+    const { count: readBefore } =
+      data.event === "full_read" && authUserId
+        ? await supabaseAdmin
+            .from("telemetry_events")
+            .select("id", { count: "exact", head: true })
+            .eq("viewer_id", authUserId)
+            .eq("piece_id", data.piece_id)
+            .eq("event", "full_read")
+        : { count: 0 }
     const { error } = await supabaseAdmin.from("telemetry_events").insert({
+      viewer_id: authUserId, // always the session's reader, never the request's
       piece_id: data.piece_id,
       content_object_id: data.piece_id, // Satisfy old NOT NULL constraint
       event: data.event,
@@ -43,20 +53,16 @@ export async function recordTelemetry(args: { data?: any } = {}) {
       payload: (data.payload ?? {}) as never,
     })
     if (error) {
-      if (error.code !== "PGRST204") {
-        console.error("[telemetry]", error)
-      }
+      console.error("[telemetry]", error)
       return { ok: false }
     }
-    // Award the read quest only to the authenticated caller — never trust a
-    // client-supplied viewer_id (it would inflate arbitrary users' progress).
-    if (data.event === "view" && authUserId && data.viewer_id === authUserId) {
+    if (data.event === "view" && authUserId) {
       const { checkReadThreshold } = await import("@/lib/quests.server")
       await checkReadThreshold(authUserId)
     }
     // A genuine full read bumps the lifetime pieces_read counter (feeds the
-    // "Avid Reader" ladder). Only the authenticated reader's own event counts.
-    if (data.event === "full_read" && authUserId && data.viewer_id === authUserId) {
+    // "Avid Reader" ladder), once per piece.
+    if (data.event === "full_read" && authUserId && !readBefore) {
       const { bumpUserStat } = await import("@/lib/quests.server")
       await bumpUserStat(authUserId, "pieces_read")
     }
@@ -65,7 +71,6 @@ export async function recordTelemetry(args: { data?: any } = {}) {
   return await __handler({
     data: args?.data as {
       piece_id: string
-      viewer_id?: string | null
       event: string
       mode?: string | null
       depth?: number | null

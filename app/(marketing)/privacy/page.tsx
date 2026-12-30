@@ -13,7 +13,7 @@ export default function Page() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="October 30, 2026"
+      updated="December 30, 2026"
       intro="We collect as little as we can, explain what we keep, and give you real control over it."
       sections={SECTIONS}
     />
