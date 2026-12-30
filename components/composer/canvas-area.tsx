@@ -7,6 +7,7 @@ import { ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { CitationContext } from "./citation-context"
 import { LinkPreview } from "./extensions/inline-citation-node"
 import { BlockCard } from "./block-card"
+import type { FocusPoint } from "./rich-block-editor"
 import { BlockView, type Block as RBlock } from "@/components/block-renderer"
 import { MODES, type BlockDraft, type ReadingMode, type BlockKind } from "./types"
 
@@ -25,6 +26,8 @@ interface CanvasAreaProps {
   blocks: BlockDraft[]
   activeUid: string | null
   setActiveUid: (uid: string | null) => void
+  focusAt: { uid: string; at: FocusPoint } | null
+  setFocusAt: (f: { uid: string; at: FocusPoint } | null) => void
   presences?: Record<
     string,
     {
@@ -72,6 +75,8 @@ export function CanvasArea({
   blocks,
   activeUid,
   setActiveUid,
+  focusAt,
+  setFocusAt,
   presences = {},
   generateVariant,
   acceptDiff,
@@ -336,7 +341,15 @@ export function CanvasArea({
                     onGenerateVariant={(mode) => generateVariant(b.uid, mode)}
                     onAcceptDiff={acceptDiff}
                     onDiscardDiff={discardDiff}
-                    onFocus={() => setActiveUid(b.uid)}
+                    focusPoint={focusAt?.uid === b.uid ? focusAt.at : null}
+                    onFocus={() => {
+                      setActiveUid(b.uid)
+                      setFocusAt(null)
+                    }}
+                    onEdit={(at) => {
+                      setActiveUid(b.uid)
+                      setFocusAt({ uid: b.uid, at })
+                    }}
                     onUpdate={(patch) => updateBlock(b.uid, patch)}
                     onUpdateContent={(patch) =>
                       updateBlockContent(b.uid, patch)

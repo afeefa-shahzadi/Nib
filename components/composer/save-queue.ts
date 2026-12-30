@@ -1,3 +1,12 @@
+export const AUTOSAVE_MS = 3000
+/** Someone who never pauses still gets saved this often. */
+export const AUTOSAVE_MAX_MS = 10_000
+
+/** How long to wait before saving, given when the oldest unsaved edit was made. */
+export function autosaveDelay(dirtySince: number, now: number): number {
+  return Math.min(AUTOSAVE_MS, Math.max(0, dirtySince + AUTOSAVE_MAX_MS - now))
+}
+
 // Serializes block autosaves and fences them around a version restore.
 // A save queued before the restore holds the pre-restore blocks; posting it
 // after the restore would prune every restored row. beginRestore() waits for

@@ -13,8 +13,8 @@ import {
   EyeOff,
   MoreHorizontal,
 } from "lucide-react"
-import { useState, memo, useEffect, useMemo } from "react"
-import { RichBlockEditor } from "./rich-block-editor"
+import { useState, memo, useEffect, useMemo, useRef } from "react"
+import { RichBlockEditor, type FocusPoint } from "./rich-block-editor"
 import { ImageBlockEditor } from "./image-block-editor"
 import { CodeBlockEditor } from "./code-block-editor"
 import { sanitize } from "@/components/block-renderer"
@@ -74,6 +74,10 @@ interface Props {
   onAcceptDiff?: () => void
   onDiscardDiff?: () => void
   onFocus: () => void
+  /** Where the cursor should go when the block opens; null = leave focus alone. */
+  focusPoint?: FocusPoint | null
+  /** Open the text for editing with the cursor there. */
+  onEdit: (at: FocusPoint) => void
   onUpdate: (patch: Partial<BlockDraft>) => void
   onUpdateContent: (patch: Partial<BlockDraft["content"]>) => void
   onAddBelow: () => void
@@ -156,6 +160,8 @@ export const BlockCard = memo(function BlockCard({
   onAcceptDiff,
   onDiscardDiff,
   onFocus,
+  focusPoint = null,
+  onEdit,
   onUpdate,
   onUpdateContent,
   onAddBelow,
@@ -194,6 +200,15 @@ export const BlockCard = memo(function BlockCard({
       setLocalMode(focusMode.mode)
     }
   }, [focusMode])
+
+  // A block just added or converted: text kinds focus their own editor, the
+  // rest get their first field.
+  const bodyRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!focusPoint || RICH_KINDS.has(block.kind)) return
+    const find = (sel: string) => bodyRef.current?.querySelector<HTMLElement>(sel)
+    ;(find("input:not([type=file]), textarea") ?? find("button"))?.focus()
+  }, [focusPoint, block.kind])
 
   const switchMode = (dir: -1 | 1) => {
     const idx = MODES.indexOf(localMode)
@@ -551,7 +566,7 @@ export const BlockCard = memo(function BlockCard({
       </div>
 
       {/* Body */}
-      <div className="px-3 pt-1 pb-3">
+      <div ref={bodyRef} className="px-3 pt-1 pb-3">
         {isLocalPreview ? (
           <div className="pointer-events-none rounded border border-border p-3 opacity-90">
             <BlockView block={encodeBlock(block) as Parameters<typeof BlockView>[0]["block"]} />
@@ -779,6 +794,7 @@ export const BlockCard = memo(function BlockCard({
                 }}
                 placeholder={isVariantMode ? `Write manual '${localMode}' variant...` : meta.label + "…"}
                 onFocus={onFocus}
+                focusPoint={focusPoint}
                 onSlashTrigger={onSlashTrigger}
                 onSlashClose={onSlashClose}
                 ydoc={ydoc}
@@ -788,11 +804,22 @@ export const BlockCard = memo(function BlockCard({
               />
             ) : (
               <div 
-                className="prose prose-sm dark:prose-invert max-w-none text-foreground min-h-[1.75rem] cursor-text focus:outline-none"
+                className="prose prose-sm dark:prose-invert max-w-none text-foreground min-h-[1.75rem] cursor-text rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                role="textbox"
+                tabIndex={0}
+                aria-label={`${meta.label}. Press Enter to edit`}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.target !== e.currentTarget) return
+                  e.preventDefault()
+                  onEdit("end")
+                }}
                 dangerouslySetInnerHTML={{ 
                   __html: sanitize(activeContent.html || (activeContent.text ? `<p>${activeContent.text}</p>` : "")) || `<p class="text-muted-foreground">${isVariantMode ? `Empty ${localMode} variant…` : meta.label + "…"}</p>`
                 }}
-                onClick={onFocus}
+                onClick={(e) => {
+                  e.stopPropagation() // the card's own click opens it without the cursor
+                  onEdit({ left: e.clientX, top: e.clientY })
+                }}
               />
             )}
           </div>
@@ -814,6 +841,7 @@ export const BlockCard = memo(function BlockCard({
     prev.heatmapEnabled === next.heatmapEnabled &&
     prev.diffMode === next.diffMode &&
     prev.focusMode === next.focusMode &&
+    prev.focusPoint === next.focusPoint &&
     prev.citationPickerOpen === next.citationPickerOpen
   )
 })
