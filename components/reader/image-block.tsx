@@ -6,6 +6,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { Block, getStr } from "../block-renderer"
 import { MediaLightbox } from "./media-lightbox"
+import { canOptimize } from "@/lib/image-host"
 
 export function ImageBlock({ block }: { block: Block }) {
   const src = getStr(block.content, "imageUrl")
@@ -26,7 +27,7 @@ export function ImageBlock({ block }: { block: Block }) {
           title="Click to expand"
         >
           <Image
-            src={src}
+            src={src} unoptimized={!canOptimize(src)}
             alt={altText}
             width={800}
             height={640}
@@ -63,7 +64,7 @@ export function ImageBlock({ block }: { block: Block }) {
       </figure>
       <MediaLightbox open={open} onClose={() => setOpen(false)}>
         <Image
-          src={src}
+          src={src} unoptimized={!canOptimize(src)}
           alt={altText}
           width={1600}
           height={1200}

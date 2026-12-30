@@ -7,6 +7,7 @@ import { HomeReaderPane } from "@/components/home-reader-pane"
 import { FEATURE_BLOCKS, FAQ, STEPS, MODE_LINES } from "@/lib/content/landing/data"
 import { createAdminClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
+import { canOptimize } from "@/lib/image-host"
 
 // Static page, refreshed every 5 minutes: one DB read serves every visitor.
 export const revalidate = 300
@@ -111,7 +112,7 @@ export default async function Landing() {
                     {c.cover_image_url && (
                       <div className="relative mb-4 aspect-[3/2] overflow-hidden rounded-xl bg-muted">
                         <Image
-                          src={c.cover_image_url}
+                          src={c.cover_image_url} unoptimized={!canOptimize(c.cover_image_url)}
                           alt=""
                           fill
                           sizes="(min-width: 1024px) 400px, (min-width: 768px) 33vw, 100vw"

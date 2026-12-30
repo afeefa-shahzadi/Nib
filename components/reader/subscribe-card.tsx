@@ -15,7 +15,7 @@ interface SubscribeCardProps {
 export function SubscribeCard({ authorId, authorName, compact }: SubscribeCardProps) {
   const [email, setEmail] = useState("")
   const [loading, setLoading] = useState(false)
-  const [subscribed, setSubscribed] = useState(false)
+  const [subscribed, setSubscribed] = useState<"" | "yes" | "pending">("")
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -24,12 +24,12 @@ export function SubscribeCard({ authorId, authorName, compact }: SubscribeCardPr
       return
     }
     setLoading(true)
-    const { ok, message, error } = await subscribeToAuthor({ author_id: authorId, email })
+    const { ok, pending, message, error } = await subscribeToAuthor({ author_id: authorId, email })
     setLoading(false)
     
     if (ok) {
       toast.success(message)
-      setSubscribed(true)
+      setSubscribed(pending ? "pending" : "yes")
     } else {
       toast.error(error)
     }
@@ -38,7 +38,9 @@ export function SubscribeCard({ authorId, authorName, compact }: SubscribeCardPr
   if (subscribed && compact) {
     return (
       <p className="text-sm text-muted-foreground" role="status">
-        Subscribed. New pieces by {authorName} will arrive by email.
+        {subscribed === "pending"
+          ? `Almost there. Open the link we sent to ${email.trim()} to start getting new pieces by ${authorName}.`
+          : `Subscribed. New pieces by ${authorName} will arrive by email.`}
       </p>
     )
   }
@@ -69,12 +71,14 @@ export function SubscribeCard({ authorId, authorName, compact }: SubscribeCardPr
 
   if (subscribed) {
     return (
-      <div className="my-8 py-8 border-y border-border text-center">
+      <div className="my-8 py-8 border-y border-border text-center" role="status">
         <h3 className="text-xl font-serif text-foreground mb-2">
-          Thank you for subscribing!
+          {subscribed === "pending" ? "Check your email" : "Thank you for subscribing!"}
         </h3>
         <p className="text-sm text-muted-foreground">
-          You&apos;ll receive {authorName}&apos;s stories in your inbox.
+          {subscribed === "pending"
+            ? `Open the link we sent to ${email.trim()} to start getting ${authorName}'s stories.`
+            : `You'll receive ${authorName}'s stories in your inbox.`}
         </p>
       </div>
     )

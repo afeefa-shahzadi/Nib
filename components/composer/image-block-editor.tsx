@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase/client"
 import { errorText } from "@/lib/user-error"
+import { canOptimize } from "@/lib/image-host"
 
 interface Props {
   imageUrl?: string
@@ -85,7 +86,7 @@ export function ImageBlockEditor({
         <div className="group relative">
           {}
           <Image
-            src={imageUrl}
+            src={imageUrl} unoptimized={!canOptimize(imageUrl)}
             alt={alt ?? ""}
             width={800}
             height={420}

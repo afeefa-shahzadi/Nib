@@ -5,6 +5,7 @@ import Image from "next/image"
 import { Megaphone, ExternalLink, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { getActiveSponsorships } from "@/actions/monetization"
+import { canOptimize } from "@/lib/image-host"
 
 type SponsorData = {
   sponsor_name: string
@@ -49,7 +50,7 @@ export function SponsoredBanner({
           {s.sponsor_logo_url ? (
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background shadow-sm sm:size-12">
               <Image
-                src={s.sponsor_logo_url}
+                src={s.sponsor_logo_url} unoptimized={!canOptimize(s.sponsor_logo_url)}
                 alt={s.sponsor_name}
                 width={24}
                 height={24}
@@ -108,7 +109,7 @@ export function SponsoredBanner({
           {activeSponsor.sponsor_logo_url ? (
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background shadow-sm sm:size-12">
               <Image
-                src={activeSponsor.sponsor_logo_url}
+                src={activeSponsor.sponsor_logo_url} unoptimized={!canOptimize(activeSponsor.sponsor_logo_url)}
                 alt={activeSponsor.sponsor_name}
                 width={24}
                 height={24}
@@ -181,7 +182,7 @@ export function SponsoredBanner({
                 <div className="flex items-center gap-3">
                   {s.sponsor_logo_url ? (
                     <Image
-                      src={s.sponsor_logo_url}
+                      src={s.sponsor_logo_url} unoptimized={!canOptimize(s.sponsor_logo_url)}
                       alt={s.sponsor_name}
                       width={16}
                       height={16}

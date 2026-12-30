@@ -1,10 +1,19 @@
 "use server"
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { checkRateLimit } from "@/lib/rate-limit.server"
 import { signEmailToken } from "@/lib/email-tokens"
 import { sendEmail } from "@/lib/email"
 import { escapeHtml, nibButton } from "@/lib/email-layout"
 
-export async function subscribeToAuthor(args: { author_id: string; email: string }) {
+type SubscribeResult = {
+  ok: boolean
+  /** Nothing is sent until they open the link in the confirmation email. */
+  pending?: boolean
+  message?: string
+  error?: string
+}
+
+export async function subscribeToAuthor(args: { author_id: string; email: string }): Promise<SubscribeResult> {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
 
@@ -28,10 +37,22 @@ export async function subscribeToAuthor(args: { author_id: string; email: string
     confirmed_at: selfConfirmed ? new Date().toISOString() : null,
   })
 
-  if (error) {
-    if (error.code === "23505") {
-      return { ok: true, message: "You're already subscribed." }
+  const pending = { ok: true, pending: true, message: "Check your email to confirm your subscription." }
+  if (error?.code === "23505") {
+    const existing = () =>
+      svc.from("author_subscribers").select("confirmed_at").eq("author_id", args.author_id).eq("subscriber_email", email).maybeSingle()
+    if ((await existing()).data?.confirmed_at) return { ok: true, message: "You're already subscribed." }
+    if (selfConfirmed) {
+      await svc
+        .from("author_subscribers")
+        .update({ confirmed_at: new Date().toISOString(), subscriber_id: user!.id })
+        .eq("author_id", args.author_id)
+        .eq("subscriber_email", email)
+      return { ok: true, message: "Subscribed." }
     }
+    // Never confirmed: send the link again, but don't let anyone flood that inbox.
+    if (!(await checkRateLimit("subscribe-confirm", email, 3, 3600)).ok) return pending
+  } else if (error) {
     console.error("[subscribeToAuthor] Error:", error)
     return { ok: false, error: "Failed to subscribe. Please try again." }
   }
@@ -51,7 +72,7 @@ export async function subscribeToAuthor(args: { author_id: string; email: string
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
     const token = signEmailToken("confirm", email, args.author_id)
     const confirmUrl = `${appUrl}/api/newsletter/confirm?e=${encodeURIComponent(email)}&a=${args.author_id}&t=${token}`
-    await sendEmail(
+    const mail = await sendEmail(
       email,
       `Confirm your subscription to ${name}`,
       `<h1>Confirm your subscription</h1><p>Tap below to confirm you'd like new pieces from <strong>${escapeHtml(name)}</strong> by email.</p>` +
@@ -60,11 +81,12 @@ export async function subscribeToAuthor(args: { author_id: string; email: string
       undefined,
       { eyebrow: "One more step" }
     )
+    if (mail.ok) return pending
   } catch (e) {
     console.error("[subscribeToAuthor] confirm email failed:", e)
   }
 
-  return { ok: true, message: "Check your email to confirm your subscription." }
+  return { ok: false, error: "We couldn't send the confirmation email. Please try again in a few minutes." }
 }
 
 export async function markNewsletterModalSeen() {

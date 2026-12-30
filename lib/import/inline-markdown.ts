@@ -16,11 +16,3 @@ export function inlineMarkdownToHtml(text: string): string | null {
     .replace(/\n/g, "<br>")
   return html === esc(text).replace(/\n/g, "<br>") ? null : html
 }
-
-export function stripInlineMarkdown(text: string): string {
-  return text
-    .replace(/\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*/g, "$1$2")
-    .replace(/(^|[^\w*])\*(?!\s)(.+?)\*(?!\w)/g, "$1$2")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1")
-}

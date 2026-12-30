@@ -55,6 +55,7 @@ import {
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { canOptimize } from "@/lib/image-host"
 
 // Settings swaps the studio links for its own sections, with a way back (like Vercel).
 function SettingsNav({ section, onPick }: { section: SettingsSectionId; onPick: () => void }) {
@@ -345,7 +346,7 @@ export default function StudioLayoutClient({
             <div className="relative size-9 shrink-0 overflow-hidden rounded-full border border-sidebar-border bg-muted">
               {profile.avatar_url ? (
                 <Image
-                  src={profile.avatar_url}
+                  src={profile.avatar_url} unoptimized={!canOptimize(profile.avatar_url)}
                   alt=""
                   width={36}
                   height={36}

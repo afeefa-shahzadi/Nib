@@ -116,7 +116,6 @@ export function HighlightBubble({
         onClick={() => {
           if (activeRect) onHighlight?.(text, activeRect)
           setPos(null)
-          toast.success("Highlighted")
         }}
         className="inline-flex h-11 items-center gap-1.5 rounded px-2.5 text-sm hover:bg-accent max-sm:w-11 max-sm:justify-center"
         title="Highlight"
