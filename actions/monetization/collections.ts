@@ -323,10 +323,9 @@ export async function getCollection(args: { data?: any } = {}) {
       throw new UserError("Not found")
     const { data: items } = await supabaseAdmin
       .from("collection_items")
-      // collection_items has no `position` column — ordering by it made the
-      // query fail and every collection render empty. Insertion order it is.
       .select("content_object_id, created_at")
       .eq("collection_id", data.id)
+      .order("position", { nullsFirst: false }) // unset: added since the last reorder
       .order("created_at")
     const ids = (items ?? []).map(
       (i: { content_object_id: string }) => i.content_object_id
@@ -451,6 +450,22 @@ export async function updateCollection(args: { data?: any } = {}) {
   if (error) {
     console.error("[server]", error)
     throw new UserError("Request failed. Please try again.")
+  }
+  return { ok: true }
+}
+
+// CURATOR: put the pieces in this order.
+export async function reorderCollection(collectionId: string, pieceIds: string[]) {
+  const db = await ownCuratedCollection(collectionId)
+  const { data } = await (await createClient()).auth.getUser()
+  const { error } = await db.rpc("reorder_collection", {
+    p_user: data?.user?.id,
+    p_collection: collectionId,
+    p_pieces: pieceIds.slice(0, 1000),
+  })
+  if (error) {
+    console.error("[server]", error)
+    throw new UserError("Couldn't save the new order. Try again.")
   }
   return { ok: true }
 }

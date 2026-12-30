@@ -149,6 +149,28 @@ SELECT public.admin_set_user_access(boss, target, 'restore') FROM people \g /dev
 INSERT INTO result SELECT 'restore: ban and restriction both gone',
   NOT private.is_restricted(target) AND (SELECT banned_until IS NULL FROM auth.users WHERE id = target) FROM people;
 
+-- Piece addresses: only the author, never one that is taken or still redirects, and old links are kept.
+CREATE TEMP TABLE two AS SELECT a.id AS mine, a.author_id AS me, a.slug AS was,
+  (SELECT b.id FROM public.content_objects b WHERE b.id <> a.id LIMIT 1) AS other
+  FROM public.content_objects a WHERE a.published_at IS NOT NULL AND a.moderation_hold IS NULL AND a.status = 'published' LIMIT 1;
+GRANT SELECT ON two TO authenticated;
+SET LOCAL ROLE authenticated;
+INSERT INTO result SELECT 'user: cannot call the address function', pg_temp.refused(format('SELECT public.set_piece_slug(%L, %L, ''qa-new-address'')', me, mine)) FROM two;
+INSERT INTO result SELECT 'user: cannot call the reorder function', pg_temp.refused(format('SELECT public.reorder_collection(%L, %L, ''{}'')', me, mine)) FROM two;
+INSERT INTO result SELECT 'user: cannot read old addresses', pg_temp.refused('SELECT slug FROM public.piece_old_slugs');
+RESET ROLE;
+INSERT INTO result SELECT 'address: only the author', pg_temp.fails(format('SELECT public.set_piece_slug(%L, %L, ''qa-new-address'')', gen_random_uuid(), mine), 'not_found') FROM two;
+INSERT INTO result SELECT 'address: plain characters only', pg_temp.fails(format('SELECT public.set_piece_slug(%L, %L, ''../Admin'')', me, mine), 'bad_slug') FROM two;
+INSERT INTO result SELECT 'address: not one in use', pg_temp.fails(format('SELECT public.set_piece_slug(%L, %L, %L)', me, mine, (SELECT slug FROM public.content_objects WHERE id = other AND slug ~ '^[a-z0-9-]{3,80}$')), 'taken') FROM two;
+SELECT public.set_piece_slug(me, mine, 'qa-new-address') FROM two \g /dev/null
+INSERT INTO result SELECT 'address: changed, old link kept',
+  EXISTS (SELECT 1 FROM public.content_objects WHERE id = mine AND slug = 'qa-new-address' AND slug_custom)
+  AND EXISTS (SELECT 1 FROM public.piece_old_slugs WHERE slug = was AND piece_id = mine) FROM two;
+UPDATE public.content_objects SET moderation_hold = NULL WHERE id = (SELECT other FROM two);
+INSERT INTO result SELECT 'address: not one that still redirects', pg_temp.fails(format('SELECT public.set_piece_slug(%L, %L, %L)', (SELECT author_id FROM public.content_objects WHERE id = other), other, was), 'taken') FROM two;
+SELECT public.set_piece_slug(me, mine, was) FROM two \g /dev/null
+INSERT INTO result SELECT 'address: can be taken back', NOT EXISTS (SELECT 1 FROM public.piece_old_slugs WHERE slug = was) FROM two;
+
 SELECT CASE WHEN ok THEN 'pass ' ELSE 'FAIL ' END || name FROM result ORDER BY ok, name;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM result WHERE ok IS NOT TRUE) THEN RAISE EXCEPTION 'access rules: % open', (SELECT count(*) FROM result WHERE ok IS NOT TRUE); END IF;

@@ -1465,6 +1465,9 @@ export function MyceliumComposer({ pieceId }: Props) {
       <MetaDialog
         pieceId={pieceId}
         published={status === "published"}
+        slug={slug}
+        authorHandle={currentUser?.handle ?? "you"}
+        onAddressSaved={() => void q.refetch()}
         open={showMeta}
         onOpenChange={setShowMeta}
         summary={summary}

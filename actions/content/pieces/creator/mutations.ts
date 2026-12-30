@@ -247,7 +247,7 @@ export async function updatePiece(args: { data?: any } = {}) {
       const { data: currentPiece } = await context.supabase
         .from("content_objects")
         .select(
-          "status, visibility, title, summary, slug, published_at, author:profiles!content_objects_author_id_profiles_id_fk(display_name, handle)"
+          "status, visibility, title, summary, slug, slug_custom, published_at, author:profiles!content_objects_author_id_profiles_id_fk(display_name, handle)"
         )
         .eq("id", data.id)
         .single()
@@ -262,7 +262,7 @@ export async function updatePiece(args: { data?: any } = {}) {
           patch.visibility = "public"
         }
         const title = data.title ?? currentPiece.title
-        const slug = currentPiece.published_at ? currentPiece.slug : publishSlug(currentPiece.slug, title)
+        const slug = currentPiece.slug_custom || currentPiece.published_at ? currentPiece.slug : publishSlug(currentPiece.slug, title)
         patch.slug = slug
         pieceDetails = { title, summary: data.summary ?? currentPiece.summary, slug }
         authorDetails = (

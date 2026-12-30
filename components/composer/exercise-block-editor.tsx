@@ -214,6 +214,17 @@ export function ExerciseBlockEditor({ block, onUpdateContent }: Props) {
           />
         </div>
       )}
+
+      {type !== "poll" && (
+        <Textarea
+          value={block.content.explanation ?? ""}
+          onChange={(e) => onUpdateContent({ explanation: e.target.value })}
+          rows={2}
+          aria-label="Explanation"
+          placeholder="Why is that the answer? Shown after checking (optional)"
+          className="text-sm"
+        />
+      )}
     </div>
   )
 }

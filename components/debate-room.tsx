@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react"
 import { DEBATE_BLOCK_EVENT } from "@/lib/debate-block"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
 import { supabase } from "@/lib/supabase/client"
 import {
   getRoomContext,
@@ -30,6 +29,9 @@ import { sanitize } from "@/components/block-renderer"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Reply } from "lucide-react"
+import { ReportButton } from "@/components/report-button"
+import { askToSignIn } from "@/components/sign-in-prompt"
+import { useAuth } from "@/hooks/use-auth"
 import { errorText } from "@/lib/user-error"
 
 // Radix Select items can't use "", so the whole-piece choice gets a sentinel.
@@ -64,6 +66,7 @@ interface Props {
 }
 
 export function DebateRoom({ roomId, title, prompt, authed }: Props) {
+  const { user } = useAuth()
   const [msgs, setMsgs] = useState<DebateMessage[]>([])
   const [load, setLoad] = useState<"loading" | "ready" | "failed">("loading")
   const [attempt, setAttempt] = useState(0)
@@ -86,7 +89,6 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
   const endRef = useRef<HTMLDivElement | null>(null)
   const lastCount = useRef(0)
   const editorRef = useRef<CommentEditorRef>(null)
-  const pathname = usePathname()
 
   useEffect(() => {
     let active = true
@@ -360,6 +362,7 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
                     className="prose prose-sm dark:prose-invert prose-p:my-1 mt-1 max-w-none text-foreground/90"
                     dangerouslySetInnerHTML={{ __html: sanitize(m.body) }}
                   />
+                  <div className="flex flex-wrap items-center gap-x-1">
                   {authed && m.author?.handle && (
                     <Button
                       variant="ghost"
@@ -376,6 +379,15 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
                       <Reply className="size-4" aria-hidden /> Reply
                     </Button>
                   )}
+                  {m.user_id !== "optimistic" && m.user_id !== user?.id && (
+                    <ReportButton
+                      authed={authed}
+                      targetType="debate_message"
+                      targetId={m.id}
+                      className="min-h-11 px-3 text-sm sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                    />
+                  )}
+                  </div>
                 </div>
               </li>
             )
@@ -450,15 +462,9 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
           </div>
         </div>
       ) : (
-        <p className="mt-6 text-sm text-muted-foreground">
-          <Link
-            href={`/login?redirect=${pathname || "/"}`}
-            className="text-primary hover:underline"
-          >
-            Sign in
-          </Link>{" "}
-          to join the debate.
-        </p>
+        <Button variant="outline" className="mt-6 min-h-11" onClick={() => askToSignIn("join the debate")}>
+          Sign in to join the debate
+        </Button>
       )}
     </section>
   )

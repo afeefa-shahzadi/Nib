@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { movedPiecePath } from "@/lib/old-slug.server"
 import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { createClient } from "@supabase/supabase-js"
@@ -96,6 +97,14 @@ export async function proxy(request: NextRequest) {
   // Any row with the slug counts (drafts, DMCA-archived) - the page decides
   // what to show; only a slug that never existed is a 404 here.
   const missing = request.method === "GET" ? await missingPublicPath(pathname) : false
+  if (typeof missing === "string") {
+    // A renamed piece: 307, not permanent, since its author can take the old address back.
+    const to = request.nextUrl.clone()
+    to.pathname = missing
+    const res = NextResponse.redirect(to)
+    supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c))
+    return res
+  }
   if (missing) {
     const nf = request.nextUrl.clone()
     nf.pathname = "/_not-found-rewrite"
@@ -151,7 +160,8 @@ export function publicPathTarget(pathname: string): { handle: string; slug?: str
   return { handle: decodeURIComponent(handle), slug: slug && decodeURIComponent(slug) }
 }
 
-async function missingPublicPath(pathname: string): Promise<boolean> {
+// true: nothing there. A string: where that piece lives now.
+async function missingPublicPath(pathname: string): Promise<boolean | string> {
   const target = publicPathTarget(pathname)
   if (!target) return false
   try {
@@ -162,7 +172,8 @@ async function missingPublicPath(pathname: string): Promise<boolean> {
       ? admin.from("content_objects").select("id", { count: "exact", head: true }).eq("slug", target.slug)
       : admin.from("profiles").select("id", { count: "exact", head: true }).eq("handle", target.handle)
     const { count, error } = await q
-    return !error && count === 0
+    if (error || count !== 0) return false
+    return (target.slug && (await movedPiecePath(admin, target.slug))) || true
   } catch {
     return false // on any failure let the page render as before
   }

@@ -1,4 +1,5 @@
 import { SkipLink } from "@/components/skip-link"
+import { SignInPrompt } from "@/components/sign-in-prompt"
 import { OfflineNotice } from "@/components/offline-notice"
 import type { Metadata } from "next"
 import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google"
@@ -65,6 +66,7 @@ export default function RootLayout({
         <Providers>{children}</Providers>
         <Toaster richColors closeButton />
         <OfflineNotice />
+        <SignInPrompt />
       </body>
     </html>
   )

@@ -39,7 +39,7 @@ export async function readerActivity(db: SupabaseClient, userId: string) {
   ])
   const items = await fetchAllFor<{ collection_id: string; created_at: string; piece: Piece | null }>(
     collections.map((c) => c.id as string),
-    (ids, from, to) => db.from("collection_items").select(`collection_id, created_at, ${PIECE}`).in("collection_id", ids).order("created_at").order("id").range(from, to)
+    (ids, from, to) => db.from("collection_items").select(`collection_id, created_at, ${PIECE}`).in("collection_id", ids).order("position", { nullsFirst: false }).order("created_at").order("id").range(from, to)
   )
   return {
     comments,

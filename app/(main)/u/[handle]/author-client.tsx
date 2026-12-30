@@ -21,6 +21,8 @@ import { toast } from "sonner"
 import { cn, formatCompactNumber } from "@/lib/utils"
 import { flairClass } from "@/lib/flair"
 import { linkLabel } from "@/lib/profile-links"
+import { ReportButton } from "@/components/report-button"
+import { askToSignIn } from "@/components/sign-in-prompt"
 import { LinkIcon } from "@/components/brand/link-icon"
 
 
@@ -214,6 +216,16 @@ export default function AuthorClient({
               RSS
             </a>
           </li>
+          {user?.id !== author.id && (
+            <li>
+              <ReportButton
+                authed={!!user}
+                targetType="profile"
+                targetId={author.id}
+                className="-my-1 min-h-11 gap-2 px-0 py-1 text-sm hover:bg-transparent"
+              />
+            </li>
+          )}
         </ul>
 
         <div className="mt-6 flex gap-2">
@@ -224,7 +236,7 @@ export default function AuthorClient({
             className="flex-1"
           />
           {canSubscribe && (
-            <Button className="flex-1" onClick={() => (user ? setSubscribeOpen(true) : router.push("/login"))}>
+            <Button className="flex-1" onClick={() => (user ? setSubscribeOpen(true) : askToSignIn("become a member"))}>
               <Crown className="size-4" aria-hidden />
               Become a member
             </Button>

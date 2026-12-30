@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Flag } from "lucide-react"
 import {
@@ -24,14 +23,15 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { reportContent } from "@/actions/reports"
+import { askToSignIn } from "@/components/sign-in-prompt"
 import { errorText } from "@/lib/user-error"
 
 type Props = {
-  pieceId: string
+  pieceId?: string | null
   authed: boolean
   className?: string
   /** Report something other than the piece itself (e.g. a comment). pieceId stays the containing piece. */
-  targetType?: "comment" | "profile"
+  targetType?: "comment" | "profile" | "debate_message"
   targetId?: string
   /** Controlled: the caller renders its own trigger (e.g. a menu item) and no button is rendered here. */
   open?: boolean
@@ -42,8 +42,7 @@ const BTN =
   "text-xs px-1.5 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/60 inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 
 export function ReportButton({ pieceId, authed, className, targetType, targetId, open, onOpenChange }: Props) {
-  const noun = targetType === "comment" ? "response" : targetType === "profile" ? "profile" : "piece"
-  const router = useRouter()
+  const noun = targetType === "comment" ? "response" : targetType === "profile" ? "profile" : targetType === "debate_message" ? "message" : "piece"
   const [ownOpen, setOwnOpen] = useState(false)
   const [reportType, setReportType] = useState("")
   const [reportReason, setReportReason] = useState("")
@@ -57,16 +56,8 @@ export function ReportButton({ pieceId, authed, className, targetType, targetId,
   }
   const [reporting, setReporting] = useState(false)
 
-  const requireAuth = () => {
-    if (!authed) {
-      router.push("/login")
-      return false
-    }
-    return true
-  }
-
   const openReport = () => {
-    if (!requireAuth()) return
+    if (!authed) return askToSignIn(`report this ${noun}`)
     setReportOpen(true)
   }
 
@@ -80,7 +71,7 @@ export function ReportButton({ pieceId, authed, className, targetType, targetId,
     setReporting(true)
     try {
       const res = await reportContent(
-        pieceId,
+        pieceId ?? null,
         finalReason.trim(),
         targetType && targetId ? { type: targetType, id: targetId } : undefined
       )

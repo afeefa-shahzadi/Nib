@@ -24,6 +24,7 @@ import { MessageSquarePlus, Trash2, ArrowUp } from "lucide-react"
 import { toast } from "sonner"
 import { BlockNote } from "@/lib/types/content"
 import { errorText } from "@/lib/user-error"
+import { askToSignIn } from "@/components/sign-in-prompt"
 
 export function BlockAnnotations({
   contentObjectId,
@@ -69,7 +70,7 @@ export function BlockAnnotations({
 
   const toggleVote = async (id: string) => {
     if (!authed) {
-      toast.info("Sign in to upvote")
+      askToSignIn("upvote")
       return
     }
     const has = myVotes.has(id)

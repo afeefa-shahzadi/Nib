@@ -14,7 +14,7 @@ test("a long title never leaves a double dash, and a title with no Latin letters
   assert.equal(publishSlug("untitled-piece-eq407", "मेरी कहानी"), "piece-eq407")
 })
 
-test("both ways of publishing set the address, only when the piece was never live", () => {
+test("both ways of publishing set the address, only when the piece was never live and has no address its author chose", () => {
   for (const f of ["actions/content/pieces/creator/mutations.ts", "app/api/cron/publish/route.ts"])
-    assert.match(readFileSync(f, "utf8"), /published_at \? \w+\.slug : publishSlug\(/, f)
+    assert.match(readFileSync(f, "utf8"), /slug_custom || \w+\.published_at \? \w+\.slug : publishSlug\(/, f)
 })

@@ -8,7 +8,7 @@ export default async function OrgIntranetPage({ params }: { params: Promise<{ sl
   
   const supabaseAdmin = await createAdminClient()
   const { data: { user } } = await (await createClient()).auth.getUser()
-  if (!user) redirect("/login")
+  if (!user) redirect(`/login?redirect=${encodeURIComponent(`/org/${slug}`)}`)
   
   // Find the org by slug
   const { data: org } = await supabaseAdmin

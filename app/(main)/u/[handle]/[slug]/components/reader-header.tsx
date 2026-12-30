@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Sparkles } from "lucide-react"
+import { Lock, MessagesSquare, Sparkles } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FollowButton } from "@/components/follow-button"
 import { PieceData, AuthorData } from "@/lib/types/content"
@@ -11,6 +11,7 @@ interface ReaderHeaderProps {
   minutes: number
   mode: ReadingMode
   isAuthor?: boolean
+  debates?: number
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
@@ -24,6 +25,7 @@ export function ReaderHeader({
   minutes,
   mode,
   isAuthor,
+  debates = 0,
 }: ReaderHeaderProps) {
   const topic = piece.tags?.[0]
   return (
@@ -50,6 +52,22 @@ export function ReaderHeader({
             <span>
               Updated <time dateTime={piece.updated_at!}>{day(piece.updated_at!)}</time>
             </span>
+          </>
+        )}
+        {piece.visibility === "members_only" && (
+          <>
+            <span aria-hidden>·</span>
+            <span className="inline-flex items-center gap-1">
+              <Lock className="size-3.5" aria-hidden /> Members only
+            </span>
+          </>
+        )}
+        {debates > 0 && (
+          <>
+            <span aria-hidden>·</span>
+            <a href="#live-debates" className="inline-flex min-h-11 items-center gap-1 text-primary hover:underline">
+              <MessagesSquare className="size-3.5" aria-hidden /> {debates === 1 ? "Live debate" : `${debates} live debates`}
+            </a>
           </>
         )}
         {piece.is_ai_generated && (

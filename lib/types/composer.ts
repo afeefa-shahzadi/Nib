@@ -127,6 +127,7 @@ export interface BlockDraft {
     prompt?: string
     answer?: string
     hint?: string
+    explanation?: string
     options?: {
       id?: string
       text: string
@@ -283,6 +284,7 @@ export function decodeBlock(row: {
       prompt: typeof c.prompt === "string" ? c.prompt : undefined,
       answer: typeof c.answer === "string" ? c.answer : undefined,
       hint: typeof c.hint === "string" ? c.hint : undefined,
+      explanation: typeof c.explanation === "string" ? c.explanation : undefined,
       options: Array.isArray(c.options) ? (c.options as BlockDraft["content"]["options"]) : undefined,
       audioUrl: typeof c.audioUrl === "string" ? c.audioUrl : undefined,
       transcript: typeof c.transcript === "string" ? c.transcript : undefined,
