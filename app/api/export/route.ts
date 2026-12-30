@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { fetchAll, fetchAllFor } from "@/lib/export/fetch-all"
+import { readerActivity } from "@/lib/export/activity"
 import JSZip from "jszip"
 import { blocksToMarkdown } from "@/lib/export/markdown"
 
@@ -37,25 +38,27 @@ export async function GET() {
       supabase.from("content_objects").select("*").eq("author_id", profileId).order("id").range(from, to)
     )
     const objectIds = contentObjects.map((o) => o.id as string)
-    const [blocks, branches] = await Promise.all([
+    const [blocks, branches, activity] = await Promise.all([
       fetchAllFor<any>(objectIds, (ids, from, to) =>
         supabase.from("blocks").select("*").in("content_object_id", ids).order("content_object_id").order("order").order("id").range(from, to)
       ),
       fetchAllFor<any>(objectIds, (ids, from, to) =>
         supabase.from("branches").select("*").in("parent_object_id", ids).order("id").range(from, to)
       ),
+      readerActivity(admin, profileId),
     ])
 
     const zip = new JSZip()
 
     // Build Export Object JSON
     const exportData = {
-      version: "1.0",
+      version: "1.1",
       exported_at: new Date().toISOString(),
       profile,
       content_objects: contentObjects,
       blocks,
       branches,
+      ...activity,
     }
 
     zip.file("data.json", JSON.stringify(exportData, null, 2))

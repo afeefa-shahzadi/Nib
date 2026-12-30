@@ -18,17 +18,24 @@ test("reads past the 1,000-row cap, and fails rather than return part", async ()
 let user: { id: string } | null = { id: "u1" }
 let allowed = true
 let broken = ""
+const PIECE = (status: string, visibility: string) => ({ id: "p", title: "Title", slug: "s", status, visibility, author: { handle: "nib" } })
+const asked: string[] = []
 const rows: Record<string, any[]> = {
   profiles: [{ id: "u1", handle: "wren", plan: "free", byok_api_key: "SECRET" }],
   content_objects: [{ id: "a", title: "One", slug: "same" }, { id: "b", title: "Two", slug: "same" }],
   blocks: [{ content_object_id: "a", type: "paragraph", content: { text: "hello" } }],
   branches: [],
+  piece_responses: [{ id: "c1", body: "nice", piece: PIECE("published", "public") }],
+  debate_messages: [{ id: "d1", body: "no", stance: "against", room: { piece: PIECE("published", "public") } }],
+  reader_highlights: [{ id: "h1", text: "moss", notes: [{ user_id: "u1", note: "mine" }, { user_id: "other", note: "THEIRS" }], piece: PIECE("published", "private") }],
+  saves: [{ id: "s1", piece: PIECE("draft", "public") }],
+  piece_claps: [{ id: "k1", count: 3, piece: PIECE("published", "members_only") }],
 }
 const client = {
   auth: { getUser: async () => ({ data: { user } }) },
   from: (name: string) => {
     const result = () => (broken === name ? { data: null, error: new Error("down") } : { data: rows[name], error: null })
-    const q: any = { select: () => q, eq: () => q, in: () => q, order: () => q, range: () => q, single: async () => ({ ...result(), data: result().data?.[0] ?? null }), then: (r: any, x: any) => Promise.resolve(result()).then(r, x) }
+    const q: any = { select: () => q, eq: (c: string, v: string) => (asked.push(`${name}.${c}=${v}`), q), in: () => q, order: () => q, range: () => q, single: async () => ({ ...result(), data: result().data?.[0] ?? null }), then: (r: any, x: any) => Promise.resolve(result()).then(r, x) }
     return q
   },
 }
@@ -44,6 +51,17 @@ test("a free account gets all of its data, without the stored API key", async ()
   const json = await zip.file("data.json")!.async("string")
   assert.equal(JSON.parse(json).content_objects.length, 2)
   assert.ok(!json.includes("SECRET"))
+
+  // Reading activity: their own only, and no title of a piece that's no longer public.
+  const d = JSON.parse(json)
+  for (const t of ["piece_responses", "debate_messages", "reader_highlights", "saves", "piece_claps"])
+    assert.ok(asked.includes(`${t}.user_id=u1`), t)
+  assert.ok(d.comments[0].piece.url.endsWith("/u/nib/s"))
+  assert.equal(d.debate_replies[0].piece.title, "Title")
+  assert.equal(d.claps[0].piece.title, "Title")
+  assert.deepEqual(d.highlights[0].piece, { id: "p" })
+  assert.deepEqual(d.saves[0].piece, { id: "p" })
+  assert.deepEqual(d.highlights[0].notes.map((n: any) => n.note), ["mine"])
   // Two pieces with one slug must not overwrite each other.
   assert.equal(Object.keys(zip.files).filter((f) => f.endsWith(".md")).length, 2)
 })
