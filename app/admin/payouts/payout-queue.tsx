@@ -11,14 +11,12 @@ import {
   disbursePayout,
   type PendingPayout,
 } from "@/actions/admin/payouts"
-import { payoutNetPaise, tdsOnPayoutPaise } from "@/lib/tax"
+import { formatPaiseExact } from "@/lib/tax"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { formatRelativeTime } from "@/lib/utils"
 import { errorText } from "@/lib/user-error"
 
-function rs(p: number | null) {
-  return `₹${((p ?? 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
-}
+const rs = (p: number | null) => formatPaiseExact(p ?? 0)
 
 export function PayoutQueue({
   payouts,
@@ -66,8 +64,8 @@ export function PayoutQueue({
       {payouts.map((p) => {
         const busy = pending && busyId === p.id
         const gross = p.amount_paise ?? 0
-        const tds = tdsOnPayoutPaise(gross)
-        const net = payoutNetPaise(gross)
+        const tds = p.tds_paise
+        const net = p.net_paise
         return (
           <div key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">

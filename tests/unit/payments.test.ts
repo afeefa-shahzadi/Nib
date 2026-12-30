@@ -471,3 +471,42 @@ test("createRazorpaySubscription rejects a second active membership with the sam
   await assert.rejects(orders.createRazorpaySubscription({ data: { tierId: "t1" } }), /already a member/)
   assert.equal(currentFake.calls.filter((c) => c.table === "payment_subscriptions").length, 0)
 })
+
+// Razorpay plans can't change price, so a plan made at the old price must not be reused.
+async function subscribeWithPlanAt(planAmount: number) {
+  currentFake = tierFake("a1") // tier now costs 9_900 and points at plan_1
+  const sent: { path: string; body: any }[] = []
+  const realFetch = globalThis.fetch
+  const keys = { id: process.env.RAZORPAY_KEY_ID, secret: process.env.RAZORPAY_KEY_SECRET }
+  process.env.RAZORPAY_KEY_ID = "rzp_test_x"
+  process.env.RAZORPAY_KEY_SECRET = "x"
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+    const path = String(url).replace(/^.*\/v1/, "")
+    if (init?.method === "POST") sent.push({ path, body: JSON.parse(String(init.body)) })
+    const reply = path === "/plans/plan_1" ? { id: "plan_1", item: { amount: planAmount } } : { id: path === "/plans" ? "plan_2" : "sub_1" }
+    return new Response(JSON.stringify(reply), { status: 200 })
+  }) as typeof fetch
+  try {
+    await orders.createRazorpaySubscription({ data: { tierId: "t1" } })
+  } finally {
+    globalThis.fetch = realFetch
+    for (const [k, v] of [["RAZORPAY_KEY_ID", keys.id], ["RAZORPAY_KEY_SECRET", keys.secret]] as const)
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+  }
+  return sent
+}
+
+test("a changed membership price gets a new plan at the new price", async () => {
+  const sent = await subscribeWithPlanAt(4_900)
+  assert.equal(sent.find((r) => r.path === "/plans")?.body.item.amount, 9_900)
+  assert.equal(sent.find((r) => r.path === "/subscriptions")?.body.plan_id, "plan_2")
+  const saved = currentFake.calls.find((c) => c.table === "membership_tiers" && c.op === "update") as any
+  assert.equal(saved.vals.razorpay_plan_id, "plan_2")
+})
+
+test("an unchanged membership price reuses its plan", async () => {
+  const sent = await subscribeWithPlanAt(9_900)
+  assert.deepEqual(sent.map((r) => r.path), ["/subscriptions"])
+  assert.equal(sent[0].body.plan_id, "plan_1")
+})

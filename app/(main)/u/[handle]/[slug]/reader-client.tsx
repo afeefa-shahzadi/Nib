@@ -654,7 +654,8 @@ export function ReaderClient({
             </SheetContent>
           </Sheet>
 
-          <div className="mt-8 relative">
+          {/* When locked, leave room for the card, or on a short piece it covers what follows. */}
+          <div className={`mt-8 relative ${!hasAccess && bodyBlocks.some((b: any) => b.monetization_eligible) ? "min-h-96" : ""}`}>
             {/* "Explain simply" is Teach's beginner step; pieces without Teach show it in Standard. */}
             {mode === (modes.includes("teach") ? "teach" : "standard") && <ExplainSimply authed={authed} blocks={listenBlocks} articleRef={articleRef} />}
             {launchFree && bodyBlocks.some((b: any) => b.monetization_eligible) && (

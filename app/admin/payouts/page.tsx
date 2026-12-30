@@ -2,12 +2,11 @@ import { redirect } from "next/navigation"
 import { Banknote } from "lucide-react"
 import { getMyRole } from "@/actions/content/profile"
 import { listPendingPayouts, getTaxSummary } from "@/actions/admin/payouts"
+import { formatPaiseExact } from "@/lib/tax"
 import { razorpayxConfigured } from "@/lib/razorpayx/client"
 import { PayoutQueue } from "./payout-queue"
 
-function rs(p: number) {
-  return `₹${(p / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
-}
+const rs = formatPaiseExact
 
 export default async function PayoutsPage() {
   const { primary } = await getMyRole()

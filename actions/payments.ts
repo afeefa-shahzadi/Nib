@@ -259,7 +259,7 @@ export async function verifyRazorpayPayment(args: { data?: any } = {}) {
 }
 
 // ============== Subscriptions: ensure plan, create subscription ==============
-async function ensureTierPlan(tierId: string) {
+async function paidTier(tierId: string) {
   const supabaseAdmin = await createAdminClient()
   const { data: tier, error } = await supabaseAdmin
     .from("membership_tiers")
@@ -269,7 +269,17 @@ async function ensureTierPlan(tierId: string) {
   if (error || !tier) throw new UserError("Tier not found")
   if (tier.price_cents <= 0)
     throw new UserError("Tier is free; no subscription needed")
-  if (tier.razorpay_plan_id) return tier
+  return tier
+}
+
+async function ensureTierPlan(tier: Awaited<ReturnType<typeof paidTier>>) {
+  const supabaseAdmin = await createAdminClient()
+  if (tier.razorpay_plan_id) {
+    // A Razorpay plan's price is fixed when it's made, so ask Razorpay what this one charges. If the
+    // author has changed the price since, make a new plan; current members stay on the old one.
+    const current = (await rzFetch(`/plans/${tier.razorpay_plan_id}`)) as { item?: { amount?: number } }
+    if (current.item?.amount === tier.price_cents) return tier
+  }
 
   const plan = (await rzFetch("/plans", {
     method: "POST",
@@ -313,7 +323,7 @@ export async function createRazorpaySubscription(
     context: ActionContext
   }) => {
     if (!context.userId) throw new UserError("Sign in to continue.")
-    const tier = await ensureTierPlan(data.tierId)
+    const tier = await paidTier(data.tierId)
     if (tier.author_id === context.userId)
       throw new UserError("You can't subscribe to your own plan.")
     const { data: active } = await supabaseAdmin
@@ -324,11 +334,12 @@ export async function createRazorpaySubscription(
       .eq("status", "active")
       .limit(1)
     if (active?.length) throw new UserError("You're already a member of this author.")
+    const { razorpay_plan_id: planId } = await ensureTierPlan(tier)
 
     const sub = (await rzFetch("/subscriptions", {
       method: "POST",
       body: JSON.stringify({
-        plan_id: tier.razorpay_plan_id,
+        plan_id: planId,
         total_count: 12,
         customer_notify: 1,
         notes: {
@@ -346,7 +357,7 @@ export async function createRazorpaySubscription(
       author_id: tier.author_id,
       tier_id: tier.id,
       razorpay_subscription_id: sub.id,
-      razorpay_plan_id: tier.razorpay_plan_id!,
+      razorpay_plan_id: planId!,
       status: "created",
     })
     if (error) {
@@ -358,41 +369,6 @@ export async function createRazorpaySubscription(
   }
   return await __handler({
     data: args?.data as { tierId: string },
-    context,
-  })
-}
-
-// ============== My access: list purchases + active subs ==============
-export async function getMyAccess() {
-  const supabaseAdmin = await createAdminClient()
-  const { data: _auth } = await (await createClient()).auth.getUser()
-  const context: ActionContext = {
-    user: _auth?.user,
-    userId: _auth?.user?.id,
-    supabase: supabaseAdmin,
-  }
-
-  const __handler = async ({ context }: { context: ActionContext }) => {
-    const [purchases, subs] = await Promise.all([
-      supabaseAdmin
-        .from("purchases")
-        .select(
-          "id, kind, bundle_id, content_object_id, author_id, amount_paise, status, created_at"
-        )
-        .eq("user_id", context.userId!)
-        .eq("status", "paid"),
-      supabaseAdmin
-        .from("payment_subscriptions")
-        .select("id, tier_id, author_id, status, current_period_end")
-        .eq("user_id", context.userId!)
-        .in("status", ["active", "authenticated"]),
-    ])
-    return {
-      purchases: purchases.data ?? [],
-      subscriptions: subs.data ?? [],
-    }
-  }
-  return await __handler({
     context,
   })
 }
