@@ -52,7 +52,7 @@ export async function GET() {
 
     // Build Export Object JSON
     const exportData = {
-      version: "1.1",
+      version: "1.2",
       exported_at: new Date().toISOString(),
       profile,
       content_objects: contentObjects,

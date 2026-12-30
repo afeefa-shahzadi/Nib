@@ -30,6 +30,14 @@ const rows: Record<string, any[]> = {
   reader_highlights: [{ id: "h1", text: "moss", notes: [{ user_id: "u1", note: "mine" }, { user_id: "other", note: "THEIRS" }], piece: PIECE("published", "private") }],
   saves: [{ id: "s1", piece: PIECE("draft", "public") }],
   piece_claps: [{ id: "k1", count: 3, piece: PIECE("published", "members_only") }],
+  follows: [{ created_at: "2026", person: { handle: "nib", display_name: "Nib" } }],
+  piece_response_votes: [{ vote_type: -1, comment: { id: "c9", piece: PIECE("published", "public") } }],
+  poll_votes: [
+    { choice: "Yes", block: { question: "Open?", piece: PIECE("published", "public") } },
+    { choice: "No", block: { question: "HIDDEN QUESTION", piece: PIECE("draft", "public") } },
+  ],
+  collections: [{ id: "l1", title: "List" }],
+  collection_items: [{ collection_id: "l1", created_at: "2026", piece: PIECE("published", "private") }],
 }
 const client = {
   auth: { getUser: async () => ({ data: { user } }) },
@@ -62,6 +70,14 @@ test("a free account gets all of its data, without the stored API key", async ()
   assert.deepEqual(d.highlights[0].piece, { id: "p" })
   assert.deepEqual(d.saves[0].piece, { id: "p" })
   assert.deepEqual(d.highlights[0].notes.map((n: any) => n.note), ["mine"])
+  for (const q of ["follows.follower_id=u1", "piece_response_votes.user_id=u1", "poll_votes.voter=u1", "collections.curator_id=u1"]) assert.ok(asked.includes(q), q)
+  assert.equal(d.following[0].person.handle, "nib")
+  assert.equal(d.comment_votes[0].vote, "down")
+  assert.equal(d.comment_votes[0].piece.title, "Title")
+  assert.equal(d.poll_answers[0].question, "Open?")
+  assert.equal(d.poll_answers[1].choice, "No")
+  assert.ok(!json.includes("HIDDEN QUESTION"))
+  assert.deepEqual(d.collections[0].pieces, [{ added_at: "2026", piece: { id: "p" } }])
   // Two pieces with one slug must not overwrite each other.
   assert.equal(Object.keys(zip.files).filter((f) => f.endsWith(".md")).length, 2)
 })
