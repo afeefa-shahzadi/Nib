@@ -56,3 +56,14 @@ test("an unknown provider failure does not leak the raw SDK message", async () =
   assert.doesNotMatch(error ?? "", /api\.mistral|JSON/)
   assert.match(error ?? "", /try again/i)
 })
+
+test("readers never see the site's own AI billing or key problems", async () => {
+  mock.method(console, "error", () => {})
+  for (const statusCode of [401, 402, 403]) {
+    thrown = Object.assign(new Error("Payment required"), { statusCode })
+    assert.deepEqual(await eli5(), { error: "AI isn't available right now. Please try again later." })
+  }
+  delete process.env.MISTRAL_API_KEY
+  assert.deepEqual(await eli5(), { error: "AI isn't available right now. Please try again later." })
+  process.env.MISTRAL_API_KEY = "test-key"
+})

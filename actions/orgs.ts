@@ -161,14 +161,7 @@ export async function createOrg(args: { data?: any } = {}) {
       .select("id, slug, name, plan, seats")
       .single()
 
-    if (!error && row) {
-      // automatically make them the owner
-      await serviceClient.from("org_members").insert({
-        org_id: row.id,
-        user_id: context.userId!,
-        role: "owner"
-      })
-    }
+    // The organizations_add_owner trigger makes them a member.
     if (error) {
       console.error("[server]", error)
       throw new Error("Request failed. Please try again.")
@@ -345,7 +338,19 @@ export async function bulkInviteMembers(args: { data?: any } = {}) {
   })
 }
 
-export async function acceptOrgInvite(args: { data?: any } = {}) {
+// Production hides the text of errors thrown here, and "full" or "sent to another
+// address" is exactly what an invited person needs to read, so return it.
+export async function acceptOrgInvite(
+  args: { data?: any } = {}
+): Promise<{ org_id: string; error?: undefined } | { org_id?: undefined; error: string }> {
+  try {
+    return { org_id: (await joinByInvite(args)).org_id as string }
+  } catch (e) {
+    return { error: (e as Error).message }
+  }
+}
+
+async function joinByInvite(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const context: ActionContext = {

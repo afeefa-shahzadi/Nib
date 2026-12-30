@@ -18,6 +18,8 @@ import { decryptSecret } from "@/lib/crypto"
 import { ollamaAvailable, OLLAMA_LOCAL_ONLY } from "@/lib/ai-providers"
 
 const DEFAULT_MODEL = "ministral-8b-latest"
+// Readers can't fix the site's own key or bill, so they never hear about it.
+const AI_UNAVAILABLE = "AI isn't available right now. Please try again later."
 
 // byok_api_key is sensitive and service-role-only under the profiles column
 // grants; reading it via the cookie client runs as `authenticated` and is
@@ -48,8 +50,10 @@ async function callAI(
   const modelName = options?.model || ""
   const key = options?.apiKey || process.env.MISTRAL_API_KEY
 
-  if (!key && provider !== "ollama")
-    throw new Error("AI is not configured. Add an API key.")
+  if (!key && provider !== "ollama") {
+    console.error("[server] AI is not configured: no platform key")
+    throw new Error(AI_UNAVAILABLE)
+  }
 
   // Per-request input ceiling: reject an oversized prompt before it ever hits
   // the model, so one giant paste can't run up a single huge bill.
@@ -120,9 +124,12 @@ async function callAI(
     if (status === 429) {
       throw new Error("AI rate limit hit. Try again in a minute.")
     }
-    if (status === 402) {
+    if (status === 401 || status === 402 || status === 403) {
+      console.error(`[server] AI provider refused the ${options?.apiKey ? "user's" : "platform"} key (${status})`)
       throw new Error(
-        "AI credits exhausted. Add credits in Settings → Workspace → Usage."
+        options?.apiKey
+          ? "Your AI provider refused the request. Check your API key and credit with them."
+          : AI_UNAVAILABLE
       )
     }
     console.error("[server] AI request failed", error)

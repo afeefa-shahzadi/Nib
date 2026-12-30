@@ -15,6 +15,8 @@ import { PasswordInput } from "@/components/auth/password-input"
 import { resendParentalConsent } from "@/actions/parental-consent"
 import { ageOn, MIN_AGE, needsParentalConsent } from "@/lib/age"
 import { toast } from "sonner"
+import { safeRedirect } from "@/lib/safe-redirect"
+import { isOrgInvite, withRedirect } from "@/lib/auth-landing"
 
 const COPY: Record<AccountRole, { title: string; intro: string; points: string[] }> = {
   reader: {
@@ -36,12 +38,14 @@ const latestDob = () => {
   return d
 }
 
+const newHandle = (base: string) => base.replace(/[^a-z0-9_]/gi, "").toLowerCase() + Math.floor(Math.random() * 10000)
+
 type Errors = Partial<Record<"dob" | "parent" | "agreed" | "form", string>>
 
 function SignupPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirect = searchParams?.get("redirect")
+  const redirect = safeRedirect(searchParams?.get("redirect") || "", undefined, "")
   const roleParam = searchParams?.get("role") as AccountRole | null
   const [role, setRole] = useState<AccountRole>(
     roleParam && roleParam in COPY ? roleParam : "creator"
@@ -59,7 +63,8 @@ function SignupPageContent() {
 
   const minor = needsParentalConsent(dob)
   // New accounts see the follow step once; /welcome then forwards to `next`.
-  const destination = `/welcome?next=${encodeURIComponent(redirect || (role === "reader" ? "/feed" : "/studio"))}`
+  const after = redirect || (role === "reader" ? "/feed" : "/studio")
+  const destination = `/welcome?next=${encodeURIComponent(after)}`
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
@@ -83,9 +88,9 @@ function SignupPageContent() {
 
     setLoading(true)
     const base = email.split("@")[0]
-    const handle = base.replace(/[^a-z0-9_]/gi, "").toLowerCase() + Math.floor(Math.random() * 10000)
+    const handle = newHandle(base)
     // date_of_birth and parent_email flow into the profile via the handle_new_user trigger.
-    const meta: Record<string, string> = { display_name: base, handle, role, date_of_birth: dob }
+    const meta: Record<string, string> = { display_name: base, handle, role, date_of_birth: dob, signup_next: after }
     if (minor) meta.parent_email = parentEmail.trim()
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -97,6 +102,7 @@ function SignupPageContent() {
     if (data.session) {
       // No email confirmation step: ask the parent now instead of on confirm.
       if (minor) await resendParentalConsent().catch(() => {})
+      await supabase.auth.updateUser({ data: { signup_next: null } }).catch(() => {}) // already on the way there
       toast.success("Account created. Welcome.")
     } else setSent(true)
   }
@@ -132,7 +138,7 @@ function SignupPageContent() {
   const signIn = (
     <>
       Already have an account?{" "}
-      <Link href="/login" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline hover:underline-offset-4">
+      <Link href={withRedirect("/login", redirect)} className="inline-flex min-h-11 items-center font-medium text-primary hover:underline hover:underline-offset-4">
         Sign in
       </Link>
     </>
@@ -156,7 +162,12 @@ function SignupPageContent() {
     )
 
   return (
-    <AuthShell title={copy.title} intro={copy.intro} points={copy.points} aside={signIn}>
+    <AuthShell
+      title={copy.title}
+      intro={isOrgInvite(redirect) ? "You're invited to an organization. Use the email address the invite is for." : copy.intro}
+      points={copy.points}
+      aside={signIn}
+    >
       <form onSubmit={onSubmit} className="space-y-5">
         <RolePicker value={role} onChange={(r) => { setRole(r); setPicked(true) }} label="I'm joining as" />
 

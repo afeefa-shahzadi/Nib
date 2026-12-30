@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useEffect, useRef, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,6 +11,7 @@ import { AuthShell, FieldError } from "@/components/auth/auth-shell"
 import { PasswordInput } from "@/components/auth/password-input"
 import { toast } from "sonner"
 import { safeRedirect } from "@/lib/safe-redirect"
+import { isOrgInvite, withRedirect } from "@/lib/auth-landing"
 
 export default function LoginPage() {
   return (
@@ -34,6 +35,15 @@ function LoginPageContent() {
   // Land where the account belongs: readers in the feed, authors and orgs in the studio.
   const destinationFor = (meta?: { role?: string }) => redirect || (meta?.role === "reader" ? "/feed" : "/studio")
 
+  const leaving = useRef(false)
+  const leave = (meta?: { role?: string; signup_next?: string }) => {
+    if (leaving.current) return
+    leaving.current = true
+    // First sign-in after confirming in another browser: finish the sign-up there.
+    if (meta?.signup_next) window.location.replace(`/auth/confirm${redirect ? `?next=${encodeURIComponent(redirect)}` : ""}`)
+    else router.replace(destinationFor(meta))
+  }
+
   const linkError = searchParams.get("error") === "link"
   useEffect(() => {
     if (linkError) toast.error("That sign-in link is invalid or has expired. Sign in below or request a new one.")
@@ -41,10 +51,10 @@ function LoginPageContent() {
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
-      if (s?.user) router.replace(destinationFor(s.user.user_metadata))
+      if (s?.user) leave(s.user.user_metadata)
     })
     supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) router.replace(destinationFor(user.user_metadata))
+      if (user) leave(user.user_metadata)
     })
     return () => data.subscription.unsubscribe()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -94,11 +104,15 @@ function LoginPageContent() {
   return (
     <AuthShell
       title="Welcome back"
-      intro="Sign in to read, write and pick up where you left off."
+      intro={
+        isOrgInvite(redirect)
+          ? "You're invited to an organization. Sign in with the email address the invite is for."
+          : "Sign in to read, write and pick up where you left off."
+      }
       aside={
         <>
           New to Nib?{" "}
-          <Link href="/signup" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline hover:underline-offset-4">
+          <Link href={withRedirect("/signup", redirect)} className="inline-flex min-h-11 items-center font-medium text-primary hover:underline hover:underline-offset-4">
             Create an account
           </Link>
         </>
