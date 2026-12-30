@@ -7,7 +7,6 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useMyPlan } from "@/hooks/use-my-plan"
-import { hasStudioAccess } from "@/lib/plan"
 import { getStudioStats } from "@/actions/content"
 import { getAuthorTelemetry } from "@/actions/telemetry"
 import { getAuthorCohorts } from "@/actions/cohorts"
@@ -105,8 +104,7 @@ export default function AnalyticsPage() {
   const [mounted, setMounted] = useState(false)
   useEffect(() => queueMicrotask(() => setMounted(true)), [])
 
-  const { plan, loading: planLoading } = useMyPlan()
-  const hasStudio = hasStudioAccess(plan)
+  const { hasStudio, loading: planLoading } = useMyPlan()
   const statsFn = getStudioStats
   const telFn = getAuthorTelemetry
 

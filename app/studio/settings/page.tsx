@@ -43,7 +43,6 @@ import { PasswordInput } from "@/components/auth/password-input"
 import { AvatarDialog } from "@/components/settings/avatar-dialog"
 import { LinksEditor } from "@/components/settings/links-editor"
 import { useMyPlan } from "@/hooks/use-my-plan"
-import { hasStudioAccess } from "@/lib/plan"
 import { AccessibilitySettings } from "@/components/accessibility-settings"
 import { cn } from "@/lib/utils"
 import { useSettingsSection } from "@/lib/settings-sections"
@@ -1007,8 +1006,7 @@ function MentionPolicyRow() {
 }
 
 function DataSection() {
-  const { plan } = useMyPlan()
-  const hasStudio = hasStudioAccess(plan)
+  const { hasStudio } = useMyPlan()
   const roleQ = useQuery({ queryKey: ["my-role"], queryFn: () => getMyRole() })
   const isCreator = roleQ.data?.primary === "creator" || roleQ.data?.primary === "admin"
   const studioTag = !hasStudio && (

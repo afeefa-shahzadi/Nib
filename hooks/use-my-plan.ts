@@ -8,11 +8,15 @@ export function useMyPlan() {
     queryFn: () => fn(),
     staleTime: 60_000,
   })
+  // Free until the server says otherwise, so nothing flashes as locked while loading.
+  const launchFree = q.data?.launchFree ?? true
+  const plan = q.data?.plan ?? "free"
   return {
-    plan: q.data?.plan ?? "free",
-    isStudio: q.data?.plan === "studio",
+    plan,
+    hasStudio: launchFree || plan === "studio" || plan === "org",
+    hasOrg: launchFree || plan === "org",
     subscription: q.data?.subscription ?? null,
-    launchFree: q.data?.launchFree ?? true,
+    launchFree,
     loading: q.isLoading,
     refetch: q.refetch,
   }
