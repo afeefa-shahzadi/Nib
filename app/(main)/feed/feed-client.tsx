@@ -15,6 +15,8 @@ import { PieceRow } from "@/components/piece-row"
 import { Piece } from "@/lib/types/content"
 import type { FeedSince, FeedSort } from "@/lib/feed-query"
 import { cn } from "@/lib/utils"
+import { toast } from "sonner"
+import { errorText } from "@/lib/user-error"
 
 type Discover = { pieces: Piece[]; trending: { tag: string; count: number }[]; hasMore?: boolean }
 
@@ -102,7 +104,7 @@ export function FeedClient({
   useEffect(() => {
     const el = sentinel.current
     if (!el || !hasMore || typeof IntersectionObserver === "undefined") return
-    const io = new IntersectionObserver((es) => es[0]?.isIntersecting && loadMoreRef.current(), { rootMargin: "400px" })
+    const io = new IntersectionObserver((es) => es[0]?.isIntersecting && loadMoreRef.current(), { rootMargin: "1200px" })
     io.observe(el)
     return () => io.disconnect()
   }, [hasMore, pieces.length])
@@ -116,6 +118,8 @@ export function FeedClient({
       setExtra([...extra, ...d.pieces.filter((p) => !seen.has(p.id))])
       setMore(d.hasMore ?? false)
       setPage(page + 1)
+    } catch (e) {
+      toast.error(errorText(e, "Couldn't load more pieces. Try again."))
     } finally {
       setLoadingMore(false)
     }
@@ -302,7 +306,8 @@ export function FeedClient({
                     ))}
                   </ul>
                   {hasMore && (
-                    <div ref={sentinel} className="mt-8 flex justify-center">
+                    // A screen of space keeps the footer out of view, so new rows don't shove it down.
+                    <div ref={sentinel} className="mt-8 flex min-h-screen items-start justify-center">
                       <Button variant="outline" className="min-h-11" onClick={loadMore} disabled={loadingMore}>
                         {loadingMore ? <><Spinner /> Loading more pieces…</> : `Load more · showing ${pieces.length}`}
                       </Button>

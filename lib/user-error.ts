@@ -22,6 +22,9 @@ export function errorText(e: unknown, fallback = "Something went wrong. Please t
   const digest = digestOf(e)
   // A digest without the prefix is a masked server error, so its message is no use to anyone.
   const text = isUserError(e) ? digest.slice(PREFIX.length) : digest ? "" : (e as Error | undefined)?.message
+  // What Chrome, Safari and Firefox say when the connection drops.
+  if (!digest && text && /^(Failed to fetch|Load failed|NetworkError\b.*|network error)\.?$/i.test(text))
+    return "Couldn't reach Nib. Check your connection and try again."
   if (text === "Unauthorized" || text === "Not authorized") return "You can't do that. You may need to sign in again."
   return text || fallback
 }

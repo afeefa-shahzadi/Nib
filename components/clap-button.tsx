@@ -1,7 +1,8 @@
 "use client"
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { Hand } from "lucide-react"
-import { getMyClaps, getPieceClapStats, setMyClaps } from "@/actions/claps"
+import { setMyClaps } from "@/actions/claps"
+import { readClaps } from "@/lib/reader-state"
 import { mergeClaps } from "@/lib/clap-merge"
 import { cn, formatCompactNumber } from "@/lib/utils"
 import { toast } from "sonner"
@@ -37,30 +38,27 @@ function useClapState({ pieceId, authed, guestTotal, onSignInRequired }: Provide
   const cleared = useRef(false)
   const loading = useRef<Promise<void> | null>(null)
   const load = useCallback(() => {
-    loading.current ??= Promise.all([
-      getPieceClapStats({ data: { piece_id: pieceId } }),
-      authed ? getMyClaps({ data: { piece_id: pieceId } }) : Promise.resolve({ count: 0 }),
-    ])
-      .then(([s, m]) => {
+    loading.current ??= readClaps(pieceId)
+      .then((s) => {
         if (loaded.current && mineRef.current !== saved.current) return // a save is on its way
         mineRef.current = mergeClaps({
-          server: m.count,
+          server: s.mine,
           shown: mineRef.current,
           saved: saved.current,
           cleared: cleared.current,
           max: MAX,
         })
-        saved.current = m.count
+        saved.current = s.mine
         cleared.current = false
         loaded.current = true
         setMine(mineRef.current)
-        setStats({ total: s.total, mineAtLoad: m.count })
+        setStats({ total: s.total, mineAtLoad: s.mine })
       })
       .finally(() => {
         loading.current = null
       })
     return loading.current
-  }, [pieceId, authed])
+  }, [pieceId])
 
   useEffect(() => {
     if (!authed && guestTotal !== undefined) return

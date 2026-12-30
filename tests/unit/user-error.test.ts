@@ -37,6 +37,12 @@ test("browser errors keep their own text, and bare permission words become a sen
   assert.match(errorText(new UserError("Not authorized")), /sign in again/)
 })
 
+test("a dropped connection reads as one, whatever the browser calls it", () => {
+  for (const m of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."])
+    assert.match(errorText(new TypeError(m)), /Check your connection/)
+  assert.equal(errorText(new Error("Load failed for chart.png")), "Load failed for chart.png")
+})
+
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((f) =>
     f.isDirectory() ? files(join(dir, f.name)) : /\.tsx?$/.test(f.name) ? [join(dir, f.name)] : []
