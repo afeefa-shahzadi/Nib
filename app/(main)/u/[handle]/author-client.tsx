@@ -164,12 +164,12 @@ export default function AuthorClient({
   return (
     <main className="container-wide grid items-start gap-10 pt-16 pb-16 md:pt-24 md:pb-24 lg:grid-cols-12 lg:gap-12">
       {/* Who this is: stays in view on desktop while the work scrolls. */}
-      <aside className="lg:sticky lg:top-24 lg:col-span-4">
+      <aside className="min-w-0 lg:sticky lg:top-24 lg:col-span-4">
         <Avatar className="size-24 border border-border">
           {author.avatar_url && <AvatarImage src={author.avatar_url} alt="" />}
           <AvatarFallback className="font-display text-2xl">{initials}</AvatarFallback>
         </Avatar>
-        <h1 className={cn("mt-5 font-display text-4xl leading-[1.05]", flairClass(author.flair) || "text-foreground")}>
+        <h1 className={cn("mt-5 font-display text-4xl leading-[1.05] wrap-anywhere", flairClass(author.flair) || "text-foreground")}>
           {author.display_name}
         </h1>
         <p className="mt-2 text-muted-foreground">
@@ -177,7 +177,7 @@ export default function AuthorClient({
           {joined && <> · Joined {joined}</>}
           {author.birthday && <> · Birthday {author.birthday}</>}
         </p>
-        {author.bio && <p className="mt-4 text-lg leading-relaxed text-foreground/85">{author.bio}</p>}
+        {author.bio && <p className="mt-4 text-lg leading-relaxed wrap-anywhere text-foreground/85">{author.bio}</p>}
 
         <p className="mt-5 text-sm">
           <span className="font-medium tabular-nums">{formatCompactNumber(pieces.length)}</span>

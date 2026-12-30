@@ -19,7 +19,7 @@ export default async function PayoutsPage() {
   const rzxConfigured = razorpayxConfigured()
 
   return (
-    <div className="mx-auto w-full max-w-350 p-6 md:p-8">
+    <main className="mx-auto w-full max-w-350 p-6 md:p-8">
       <header className="mb-6">
         <p className="mb-2 inline-flex items-center gap-2 text-xs tracking-[0.2em] text-muted-foreground uppercase">
           <Banknote className="size-3.5" /> Admin
@@ -55,6 +55,6 @@ export default async function PayoutsPage() {
       </div>
 
       <PayoutQueue payouts={payouts} rzxConfigured={rzxConfigured} />
-    </div>
+    </main>
   )
 }

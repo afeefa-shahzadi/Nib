@@ -473,7 +473,6 @@ export default function DraftsPage() {
         <div className="surface divide-y divide-border rounded-lg">
           <div className="flex min-h-11 items-center gap-3 px-4 text-sm text-muted-foreground">
             <Checkbox
-              className="relative after:absolute after:-inset-3.5 after:content-['']"
               checked={allSelected}
               onCheckedChange={toggleAll}
               aria-label="Select all"
@@ -488,7 +487,6 @@ export default function DraftsPage() {
             >
               <div className="flex size-11 shrink-0 items-center justify-center pl-1">
                 <Checkbox
-                  className="relative after:absolute after:-inset-3.5 after:content-['']"
                   checked={selected.has(piece.id)}
                   onCheckedChange={() => toggleSelect(piece.id)}
                   aria-label={`Select ${piece.title || "untitled piece"}`}

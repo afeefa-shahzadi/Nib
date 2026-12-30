@@ -88,6 +88,7 @@ export function FollowButton({
       setLoginOpen(true)
       return
     }
+    if (busy) return
     setBusy(true)
     try {
       if (following) {
@@ -122,7 +123,9 @@ export function FollowButton({
           size={size}
           variant={following ? "outline" : "default"}
           onClick={toggle}
-          disabled={busy || (!!me && following === null)}
+          // Not disabled while saving: a disabled button drops keyboard focus.
+          disabled={!!me && following === null}
+          aria-disabled={busy}
           aria-pressed={!!following}
           aria-label={
             following ? `Unfollow @${authorHandle}` : `Follow @${authorHandle}`

@@ -88,7 +88,6 @@ async function seedPublishedPiece(page: import("@playwright/test").Page, title: 
 
 async function dismissPopups(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "Essential only" }).click({ timeout: 3000 }).catch(() => {})
-  await page.getByRole("button", { name: "Maybe later" }).click({ timeout: 3000 }).catch(() => {})
 }
 
 test("saved list, private collections and graph branches open real pages", async ({ page, browser }) => {

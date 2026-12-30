@@ -79,6 +79,7 @@ export function InspectorPane({
             >
               <span className="text-xs">{MODE_LABEL[m]}</span>
               <Checkbox
+                className="after:hidden" // the whole row is the target
                 checked={block.modeVisibility[m]}
                 onCheckedChange={(checked) =>
                   onUpdate({
@@ -123,6 +124,7 @@ export function InspectorPane({
             <Lock className="size-3" /> Supporters only
           </span>
           <Checkbox
+                className="after:hidden"
                 checked={block.monetizationEligible}
                 onCheckedChange={(checked) =>
                   onUpdate({ monetizationEligible: checked === true })
@@ -136,6 +138,7 @@ export function InspectorPane({
             <Eye className="size-3" /> Flag as NSFW
           </span>
           <Checkbox
+                className="after:hidden"
                 checked={block.isNsfw || false}
                 onCheckedChange={(checked) =>
                   onUpdate({ isNsfw: checked === true })

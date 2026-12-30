@@ -183,8 +183,9 @@ export const CommentEditor = forwardRef<
     onSubmit: () => void
     disabled?: boolean
     placeholder?: string
+    autoFocus?: boolean
   }
->(({ value, onChange, onSubmit, disabled, placeholder = "Write a response..." }, ref) => {
+>(({ value, onChange, onSubmit, disabled, placeholder = "Write a response…", autoFocus = false }, ref) => {
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -211,10 +212,13 @@ export const CommentEditor = forwardRef<
       onChange(editor.getHTML())
     },
     editable: !disabled,
+    autofocus: autoFocus,
     editorProps: {
       attributes: {
-        class: "prose prose-sm dark:prose-invert max-w-none focus:outline-none min-h-[60px] p-3 border border-border rounded-md bg-transparent",
-        placeholder,
+        class: "prose prose-sm dark:prose-invert max-w-none min-h-[60px] p-3 border border-border rounded-md bg-transparent focus:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring",
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": placeholder,
       },
       handleKeyDown: (view, event) => {
         if (event.key === "Enter" && !event.shiftKey) {

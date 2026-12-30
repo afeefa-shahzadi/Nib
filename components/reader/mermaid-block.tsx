@@ -5,6 +5,7 @@ import { ZoomIn, Maximize2 } from "lucide-react"
 import { Block, getStr } from "../block-renderer"
 import dynamic from "next/dynamic"
 import { MediaLightbox } from "./media-lightbox"
+import { TextAlternative } from "./text-alternative"
 
 // mermaid is ~1MB parsed; only fetch it when a piece has a diagram. It renders client-side anyway.
 const MermaidRenderer = dynamic(() => import("./mermaid-renderer").then((m) => m.MermaidRenderer), {
@@ -21,9 +22,11 @@ export function MermaidBlock({ block }: { block: Block }) {
 
   const diagram = <MermaidRenderer code={code} />
 
+  const name = caption ? `Diagram: ${caption}` : "Diagram"
+
   return (
     <>
-      <figure className="my-8 flex flex-col items-center">
+      <figure aria-label={name} className="my-8 flex flex-col items-center">
         <div className="group relative w-full rounded-lg border bg-muted/20 p-4">
           {/* Click anywhere on diagram to open lightbox */}
           <div
@@ -45,9 +48,9 @@ export function MermaidBlock({ block }: { block: Block }) {
               e.stopPropagation()
               setOpen(true)
             }}
-            className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md bg-muted/60 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-            title="Fullscreen"
-            aria-label="Fullscreen"
+            className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-md bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+            title="Full screen"
+            aria-label="Open diagram full screen"
           >
             <Maximize2 className="size-4" />
           </button>
@@ -58,9 +61,12 @@ export function MermaidBlock({ block }: { block: Block }) {
             {caption}
           </figcaption>
         )}
+        <TextAlternative label="Show diagram as text">
+          <pre tabIndex={0} aria-label="Diagram as text" className="rounded-md bg-muted/30 p-4 font-mono text-xs whitespace-pre-wrap">{code}</pre>
+        </TextAlternative>
       </figure>
 
-      <MediaLightbox open={open} onClose={() => setOpen(false)}>
+      <MediaLightbox label={name} open={open} onClose={() => setOpen(false)}>
         <div className="max-w-[88vw] min-w-[60vw] rounded-lg bg-background p-8">
           {diagram}
         </div>

@@ -301,7 +301,7 @@ export default function StudioLayoutClient({
                 {group.title}
               </p>
             )}
-            <nav className="space-y-0.5">
+            <nav aria-label={group.title || "Studio"} className="space-y-0.5">
               {group.links.map((link) => {
                 const Icon = link.icon
                 const isActive = pathname === link.href

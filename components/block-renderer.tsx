@@ -155,9 +155,11 @@ export function RichOrText({
     else if (text) text = paint(escapeHtml(text))
   }
 
+  // Stored HTML brings its own <p>, and a <p> inside a <p> is invalid.
+  const Html = As === "p" ? "div" : As
   if (html)
     return (
-      <As
+      <Html
         className={className}
         dangerouslySetInnerHTML={{ __html: sanitize(html) }}
       />
@@ -246,9 +248,9 @@ export function ReaderBody({
               <button
                 type="button"
                 onClick={() => onDebate(b.id!)}
-                aria-label="Debate this paragraph"
+                aria-label={`Debate this paragraph: ${(getText(b.content) || (getHtml(b.content) ?? "").replace(/<[^>]*>/g, "")).slice(0, 60)}`}
                 title="Debate this"
-                className="absolute -right-8 top-1 hidden rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/block:opacity-100 md:block"
+                className="absolute -right-8 -top-1 hidden size-11 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/block:opacity-100 md:flex"
               >
                 <MessagesSquare className="h-4 w-4" />
               </button>

@@ -1,5 +1,7 @@
 import { MyceliumComposer } from "@/components/composer/mycelium-composer"
 
+export const metadata = { title: "Edit piece — Studio · Nib" }
+
 export default async function DraftEditorPage({
   params,
 }: {

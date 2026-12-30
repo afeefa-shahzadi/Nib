@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
 
-import { useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { Play, Loader2, Plus, X, FileCode2, Copy, Check, Eye, Info } from "lucide-react"
 import { CodePreview, isWebBlock } from "@/components/code-preview"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -47,6 +47,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
     return [{ name: "main", content: text || "", lang: lang || "typescript" }]
   })
   
+  const editorId = useId()
   const [activeTab, setActiveTab] = useState(0)
 
   const [prevInitialFiles, setPrevInitialFiles] = useState(initialFiles)
@@ -291,16 +292,18 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
                 <input 
                   value={f.name}
                   onChange={(e) => updateActiveFile({ name: e.target.value })}
-                  className="bg-transparent focus:outline-none w-16 sm:w-20 text-xs"
+                  className="min-h-11 rounded-sm bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring w-16 sm:w-20 text-xs"
                   placeholder="filename"
+                  aria-label="File name"
                   onClick={(e) => e.stopPropagation()}
                 />
               ) : (
-                <span>{f.name || "unnamed"}</span>
+                <button type="button" className="min-h-11">{f.name || "unnamed"}</button>
               )}
               {files.length > 1 && (
                 <button
-                  className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-0.5 hover:bg-accent rounded transition-opacity"
+                  className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 flex size-11 items-center justify-center hover:bg-accent rounded transition-opacity"
+                  aria-label={`Remove ${f.name || "file"}`}
                   onClick={(e) => { e.stopPropagation(); removeFile(i); }}
                 >
                   <X className="size-3" />
@@ -308,7 +311,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
               )}
             </div>
           ))}
-          <button onClick={addFile} className="mx-1 p-1 rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground">
+          <button onClick={addFile} aria-label="Add a file" className="flex size-11 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground">
             <Plus className="size-3" />
           </button>
         </div>
@@ -360,7 +363,8 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             variant="ghost"
             className="size-11 text-muted-foreground hover:text-foreground"
             onClick={handleCopy}
-            title="Copy Code"
+            title="Copy code"
+            aria-label={copied ? "Copied" : "Copy code"}
           >
             {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
           </Button>
@@ -371,6 +375,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
               variant="secondary"
               className="min-h-11 px-1.5 sm:px-2 text-xs"
               onClick={handleRun}
+              aria-label={isRunning ? "Running" : "Run"}
               disabled={isRunning || !activeFile?.content.trim()}
             >
               {isRunning ? <Loader2 className="sm:mr-1 size-3 animate-spin" /> : <Play className="sm:mr-1 size-3" />}
@@ -383,6 +388,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
               variant="secondary"
               className="min-h-11 px-1.5 sm:px-2 text-xs"
               onClick={() => setShowPreview((v) => !v)}
+              aria-label={showPreview ? "Hide preview" : "Preview"}
             >
               <Eye className="sm:mr-1 size-3" />
               <span className="hidden sm:inline">{showPreview ? "Hide" : "Preview"}</span>
@@ -399,7 +405,11 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
       )}
 
       <div className="relative bg-[#1e1e1e] min-h-37.5 text-[#d4d4d4] font-mono text-[13px]">
+        <label htmlFor={editorId} className="sr-only">
+          Code in {activeFile?.name || "this block"}. Press Escape, then Tab, to leave.
+        </label>
         <Editor
+          textareaId={editorId}
           value={activeFile?.content || ""}
           onValueChange={(code) => updateActiveFile({ content: code })}
           onBlur={handleBlur}
@@ -429,7 +439,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
             minHeight: "150px",
             backgroundColor: "transparent",
           }}
-          textareaClassName="focus:outline-none"
+          textareaClassName="focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4fc1ff]"
         />
       </div>
 
@@ -450,7 +460,7 @@ export function CodeBlockEditor({ lang, text, files: initialFiles, onChange }: C
                 Console
               </button>
             </div>
-            <button onClick={() => setOutput(null)} className="text-muted-foreground hover:text-foreground">
+            <button onClick={() => setOutput(null)} aria-label="Close output" className="-mr-3 flex size-11 items-center justify-center text-muted-foreground hover:text-foreground">
               <X className="size-3" />
             </button>
           </div>

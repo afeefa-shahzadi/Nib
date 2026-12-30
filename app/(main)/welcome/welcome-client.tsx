@@ -28,7 +28,7 @@ export function WelcomeClient({ writers, tags, next }: { writers: Writer[]; tags
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <h1 className="font-display text-3xl text-foreground">Welcome to Nib</h1>
       <p className="mt-2 text-muted-foreground">
         Follow a few writers so your Following feed has something in it. You can change this any time.
@@ -90,6 +90,6 @@ export function WelcomeClient({ writers, tags, next }: { writers: Writer[]; tags
           {followed ? `Continue (${followed} followed)` : "Continue"}
         </Button>
       </div>
-    </div>
+    </main>
   )
 }

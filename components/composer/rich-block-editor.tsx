@@ -48,6 +48,8 @@ function focusEditor(editor: Editor, at: FocusPoint) {
 
 interface Props {
   value: string
+  /** What a screen reader calls the box, e.g. "Paragraph, block 2". */
+  label: string
   onChange: (html: string, text: string) => void
   placeholder?: string
   className?: string
@@ -70,6 +72,7 @@ export const lastTextEditor: { current: Editor | null } = { current: null }
 
 export function RichBlockEditor({
   value,
+  label,
   onChange,
   placeholder,
   className,
@@ -227,10 +230,13 @@ export function RichBlockEditor({
     editorProps: {
       attributes: {
         class: cn(
-          "prose prose-sm dark:prose-invert max-w-none text-foreground focus:outline-none",
+          "prose prose-sm dark:prose-invert max-w-none rounded text-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background",
           "min-h-[1.75rem]",
           className
         ),
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": label,
       },
     },
   })

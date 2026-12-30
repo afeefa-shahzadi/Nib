@@ -37,16 +37,8 @@ import { useReaderTelemetry } from "@/hooks/use-telemetry"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FollowButton } from "@/components/follow-button"
 import { SourceCitation } from "@/lib/types/content"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   DropdownMenu,
@@ -84,7 +76,7 @@ import { debateBlock } from "@/lib/debate-block"
 import { errorText } from "@/lib/user-error"
 const DebateRoom = dynamic(() => import("@/components/debate-room").then((m) => m.DebateRoom), { ssr: false })
 const AnnotationDialog = dynamic(() => import("@/components/reader/annotation-dialog").then((m) => m.AnnotationDialog), { ssr: false })
-const SubscribeModal = dynamic(() => import("@/components/reader/subscribe-modal").then((m) => m.SubscribeModal), { ssr: false })
+
 
 // Stable empty default so memoised children don't see a new array every render.
 const NONE: any[] = []
@@ -158,7 +150,7 @@ export function ReaderClient({
       toast.error(errorText(e))
     }
   }
-  const [showFollowDialog, setShowFollowDialog] = useState(false)
+
   // Only offer modes that actually change this piece; an unavailable requested mode reads as Standard.
   const modes = useMemo(() => availableModes(blocks as Block[], MODES), [blocks])
   const requestedMode = searchParams?.get("mode") as ReadingMode | null
@@ -266,27 +258,6 @@ export function ReaderClient({
     articleRef,
   })
   useEffect(() => {
-    // One prompt per reader: signed-in readers get Follow here, guests get the email modal.
-    let canPromptFollow = !!author && !!viewerId && viewerId !== piece.author_id
-    const promptFollow = () => {
-      if (!canPromptFollow) return
-      canPromptFollow = false
-      const key = `has_seen_follow_dialog_${piece.author_id}`
-      try {
-        if (!localStorage.getItem(key)) {
-          localStorage.setItem(key, "true")
-          setShowFollowDialog(true)
-        }
-      } catch {}
-    }
-    const fitsOnScreen = () => {
-      const el = articleRef.current
-      return !!el && el.scrollHeight <= window.innerHeight
-    }
-    // A piece that fits on one screen never reaches 60%: prompt after 25s instead.
-    const shortTimer = setTimeout(() => {
-      if (fitsOnScreen()) promptFollow()
-    }, 25000)
     const onScroll = () => {
       const el = articleRef.current
       if (!el) return
@@ -294,17 +265,12 @@ export function ReaderClient({
       const total = el.scrollHeight - window.innerHeight
       const scrolled = Math.max(0, -rect.top)
       const p = total > 0 ? Math.min(100, (scrolled / total) * 100) : 0
-      // One-time follow dialog, once the reader is well into the piece.
-      if (p >= 60) promptFollow()
       if (progressBar.current) progressBar.current.style.width = `${p}%`
     }
     onScroll()
     window.addEventListener("scroll", onScroll, { passive: true })
-    return () => {
-      clearTimeout(shortTimer)
-      window.removeEventListener("scroll", onScroll)
-    }
-  }, [author, viewerId, piece.author_id])
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
 
   const setMode = useCallback(
     (m: ReadingMode) => {
@@ -897,52 +863,6 @@ export function ReaderClient({
         onOpenChange={setSourcesOpen} 
         sources={aggregatedSources} 
       />
-      
-      {author && piece.author_id && author.handle && (
-        <SubscribeModal
-          articleRef={articleRef}
-          authorId={piece.author_id} 
-          authorHandle={author.handle} 
-          authorName={author.display_name ?? author.handle} 
-          authorAvatar={author.avatar_url}
-        />
-      )}
-
-      {author && (
-        <Dialog open={showFollowDialog} onOpenChange={setShowFollowDialog}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader className="gap-2">
-              <DialogTitle className="font-display text-2xl">
-                Follow {author.display_name}?
-              </DialogTitle>
-              <div className="mt-2 flex items-center gap-3 rounded-xl border border-border p-3">
-                <Avatar className="size-12">
-                  {author.avatar_url && <AvatarImage src={author.avatar_url} />}
-                  <AvatarFallback className="bg-accent text-lg text-accent-foreground">
-                    {author.display_name.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex flex-col text-left">
-                  <span className="font-medium text-foreground">{author.display_name}</span>
-                  <span className="text-xs text-muted-foreground">@{author.handle}</span>
-                  {author.bio && <span className="mt-1 line-clamp-2 text-xs text-muted-foreground">{author.bio}</span>}
-                </div>
-              </div>
-              <DialogDescription className="mt-2">
-                New pieces from {author.display_name} will show up in your feed.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="mt-4 flex items-center justify-end gap-3">
-              <Button variant="ghost" size="sm" onClick={() => setShowFollowDialog(false)}>
-                Maybe later
-              </Button>
-              <div onClick={() => setShowFollowDialog(false)}>
-                <FollowButton authorId={piece.author_id} authorHandle={author.handle} />
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
     </div>
   )
 }

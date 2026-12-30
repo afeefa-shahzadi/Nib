@@ -29,6 +29,7 @@ import {
 } from "recharts"
 import { Block, getStr } from "../block-renderer"
 import { MediaLightbox } from "./media-lightbox"
+import { TextAlternative } from "./text-alternative"
 
 const COLORS = ["var(--primary)", "var(--success)", "var(--note)", "var(--destructive)", "var(--info)"]
 
@@ -41,7 +42,7 @@ const tooltipStyle = {
 }
 
 const axisProps = {
-  tick: { fontSize: 10, fill: "var(--color-muted-foreground)" },
+  tick: { fontSize: 12, fill: "var(--color-muted-foreground)" },
   axisLine: false as const,
   tickLine: false as const,
 }
@@ -137,10 +138,10 @@ function ChartInner({
           <PolarGrid stroke="var(--color-border)" />
           <PolarAngleAxis
             dataKey="name"
-            tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
+            tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
           />
           <PolarRadiusAxis
-            tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
+            tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
           />
           <Tooltip contentStyle={tooltipStyle} />
           <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "10px" }} />
@@ -252,18 +253,20 @@ export function ChartBlock({ block }: { block: Block }) {
     return obj
   })
 
+  const name = `${chartType} chart${cap ? `: ${cap}` : ` of ${series.map((s) => s.label).join(", ")}`}`
+
   return (
     <>
-      <figure className="surface group relative my-6 rounded-md p-5">
+      <figure aria-label={name} className="surface group relative my-6 rounded-md p-5">
         <div className="mb-6 flex items-center justify-between">
           <p className="text-xs text-primary first-letter:uppercase">
             {chartType} chart
           </p>
           <button
             onClick={() => setOpen(true)}
-            className="flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-            title="Fullscreen"
-            aria-label="Fullscreen"
+            className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+            title="Full screen"
+            aria-label="Open chart full screen"
           >
             <Maximize2 className="size-4" />
           </button>
@@ -281,9 +284,31 @@ export function ChartBlock({ block }: { block: Block }) {
             {cap}
           </figcaption>
         )}
+        <TextAlternative label="Show as a table">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-border">
+                <th scope="col" className="py-2 pr-4 font-medium"><span className="sr-only">Label</span></th>
+                {series.map((s, j) => (
+                  <th key={j} scope="col" className="py-2 pr-4 font-medium">{s.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {labels.map((l, i) => (
+                <tr key={i} className="border-b border-border last:border-0">
+                  <th scope="row" className="py-2 pr-4 font-normal">{l}</th>
+                  {series.map((s, j) => (
+                    <td key={j} className="py-2 pr-4 tabular-nums">{s.data?.[i] ?? 0}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TextAlternative>
       </figure>
 
-      <MediaLightbox open={open} onClose={() => setOpen(false)}>
+      <MediaLightbox label={name} open={open} onClose={() => setOpen(false)}>
         <div className="w-[85vw] max-w-4xl rounded-lg bg-background p-8">
           <p className="mb-4 text-xs text-primary first-letter:uppercase">
             {chartType} chart{cap && ` — ${cap}`}
