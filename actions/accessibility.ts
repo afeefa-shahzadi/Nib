@@ -4,6 +4,7 @@ import { generateText } from "ai"
 import { createMistral } from "@ai-sdk/mistral"
 import { hasStudioAccess } from "@/lib/plan"
 import { checkRateLimit } from "@/lib/rate-limit.server"
+import { UserError } from "@/lib/user-error"
 
 const VALID_TYPES = ["visual", "cognitive", "hearing", "motor"] as const
 
@@ -40,7 +41,7 @@ export async function verifyDisabilityDocuments(args: {
     data: { user },
   } = await (await createClient()).auth.getUser()
 
-  if (!user) throw new Error("Unauthorized")
+  if (!user) throw new UserError("Unauthorized")
 
   if (!VALID_TYPES.includes(args.type)) {
     return { success: false, error: "Invalid impairment type." }

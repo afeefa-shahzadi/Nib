@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { dismissReport, takedownContent, restoreContent, removeReportedComment } from "@/actions/moderation"
 import { formatRelativeTime } from "@/lib/utils"
+import { errorText } from "@/lib/user-error"
 
 export type ModerationReport = {
   id: string
@@ -45,7 +46,7 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
         if (res.success) toast.success(ok)
         else toast.error(res.error || "Action failed")
       } catch (e) {
-        toast.error((e as Error).message)
+        toast.error(errorText(e))
       } finally {
         setBusyId(null)
         router.refresh()

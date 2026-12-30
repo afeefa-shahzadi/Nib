@@ -60,6 +60,7 @@ import { ReportButton } from "./report-button"
 import { CommentsSheet } from "./comments-sheet"
 import { ClapButton, useClaps } from "./clap-button"
 import { LoginRequiredDialog } from "./login-required-dialog"
+import { errorText } from "@/lib/user-error"
 
 /** Any component can open this piece's responses panel (e.g. the end-of-piece call to action). */
 export const OPEN_RESPONSES_EVENT = "mycelium:open-responses"
@@ -353,7 +354,7 @@ export function ReaderActions({
         })
       }
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }
@@ -367,7 +368,7 @@ export function ReaderActions({
       setMoving(true)
       setSaveOpen(true)
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -393,7 +394,7 @@ export function ReaderActions({
         action: { label: "View list", onClick: () => showList(collection_id!) },
       })
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }
@@ -414,7 +415,7 @@ export function ReaderActions({
         action: { label: "View", onClick: () => router.push(`/collections/${collection_id}`) },
       })
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }
@@ -445,7 +446,7 @@ export function ReaderActions({
       )
       router.push(`/studio/drafts/${r.id}`)
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }

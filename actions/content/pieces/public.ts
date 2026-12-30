@@ -3,6 +3,7 @@
 import { createAdminClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { CO_COLS, tryGetViewerId, viewerHasAuthorAccess, viewerHoldsAccess, isPieceViewable, gateBlocks, gateBranches } from "../helpers"
+import { UserError } from "@/lib/user-error"
 
 // ---------- PUBLIC: list latest published pieces ----------
 export async function listPublishedPieces() {
@@ -20,7 +21,7 @@ export async function listPublishedPieces() {
     )
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
 
     const authorIds = Array.from(new Set((data ?? []).map((d) => d.author_id)))
@@ -53,7 +54,7 @@ export async function getPieceBySlug(args: { data?: any } = {}) {
       .maybeSingle()
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     // Members-only pieces open for the author's members; anyone else gets the same answer as a missing piece.
     const piece =
@@ -255,7 +256,7 @@ export async function getAuthorByHandle(args: { data?: any } = {}) {
       .maybeSingle()
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     if (!author) return null
     // Birthday is opt-in and shows day and month only; the full date never leaves the server.

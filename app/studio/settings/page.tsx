@@ -47,6 +47,7 @@ import { hasStudioAccess } from "@/lib/plan"
 import { AccessibilitySettings } from "@/components/accessibility-settings"
 import { cn } from "@/lib/utils"
 import { useSettingsSection } from "@/lib/settings-sections"
+import { errorText } from "@/lib/user-error"
 
 const DEFAULT_MODELS: Record<string, string[]> = {
   mistral: ["mistral-large-latest", "mistral-small-latest"],
@@ -202,7 +203,7 @@ function ProfileSection() {
       toast.success("Profile saved")
       await q.refetch()
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setSaving(false)
     }
@@ -252,7 +253,7 @@ function ProfileSection() {
                 type="button"
                 variant="ghost"
                 className="min-h-11"
-                onClick={() => setAvatar(null).then(() => toast.success("Photo removed"), (e) => toast.error(e.message))}
+                onClick={() => setAvatar(null).then(() => toast.success("Photo removed"), (e) => toast.error(errorText(e)))}
               >
                 Remove
               </Button>
@@ -391,7 +392,7 @@ function AccountSection() {
     try {
       await fn()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(null)
     }
@@ -502,7 +503,7 @@ function TwoFactorRow() {
       if (error) throw error
       setQr({ qr: data.totp.qr_code, secret: data.totp.secret, factorId: data.id })
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }
@@ -521,7 +522,7 @@ function TwoFactorRow() {
       setCode("")
       await check()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }
@@ -590,7 +591,7 @@ function NotificationsSection() {
       await q.refetch()
       toast.success(on ? "Emails on" : "Emails off")
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setSaving(false)
     }
@@ -637,7 +638,7 @@ function NotificationTypeSwitch({ type, title, help }: { type: string; title: st
             toast.success("Saved")
           } catch (e) {
             setLocal(!v)
-            toast.error((e as Error).message)
+            toast.error(errorText(e))
           }
         }}
       />
@@ -714,7 +715,7 @@ function ReadingSection() {
               toast.success("Saved")
             } catch (e) {
               setNsfw(!v)
-              toast.error((e as Error).message)
+              toast.error(errorText(e))
             }
           }}
         />
@@ -757,7 +758,7 @@ function WritingSection() {
       toast.success(isCreator ? "Author mode off" : "Author mode on")
       roleQ.refetch()
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setToggling(false)
     }
@@ -778,7 +779,7 @@ function WritingSection() {
       setApiKey("") // never keep the plaintext key in the DOM after save
       q.refetch()
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setSaving(false)
     }
@@ -792,7 +793,7 @@ function WritingSection() {
       toast.success("API key removed")
       q.refetch()
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     }
   }
 
@@ -957,7 +958,7 @@ function ProfileSwitch({ field, title, help }: { field: "show_claps" | "show_bir
             toast.success("Saved")
           } catch (e) {
             setLocal(!v)
-            toast.error((e as Error).message)
+            toast.error(errorText(e))
           }
         }}
       />
@@ -988,7 +989,7 @@ function MentionPolicyRow() {
             toast.success("Saved")
           } catch (e) {
             setLocal(before)
-            toast.error((e as Error).message)
+            toast.error(errorText(e))
           }
         }}
       >
@@ -1064,7 +1065,7 @@ function DeleteSection() {
       toast.success("Account deleted")
       router.push("/")
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
   return (

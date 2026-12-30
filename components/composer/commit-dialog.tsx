@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { GitCommit } from "lucide-react"
+import { errorText } from "@/lib/user-error"
 
 interface Props {
   onCommit: (message: string) => Promise<void>
@@ -33,7 +34,7 @@ export function CommitDialog({ onCommit, disabled }: Props) {
       setOpen(false)
       setMessage("")
     } catch (err) {
-      toast.error((err as Error).message || "Couldn't save this version. Try again.")
+      toast.error(errorText(err, "Couldn't save this version. Try again."))
     } finally {
       setBusy(false)
     }

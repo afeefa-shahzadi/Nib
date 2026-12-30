@@ -3,6 +3,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { getViewablePiece, viewerHasAuthorAccess } from "@/actions/content/helpers"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { tallyPoll } from "@/lib/poll"
+import { UserError } from "@/lib/user-error"
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -37,12 +38,12 @@ export async function getPollResults(blockId: string) {
 export async function castPollVote(blockId: string, choice: string, anonId?: string) {
   const { data } = await (await createClient()).auth.getUser()
   const userId = data.user?.id ?? null
-  if (!userId && !(anonId && UUID.test(anonId))) throw new Error("Couldn't record your vote.")
+  if (!userId && !(anonId && UUID.test(anonId))) throw new UserError("Couldn't record your vote.")
   const options = await pollOptions(blockId, userId)
-  if (!options || !options.includes(choice.trim())) throw new Error("That option isn't in this poll.")
+  if (!options || !options.includes(choice.trim())) throw new UserError("That option isn't in this poll.")
   const voter = userId ?? `anon:${anonId}`
   const rl = await checkRateLimit("poll_vote", voter, 30, 3600)
-  if (!rl.ok) throw new Error("Too many votes for now. Try again later.")
+  if (!rl.ok) throw new UserError("Too many votes for now. Try again later.")
   const db = await createAdminClient()
   await db.from("poll_votes").upsert({ block_id: blockId, voter, choice: choice.trim() }, { onConflict: "block_id,voter" })
   return results(blockId, options)

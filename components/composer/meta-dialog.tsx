@@ -22,6 +22,7 @@ import { useMyPlan } from "@/hooks/use-my-plan"
 import { piecePriceProblem } from "@/lib/piece-price"
 import { supabase } from "@/lib/supabase/client"
 import { addCreatorSponsorship, getActiveSponsorships, removeCreatorSponsorship } from "@/actions/monetization"
+import { errorText } from "@/lib/user-error"
 
 interface MetaDialogProps {
   pieceId: string
@@ -151,7 +152,7 @@ export function MetaDialog({
       setSponsorLogoUrl(pub.publicUrl)
       toast.success("Logo uploaded", { id: toastId })
     } catch (err: any) {
-      toast.error((err as Error).message || "Failed to upload logo", { id: toastId })
+      toast.error(errorText(err, "Failed to upload logo"), { id: toastId })
     }
   }
 
@@ -178,7 +179,7 @@ export function MetaDialog({
       setDisclosureText("Supported by")
       fetchSponsors()
     } catch (err: any) {
-      toast.error((err as Error).message || "Failed to add sponsor")
+      toast.error(errorText(err, "Failed to add sponsor"))
     } finally {
       setIsSavingSponsor(false)
     }
@@ -193,7 +194,7 @@ export function MetaDialog({
       toast.success("Sponsor removed!")
       fetchSponsors()
     } catch (err: any) {
-      toast.error((err as Error).message || "Failed to remove sponsor")
+      toast.error(errorText(err, "Failed to remove sponsor"))
     } finally {
       setIsRemovingSponsor(null)
     }

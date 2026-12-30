@@ -1,13 +1,14 @@
 "use server"
 
 import { createAdminClient, createClient } from "@/lib/supabase/server"
+import { UserError } from "@/lib/user-error"
 
 export async function getAnalyticsOverview() {
   const supabase = await createAdminClient()
   const {
     data: { user },
   } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Unauthorized")
+  if (!user) throw new UserError("Unauthorized")
 
   // First get all pieces authored by this user
   const { data: pieces } = await supabase

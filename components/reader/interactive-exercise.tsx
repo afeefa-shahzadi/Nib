@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
 import { castPollVote, getPollResults } from "@/actions/polls"
+import { errorText } from "@/lib/user-error"
 
 type PollResults = { total: number; rows: { option: string; count: number; percent: number }[] }
 
@@ -56,7 +57,7 @@ export function InteractiveExercise({
       setPoll(await castPollVote(blockId, userAnswer as string, voterId()))
       setIsCommitted(true)
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 

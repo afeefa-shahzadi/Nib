@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { buyBundle } from "@/lib/razorpay/checkout-client"
+import { errorText } from "@/lib/user-error"
 
 export function BuyBundleButton({
   bundleId,
@@ -40,7 +41,7 @@ export function BuyBundleButton({
         router.refresh()
       }
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }

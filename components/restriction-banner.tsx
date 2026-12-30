@@ -10,6 +10,7 @@ import {
   submitAppeal,
   type MyRestriction,
 } from "@/actions/restrictions"
+import { errorText } from "@/lib/user-error"
 
 // Shown across Studio while the creator is restricted. Self-fetches; renders
 // nothing when the account is clear, so it's safe to mount unconditionally.
@@ -44,7 +45,7 @@ export function RestrictionBanner({ initial }: { initial?: MyRestriction } = {})
       toast.success("Appeal submitted — we'll review it.")
       setR({ ...r, appealPending: true })
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }

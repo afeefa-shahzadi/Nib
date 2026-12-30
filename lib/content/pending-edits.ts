@@ -3,6 +3,7 @@
 // presses Update. Callers must have checked that the user owns the piece, and
 // pass a service-role client: nobody else can write the table.
 import { moderationMessage } from "@/lib/restrictions"
+import { UserError } from "@/lib/user-error"
 
 /** What readers read. Settings (price, tips, who can open it) apply at once. */
 export const HELD_FIELDS = ["title", "summary", "canonical_thesis", "tags", "cover_image_url"] as const
@@ -15,7 +16,7 @@ export async function holdEdits(svc: any, pieceId: string, edits: Partial<Pendin
     .upsert({ piece_id: pieceId, ...edits, updated_at: new Date().toISOString() })
   if (error) {
     console.error("[server]", error)
-    throw new Error("Couldn't save your changes. Please try again.")
+    throw new UserError("Couldn't save your changes. Please try again.")
   }
 }
 
@@ -35,6 +36,6 @@ export async function applyPending(svc: any, pieceId: string) {
   const { error } = await svc.rpc("apply_piece_update", { p_piece_id: pieceId })
   if (error) {
     console.error("[server]", error)
-    throw new Error(moderationMessage(error) ?? "Couldn't update the piece. Your changes are still saved.")
+    throw new UserError(moderationMessage(error) ?? "Couldn't update the piece. Your changes are still saved.")
   }
 }

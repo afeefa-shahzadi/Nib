@@ -119,7 +119,7 @@ export async function semanticSearchBlocks(args: { data?: any } = {}) {
     if (!q) return []
 
     const key = process.env.MISTRAL_API_KEY
-    if (!key) throw new Error("AI is not configured. Add MISTRAL_API_KEY.")
+    if (!key) throw new Error("AI is not configured. Add MISTRAL_API_KEY.") // internal: stays masked in production
 
     const mistral = createMistral({ apiKey: key })
 

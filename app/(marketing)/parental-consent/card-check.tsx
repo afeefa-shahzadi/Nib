@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { finishConsentCardCheck, startConsentCardCheck } from "@/actions/parental-consent"
+import { errorText } from "@/lib/user-error"
 
 type RzWindow = Window & { Razorpay?: new (o: Record<string, unknown>) => { open(): void } }
 
@@ -38,13 +39,13 @@ export function CardCheck({ u, t }: { u: string; t: string }) {
             await finishConsentCardCheck(u, t, r, true)
             router.refresh()
           } catch (e) {
-            toast.error((e as Error).message)
+            toast.error(errorText(e))
           }
         },
         modal: { ondismiss: () => setBusy(false) },
       }).open()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
       setBusy(false)
     }
   }

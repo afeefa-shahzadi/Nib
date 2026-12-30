@@ -70,6 +70,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
+import { errorText } from "@/lib/user-error"
 
 const TABS = [
   { id: "all", label: "All" },
@@ -162,7 +163,7 @@ export default function DraftsPage() {
       })
       router.push(`/studio/drafts/${piece.id}`)
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
       setCreating(false)
     }
   }
@@ -181,7 +182,7 @@ export default function DraftsPage() {
       setImportMd("")
       router.push(`/studio/drafts/${piece.id}`)
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setImporting(false)
     }
@@ -260,7 +261,7 @@ export default function DraftsPage() {
       setSelected(new Set())
       q.refetch()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -271,7 +272,7 @@ export default function DraftsPage() {
       setSelected(new Set())
       q.refetch()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -285,7 +286,7 @@ export default function DraftsPage() {
       )
       q.refetch()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -295,7 +296,7 @@ export default function DraftsPage() {
       toast.success("Permanently deleted")
       q.refetch()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 

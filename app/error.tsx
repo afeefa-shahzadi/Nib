@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 import Link from "next/link"
 import { logError } from "@/actions/errors"
+import { isUserError } from "@/lib/user-error"
 
 export default function Error({
   error,
@@ -41,7 +42,7 @@ export default function Error({
           </p>
           {/* Raw error.message can leak server internals; surface only the
               non-sensitive digest so support can correlate logs. */}
-          {error.digest && (
+          {error.digest && !isUserError(error) && (
             <p className="text-xs text-muted-foreground">
               Error ID: <span className="font-mono">{error.digest}</span>
             </p>

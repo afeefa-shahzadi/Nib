@@ -2,6 +2,7 @@
 // Razorpay prohibits adult content — NSFW pieces must never be monetized through
 // the platform merchant account, and must never surface in public discovery.
 import { SupabaseClient } from "@supabase/supabase-js"
+import { UserError } from "@/lib/user-error"
 
 const NOT_MONETIZABLE = "This content is not eligible for monetization."
 
@@ -16,8 +17,8 @@ export async function assertMonetizable(
     .select("is_nsfw")
     .eq("id", contentObjectId)
     .maybeSingle()
-  if (!data) throw new Error("Piece not found")
-  if (data.is_nsfw) throw new Error(NOT_MONETIZABLE)
+  if (!data) throw new UserError("Piece not found")
+  if (data.is_nsfw) throw new UserError(NOT_MONETIZABLE)
 }
 
 // Same rule for bundles: one NSFW item poisons the whole bundle.
@@ -38,7 +39,7 @@ export async function assertBundleMonetizable(
     .select("id", { count: "exact", head: true })
     .in("id", ids)
     .eq("is_nsfw", true)
-  if (count) throw new Error(NOT_MONETIZABLE)
+  if (count) throw new UserError(NOT_MONETIZABLE)
 }
 
 // Apply to every content_objects query feeding a public discovery surface

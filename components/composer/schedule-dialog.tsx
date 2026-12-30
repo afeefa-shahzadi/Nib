@@ -7,6 +7,7 @@ import { Calendar } from "@/components/ui/calendar"
 import { Input } from "@/components/ui/input"
 import { format } from "date-fns"
 import { Clock } from "lucide-react"
+import { errorText } from "@/lib/user-error"
 
 interface ScheduleDialogProps {
   open: boolean
@@ -70,7 +71,7 @@ export function ScheduleDialog({
       toast.success("Schedule cleared")
       onOpenChange(false)
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -93,7 +94,7 @@ export function ScheduleDialog({
       toast.success(`Scheduled for ${format(when, "PPp")}`)
       onOpenChange(false)
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 

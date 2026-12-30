@@ -5,6 +5,7 @@ import { ActionContext } from "@/lib/types/actions"
 import { hasStudioAccess } from "@/lib/plan"
 import { readPending } from "@/lib/content/pending-edits"
 import { CO_COLS } from "../../helpers"
+import { UserError } from "@/lib/user-error"
 
 // ---------- CREATOR: list own pieces ----------
 export async function listMyPieces() {
@@ -24,7 +25,7 @@ export async function listMyPieces() {
       .order("updated_at", { ascending: false })
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return data ?? []
   }
@@ -50,7 +51,7 @@ export async function pageMyPieces(args: {
   const supabase = await createClient()
   const { data: _auth } = await supabase.auth.getUser()
   const userId = _auth?.user?.id
-  if (!userId) throw new Error("Sign in first.")
+  if (!userId) throw new UserError("Sign in first.")
 
   const perPage = Math.min(Math.max(args.perPage ?? 20, 1), 100)
   const page = Math.max(args.page ?? 0, 0)
@@ -76,7 +77,7 @@ export async function pageMyPieces(args: {
   const [{ data, count, error }, ...counts] = await Promise.all([q, ...PIECE_STATUSES.map(countFor)])
   if (error) {
     console.error("[server]", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
   const byStatus = Object.fromEntries(PIECE_STATUSES.map((s, i) => [s, counts[i].count ?? 0])) as Record<string, number>
   byStatus.all = PIECE_STATUSES.filter((s) => s !== "deleted").reduce((n, s) => n + byStatus[s], 0)
@@ -115,7 +116,7 @@ export async function getMyPiece(args: { data?: any } = {}) {
       .maybeSingle()
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     if (!piece) return null
     const { data: blocks } = await context.supabase
@@ -399,7 +400,7 @@ export async function searchMyArchive(args: { data?: any } = {}) {
       .limit(80)
     if (pErr) {
       console.error("[server]", pErr)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     const pool = (pieces ?? []).filter((p) => p.id !== data.exclude_piece_id)
     if (pool.length === 0) return []
@@ -439,7 +440,7 @@ export async function searchMyArchive(args: { data?: any } = {}) {
       .order("order", { ascending: true })
     if (bErr) {
       console.error("[server]", bErr)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     const needle = data.q.toLowerCase()
     type Hit = {
@@ -519,7 +520,7 @@ export async function getCoAuthors(args: { data?: any } = {}) {
       .from("piece_coauthors")
       .select("id, user_id, profile:profiles(handle, display_name, avatar_url)")
       .eq("piece_id", data.pieceId)
-    if (error) throw new Error("Failed to load co-authors")
+    if (error) throw new UserError("Failed to load co-authors")
     return coauthors ?? []
   }
   return await __handler({ data: args.data as { pieceId: string }, context })

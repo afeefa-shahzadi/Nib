@@ -19,6 +19,7 @@ import {
 } from "@/actions/social"
 import { toast } from "sonner"
 import { Actor, Notif } from "@/lib/types/content"
+import { errorText } from "@/lib/user-error"
 
 function relTime(iso: string) {
   const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000)
@@ -107,7 +108,7 @@ export function NotificationsBell() {
       )
       toast.success("All marked as read")
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 

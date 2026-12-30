@@ -56,6 +56,7 @@ interface ComposerHeaderProps {
 import { dispatchNewsletter } from "@/actions/newsletter"
 import { toast } from "sonner"
 import { Mail, HelpCircle } from "lucide-react"
+import { errorText } from "@/lib/user-error"
 
 export function ComposerHeader({
   status,
@@ -127,7 +128,7 @@ export function ComposerHeader({
         toast.error(res?.error || "Couldn't send the newsletter.")
       }
     } catch (e: any) {
-      toast.error(e instanceof Error ? e.message : "Failed to send newsletter")
+      toast.error(errorText(e, "Failed to send newsletter"))
     } finally {
       setSending(false)
     }

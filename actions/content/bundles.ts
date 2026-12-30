@@ -5,6 +5,7 @@ import { ActionContext } from "@/lib/types/actions"
 import { hasStudioAccess } from "@/lib/plan"
 import { SupabaseClient } from "@supabase/supabase-js"
 import { getViewablePiece } from "./helpers"
+import { UserError } from "@/lib/user-error"
 
 async function assertBundleOwner(
   supabase: SupabaseClient,
@@ -16,7 +17,7 @@ async function assertBundleOwner(
     .select("author_id")
     .eq("id", bundleId)
     .maybeSingle()
-  if (!bundle || bundle.author_id !== userId) throw new Error("Not authorized")
+  if (!bundle || bundle.author_id !== userId) throw new UserError("Not authorized")
 }
 
 // ---------- CREATOR: bundles ----------
@@ -37,7 +38,7 @@ export async function listMyBundles() {
       .order("created_at", { ascending: false })
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return (data ?? []).map(({ bundle_items, author, ...b }: any) => ({
       ...b,
@@ -70,10 +71,10 @@ export async function createBundle(args: { data?: any } = {}) {
     }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
     if (!hasStudioAccess(profile?.plan)) {
-      throw new Error("This feature requires the Studio or Organizations plan.")
+      throw new UserError("This feature requires the Studio or Organizations plan.")
     }
 
     // bundles.workspace_id is NOT NULL and ownership is tracked on author_id
@@ -96,7 +97,7 @@ export async function createBundle(args: { data?: any } = {}) {
     }).select("id").single()
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true, bundleId: b?.id }
   }
@@ -130,7 +131,7 @@ export async function deleteBundle(args: { data?: any } = {}) {
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
     if (!hasStudioAccess(profile?.plan)) {
-      throw new Error("This feature requires the Studio or Organizations plan.")
+      throw new UserError("This feature requires the Studio or Organizations plan.")
     }
 
     const { error } = await context.supabase
@@ -140,7 +141,7 @@ export async function deleteBundle(args: { data?: any } = {}) {
       .eq("author_id", context.userId!)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -175,7 +176,7 @@ export async function updateBundle(args: { data?: any } = {}) {
   }) => {
     const { data: profile } = await context.supabase.from("profiles").select("plan").eq("id", context.userId).single()
     if (!hasStudioAccess(profile?.plan)) {
-      throw new Error("This feature requires the Studio or Organizations plan.")
+      throw new UserError("This feature requires the Studio or Organizations plan.")
     }
 
     const patch: Record<string, unknown> = {}
@@ -192,7 +193,7 @@ export async function updateBundle(args: { data?: any } = {}) {
       .eq("author_id", context.userId!)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -234,7 +235,7 @@ export async function listBundleItems(args: { data?: any } = {}) {
       .order("position", { ascending: true })
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return items ?? []
   }
@@ -271,14 +272,14 @@ export async function addBundleItem(args: { data?: any } = {}) {
       .maybeSingle()
     if (bErr) {
       console.error("[server]", bErr)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     if (!bundle || bundle.author_id !== context.userId)
-      throw new Error("Not authorized")
+      throw new UserError("Not authorized")
     // Only the caller's own work or published public work can go in a bundle.
     if (data.content_object_id &&
         !(await getViewablePiece(context.supabase, data.content_object_id, context.userId)))
-      throw new Error("Piece not found")
+      throw new UserError("Piece not found")
     if (data.branch_id) {
       const { data: br } = await context.supabase
         .from("branches")
@@ -290,7 +291,7 @@ export async function addBundleItem(args: { data?: any } = {}) {
         : null
       const own = parent?.author_id === context.userId
       if (!br || !parent || (!own && (br.state !== "published" || br.visibility !== "public")))
-        throw new Error("Branch not found")
+        throw new UserError("Branch not found")
     }
     const { count } = await context.supabase
       .from("bundle_items")
@@ -304,7 +305,7 @@ export async function addBundleItem(args: { data?: any } = {}) {
     })
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -339,7 +340,7 @@ export async function removeBundleItem(args: { data?: any } = {}) {
       .select("bundle_id")
       .eq("id", data.id)
       .maybeSingle()
-    if (!item) throw new Error("Not authorized")
+    if (!item) throw new UserError("Not authorized")
     await assertBundleOwner(context.supabase, item.bundle_id, context.userId)
     const { error } = await context.supabase
       .from("bundle_items")
@@ -347,7 +348,7 @@ export async function removeBundleItem(args: { data?: any } = {}) {
       .eq("id", data.id)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -379,7 +380,7 @@ export async function reorderBundleItems(args: { data?: any } = {}) {
       .eq("id", data.bundle_id)
       .maybeSingle()
     if (bErr || !bundle || bundle.author_id !== context.userId)
-      throw new Error("Not authorized")
+      throw new UserError("Not authorized")
     for (let i = 0; i < data.ordered_ids.length; i++) {
       const { error } = await context.supabase
         .from("bundle_items")
@@ -388,7 +389,7 @@ export async function reorderBundleItems(args: { data?: any } = {}) {
         .eq("bundle_id", data.bundle_id)
       if (error) {
         console.error("[server]", error)
-        throw new Error("Reorder failed.")
+        throw new UserError("Reorder failed.")
       }
     }
     return { ok: true }

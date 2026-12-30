@@ -4,6 +4,7 @@ import { insertNotifications } from "@/lib/activity-notifications"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { checkRateLimit } from "@/lib/rate-limit.server"
+import { UserError } from "@/lib/user-error"
 
 // ---------- FOLLOW: counts + status ----------
 export async function getFollowStatus(args: { data?: any } = {}) {
@@ -66,13 +67,13 @@ export async function followAuthor(args: { data?: any } = {}) {
     data: { author_id: string }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     if (data.author_id === context.userId)
-      throw new Error("You can't follow yourself.")
+      throw new UserError("You can't follow yourself.")
     const rl = await checkRateLimit("follow", context.userId, 30, 3600)
-    if (!rl.ok) throw new Error("You're following and unfollowing a lot. Try again later.")
+    if (!rl.ok) throw new UserError("You're following and unfollowing a lot. Try again later.")
     const { data: target } = await supabaseAdmin.from("profiles").select("id").eq("id", data.author_id).maybeSingle()
-    if (!target) throw new Error("That writer doesn't exist.")
+    if (!target) throw new UserError("That writer doesn't exist.")
     // The follows insert fires a follower-count trigger that writes profiles;
     // under the cookie client (authenticated role) that write is grant-denied and
     // rolls back the whole insert, so the follow never persists. follower_id is
@@ -83,7 +84,7 @@ export async function followAuthor(args: { data?: any } = {}) {
       .insert({ author_id: data.author_id, follower_id: context.userId! })
     if (error && !/duplicate key/i.test(error.message)) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     
     // Welcome email + notification only the first time this reader follows this
@@ -186,9 +187,9 @@ export async function unfollowAuthor(args: { data?: any } = {}) {
     data: { author_id: string }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Sign in first.")
+    if (!context.userId) throw new UserError("Sign in first.")
     const rl = await checkRateLimit("follow", context.userId, 30, 3600)
-    if (!rl.ok) throw new Error("You're following and unfollowing a lot. Try again later.")
+    if (!rl.ok) throw new UserError("You're following and unfollowing a lot. Try again later.")
     // Same follower-count trigger as follow: route the delete through the service
     // role so the trigger's profiles write isn't grant-denied. Scoped to the
     // verified caller's own follow row.
@@ -200,7 +201,7 @@ export async function unfollowAuthor(args: { data?: any } = {}) {
       .eq("follower_id", context.userId!)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }

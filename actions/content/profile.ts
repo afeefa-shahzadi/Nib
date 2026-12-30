@@ -7,6 +7,7 @@ import { ActionContext } from "@/lib/types/actions"
 import { encryptSecret } from "@/lib/crypto"
 import { updateTag } from "next/cache"
 import { HANDLE_RE } from "@/lib/handle"
+import { UserError } from "@/lib/user-error"
 
 // ---------- AUTH: current user's app role(s) ----------
 export async function getMyRole() {
@@ -28,7 +29,7 @@ export async function getMyRole() {
       .eq("user_id", context.userId)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     const roles = (data ?? []).map((r: { role: string }) => r.role as string)
     const primary: "reader" | "creator" | "admin" = roles.includes("admin")
@@ -62,7 +63,7 @@ export async function getMyProfile() {
       .maybeSingle()
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     if (!data) return data
     // Never ship the raw BYOK key to the client — expose only whether one is set.
@@ -116,14 +117,14 @@ export async function updateMyProfile(args: { data?: any } = {}) {
     const patch: Record<string, unknown> = {}
     if (data.handle !== undefined) {
       data.handle = String(data.handle).trim().toLowerCase()
-      if (!HANDLE_RE.test(data.handle)) throw new Error("Handles are 3–30 letters, numbers or _.")
+      if (!HANDLE_RE.test(data.handle)) throw new UserError("Handles are 3–30 letters, numbers or _.")
       const { data: taken } = await context.supabase
         .from("profiles")
         .select("id")
         .eq("handle", data.handle)
         .neq("id", context.userId!)
         .maybeSingle()
-      if (taken) throw new Error("That handle is taken.")
+      if (taken) throw new UserError("That handle is taken.")
     }
     if (data.website !== undefined) patch.website = normalizeLink(data.website)
     if (data.links !== undefined) patch.links = normalizeLinks(data.links)
@@ -137,18 +138,18 @@ export async function updateMyProfile(args: { data?: any } = {}) {
           .eq("author_id", context.userId!)
           .eq("status", "published")
           .maybeSingle()
-        if (!own) throw new Error("You can only pin one of your published pieces.")
+        if (!own) throw new UserError("You can only pin one of your published pieces.")
       }
       patch.pinned_piece_id = data.pinned_piece_id || null
     }
     if (data.muted_notifications !== undefined) {
       if (!Array.isArray(data.muted_notifications) || data.muted_notifications.some((t) => !MUTABLE_TYPES.includes(t)))
-        throw new Error("Unknown notification type.")
+        throw new UserError("Unknown notification type.")
       patch.muted_notifications = [...new Set(data.muted_notifications)]
     }
     if (data.mention_policy !== undefined) {
       if (!["everyone", "following", "none"].includes(data.mention_policy))
-        throw new Error("Choose who can mention you.")
+        throw new UserError("Choose who can mention you.")
       patch.mention_policy = data.mention_policy
     }
     for (const k of [
@@ -189,7 +190,7 @@ export async function updateMyProfile(args: { data?: any } = {}) {
       .eq("id", context.userId)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -225,7 +226,7 @@ export async function deleteMyAccount() {
   }
 
   const __handler = async ({ context }: { context: ActionContext }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     await context.supabase
       .from("content_objects")
       .delete()
@@ -241,7 +242,7 @@ export async function deleteMyAccount() {
     const { error } = await supabaseAdmin.auth.admin.deleteUser(context.userId!)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -266,14 +267,14 @@ export async function toggleAuthorMode(args: { data?: any } = {}) {
     data: { enabled: boolean }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     if (data.enabled) {
       const { error } = await supabaseService
         .from("user_roles")
         .insert({ user_id: context.userId, role: "creator" })
       if (error && error.code !== "23505") {
         console.error("[server]", error)
-        throw new Error("Failed to enable author mode")
+        throw new UserError("Failed to enable author mode")
       }
     } else {
       const { error } = await supabaseService
@@ -283,7 +284,7 @@ export async function toggleAuthorMode(args: { data?: any } = {}) {
         .eq("role", "creator")
       if (error) {
         console.error("[server]", error)
-        throw new Error("Failed to disable author mode")
+        throw new UserError("Failed to disable author mode")
       }
     }
     return { ok: true }

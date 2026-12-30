@@ -5,6 +5,7 @@ import { ActionContext } from "@/lib/types/actions"
 import { getViewablePiece } from "@/actions/content/helpers"
 import { assertCanPost } from "@/lib/parental-consent"
 import { checkRateLimit } from "@/lib/rate-limit.server"
+import { UserError } from "@/lib/user-error"
 
 const MAX_BODY = 2000
 
@@ -24,7 +25,7 @@ export async function listBlockAnnotations(args: { data?: any } = {}) {
       .eq("content_object_id", data.content_object_id)
       .order("created_at", { ascending: true })
       .limit(500)
-    if (error) throw new Error("Request failed")
+    if (error) throw new UserError("Request failed")
     const userIds = Array.from(
       new Set((rows ?? []).map((r: { user_id: string }) => r.user_id))
     )
@@ -71,22 +72,22 @@ export async function createBlockAnnotation(args: { data?: any } = {}) {
     data: { content_object_id: string; block_id: string; body: string }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     await assertCanPost(context.userId)
     const body = String(data.body ?? "").trim()
-    if (!body) throw new Error("Write something first.")
-    if (body.length > MAX_BODY) throw new Error(`Keep it under ${MAX_BODY} characters.`)
+    if (!body) throw new UserError("Write something first.")
+    if (body.length > MAX_BODY) throw new UserError(`Keep it under ${MAX_BODY} characters.`)
     if (!(await getViewablePiece(supabaseAdmin, data.content_object_id, context.userId)))
-      throw new Error("Piece not found")
+      throw new UserError("Piece not found")
     const { data: block } = await supabaseAdmin
       .from("blocks")
       .select("content_object_id")
       .eq("id", data.block_id)
       .maybeSingle()
     if (!block || block.content_object_id !== data.content_object_id)
-      throw new Error("Block not found")
+      throw new UserError("Block not found")
     const rl = await checkRateLimit("annotate", context.userId, 30, 600)
-    if (!rl.ok) throw new Error("You're posting a lot. Try again in a few minutes.")
+    if (!rl.ok) throw new UserError("You're posting a lot. Try again in a few minutes.")
     const { data: row, error } = await context.supabase
       .from("block_annotations")
       .insert({
@@ -99,7 +100,7 @@ export async function createBlockAnnotation(args: { data?: any } = {}) {
       .single()
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     const { tickQuest } = await import("@/lib/quests.server")
     await tickQuest(context.userId!, "annotate_1")
@@ -146,7 +147,7 @@ export async function deleteBlockAnnotation(args: { data?: any } = {}) {
       .eq("user_id", context.userId!)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }

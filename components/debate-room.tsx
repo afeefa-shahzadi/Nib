@@ -30,6 +30,7 @@ import { sanitize } from "@/components/block-renderer"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Reply } from "lucide-react"
+import { errorText } from "@/lib/user-error"
 
 // Radix Select items can't use "", so the whole-piece choice gets a sentinel.
 const WHOLE_PIECE = "__piece"
@@ -187,7 +188,7 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
       // Swap the placeholder for the saved reply; if this fails the reply is still posted.
       await fetchMsgs({ data: { room_id: roomId } }).then(setMsgs).catch(() => {})
     } catch (e: any) {
-      toast.error(e instanceof Error ? e.message : "Failed to post")
+      toast.error(errorText(e, "Failed to post"))
       // Revert optimistic update on failure
       setMsgs((prev) => prev.filter((m) => m.id !== tempId))
       setBody(currentBody)
@@ -204,7 +205,7 @@ export function DebateRoom({ roomId, title, prompt, authed }: Props) {
       setSummary(r.summary)
       setEditingSummary(false)
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { logError } from "@/actions/errors"
+import { isUserError } from "@/lib/user-error"
 
 export default function GlobalError({
   error,
@@ -31,7 +32,7 @@ export default function GlobalError({
             <div className="text-5xl">🍄</div>
             <h2 className="text-xl font-semibold">Something went wrong</h2>
             <p className="text-sm text-[oklch(0.68_0.012_70)]">
-              {error.digest
+              {error.digest && !isUserError(error)
                 ? `Error ID: ${error.digest}`
                 : "An unexpected error occurred."}
             </p>

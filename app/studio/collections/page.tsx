@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/command"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Bookmark, ExternalLink, Pencil, Plus, Trash2, X } from "lucide-react"
+import { errorText } from "@/lib/user-error"
 
 type Row = Awaited<ReturnType<typeof myCollections>>[number]
 type Piece = { id: string; title: string }
@@ -69,7 +70,7 @@ export default function CollectionsPage() {
       toast.success("Collection deleted.")
       q.refetch()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -246,7 +247,7 @@ function CollectionPieces({
       iq.refetch()
       onChanged()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
 
@@ -378,7 +379,7 @@ function CollectionDialog({
       }
       onSaved()
     } catch (err) {
-      toast.error((err as Error).message)
+      toast.error(errorText(err))
     } finally {
       setBusy(false)
     }

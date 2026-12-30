@@ -9,6 +9,7 @@ import { NibDispatchEmail } from "@/emails/nib-dispatch"
 import { sendBulkDispatch } from "@/lib/newsletter-send"
 import { fromName } from "@/lib/email-layout"
 import React from "react"
+import { UserError } from "@/lib/user-error"
 
 export async function dispatchNewsletter(_args: { data?: any } = {}) {
   const data = _args.data as { pieceId: string; previewOnly?: boolean }
@@ -19,7 +20,7 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
   const {
     data: { user },
   } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Unauthorized")
+  if (!user) throw new UserError("Unauthorized")
 
   // Fetch piece details
   const { data: piece } = await supabase
@@ -30,9 +31,9 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
     .eq("id", pieceId)
     .single()
 
-  if (!piece) throw new Error("Piece not found")
+  if (!piece) throw new UserError("Piece not found")
   if (piece.author_id !== user.id)
-    throw new Error("Unauthorized to dispatch this piece")
+    throw new UserError("Unauthorized to dispatch this piece")
 
   const profiles = Array.isArray(piece.profiles)
     ? piece.profiles[0]

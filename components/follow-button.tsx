@@ -13,6 +13,7 @@ import {
   isFollowing,
   getFollowStatus,
 } from "@/actions/social"
+import { errorText } from "@/lib/user-error"
 
 interface Props {
   authorId: string
@@ -108,7 +109,7 @@ export function FollowButton({
         )
       }
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }

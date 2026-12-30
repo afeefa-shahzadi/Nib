@@ -4,6 +4,7 @@ import { getMyRole } from "@/actions/content/profile"
 import { WAITLIST_ITEMS, type WaitlistItem } from "@/lib/waitlist"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { headers } from "next/headers"
+import { UserError } from "@/lib/user-error"
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -49,7 +50,7 @@ export async function listWaitlist(): Promise<
         .order("created_at", { ascending: false })
         .limit(10),
     ])
-    if (e1 || e2) throw new Error("Could not load waitlist")
+    if (e1 || e2) throw new UserError("Could not load waitlist")
     if (count) out.push({ item, count, recent: (data ?? []) as { email: string; created_at: string }[] })
   }
   return out

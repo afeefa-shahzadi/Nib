@@ -2,6 +2,7 @@
 "use server"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { UserError } from "@/lib/user-error"
 
 // ---------- NOTIFICATIONS ----------
 export async function listNotifications(opts: { before?: string } = {}) {
@@ -23,7 +24,7 @@ export async function listNotifications(opts: { before?: string } = {}) {
     const { data, error } = await q.order("created_at", { ascending: false }).limit(50)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
 
     const actorIds = new Set<string>()
@@ -96,7 +97,7 @@ export async function markAllNotificationsRead() {
       .is("read_at", null)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -126,7 +127,7 @@ export async function markNotificationRead(args: { data?: any } = {}) {
       .eq("user_id", context.userId!)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }

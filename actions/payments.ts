@@ -8,6 +8,7 @@ import { assertBundleMonetizable, assertMonetizable } from "@/lib/nsfw"
 import { resolveCuratorAttribution } from "@/lib/curator-attribution"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { rzFetch } from "@/lib/razorpay/api"
+import { UserError } from "@/lib/user-error"
 
 // ₹20 tip floor: below this the gateway's per-txn fee (~2% + GST, min ~₹2–3)
 // can exceed the platform cut, so the payment clears at a loss. Piece/bundle
@@ -41,12 +42,12 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
     context: ActionContext
   }) => {
     const { userId } = context
-    if (!userId) throw new Error("Sign in to continue.")
+    if (!userId) throw new UserError("Sign in to continue.")
     // Each order is a payment attempt; cap them per user to blunt card-testing
     // and order spam through this endpoint.
     const rl = await checkRateLimit("order_create", userId, 20, 600)
     if (!rl.ok)
-      throw new Error("Too many payment attempts. Please wait a few minutes.")
+      throw new UserError("Too many payment attempts. Please wait a few minutes.")
 
     // The charged amount is authoritative server-side. Only a tip takes its
     // amount from the client; a bundle is priced from the DB. Never trust the
@@ -57,15 +58,15 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
     if (data.kind === "bundle") {
       // Price and author come from the DB. A bundle purchase opens the pieces
       // in that bundle only (viewerHasAuthorAccess).
-      if (!data.bundleId) throw new Error("bundleId required")
+      if (!data.bundleId) throw new UserError("bundleId required")
       const { data: b } = await supabaseAdmin
         .from("bundles")
         .select("author_id, price, visibility")
         .eq("id", data.bundleId)
         .maybeSingle()
       if (!b || b.visibility !== "public" || !Number.isInteger(b.price) || b.price <= 0)
-        throw new Error("This item isn't available for purchase.")
-      if (b.author_id === userId) throw new Error("You can't buy your own bundle.")
+        throw new UserError("This item isn't available for purchase.")
+      if (b.author_id === userId) throw new UserError("You can't buy your own bundle.")
       await assertBundleMonetizable(supabaseAdmin, data.bundleId)
       const { data: owned } = await supabaseAdmin
         .from("purchases")
@@ -75,21 +76,21 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
         .eq("kind", "bundle")
         .eq("status", "paid")
         .limit(1)
-      if (owned?.length) throw new Error("You already own this bundle.")
+      if (owned?.length) throw new UserError("You already own this bundle.")
       resolvedAuthorId = b.author_id
       chargePaise = b.price
     } else if (data.kind === "piece") {
       // Price and author come from the DB, never the request body. A piece
       // purchase unlocks that piece only (viewerHasAuthorAccess).
-      if (!data.contentObjectId) throw new Error("contentObjectId required")
+      if (!data.contentObjectId) throw new UserError("contentObjectId required")
       const { data: piece } = await supabaseAdmin
         .from("content_objects")
         .select("author_id, price_paise, status")
         .eq("id", data.contentObjectId)
         .maybeSingle()
       if (!piece || piece.status !== "published" || !piece.price_paise)
-        throw new Error("This item isn't available for purchase.")
-      if (piece.author_id === userId) throw new Error("You can't buy your own piece.")
+        throw new UserError("This item isn't available for purchase.")
+      if (piece.author_id === userId) throw new UserError("You can't buy your own piece.")
       await assertMonetizable(supabaseAdmin, data.contentObjectId)
       const { data: owned } = await supabaseAdmin
         .from("purchases")
@@ -99,26 +100,26 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
         .eq("kind", "piece")
         .eq("status", "paid")
         .limit(1)
-      if (owned?.length) throw new Error("You already own this piece.")
+      if (owned?.length) throw new UserError("You already own this piece.")
       resolvedAuthorId = piece.author_id
       chargePaise = piece.price_paise
     } else {
       // tip: client-set amount, floored.
       if (!Number.isInteger(data.amountPaise) || data.amountPaise <= 0)
-        throw new Error("Invalid amount")
+        throw new UserError("Invalid amount")
       if (data.amountPaise < MIN_TIP_PAISE)
-        throw new Error(`Minimum tip is ₹${MIN_TIP_PAISE / 100}`)
-      if (!data.authorId) throw new Error("authorId required")
+        throw new UserError(`Minimum tip is ₹${MIN_TIP_PAISE / 100}`)
+      if (!data.authorId) throw new UserError("authorId required")
       // Block self-tipping: it's a net loss after fees, but it inflates the
       // creator's own GMV toward the reduced-fee cap — a self-wash. Not allowed.
       if (data.authorId === userId)
-        throw new Error("You can't tip yourself.")
+        throw new UserError("You can't tip yourself.")
       const { data: prof } = await supabaseAdmin
         .from("profiles")
         .select("id")
         .eq("id", data.authorId)
         .single()
-      if (!prof) throw new Error("Recipient not found")
+      if (!prof) throw new UserError("Recipient not found")
       // Tip pinned to a specific piece: same NSFW rule applies.
       if (data.contentObjectId)
         await assertMonetizable(supabaseAdmin, data.contentObjectId)
@@ -166,7 +167,7 @@ export async function createRazorpayOrder(args: { data?: any } = {}) {
     })
     if (error) {
       console.error("[payments] insert purchase failed", error)
-      throw new Error("Could not create order. Please try again.")
+      throw new UserError("Could not create order. Please try again.")
     }
 
     return {
@@ -218,9 +219,9 @@ export async function verifyRazorpayPayment(args: { data?: any } = {}) {
     const a = Buffer.from(expected)
     const b = Buffer.from(data.razorpay_signature)
     if (a.length !== b.length || !timingSafeEqual(a, b)) {
-      throw new Error("Invalid payment signature")
+      throw new UserError("Invalid payment signature")
     }
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
 
     // Settle via the shared helper so the ledger credit + notification happen
     // exactly once, regardless of whether this confirm or the webhook wins the
@@ -265,9 +266,9 @@ async function ensureTierPlan(tierId: string) {
     .select("id, name, price_cents, razorpay_plan_id, author_id")
     .eq("id", tierId)
     .single()
-  if (error || !tier) throw new Error("Tier not found")
+  if (error || !tier) throw new UserError("Tier not found")
   if (tier.price_cents <= 0)
-    throw new Error("Tier is free; no subscription needed")
+    throw new UserError("Tier is free; no subscription needed")
   if (tier.razorpay_plan_id) return tier
 
   const plan = (await rzFetch("/plans", {
@@ -311,10 +312,10 @@ export async function createRazorpaySubscription(
     }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Sign in to continue.")
+    if (!context.userId) throw new UserError("Sign in to continue.")
     const tier = await ensureTierPlan(data.tierId)
     if (tier.author_id === context.userId)
-      throw new Error("You can't subscribe to your own plan.")
+      throw new UserError("You can't subscribe to your own plan.")
     const { data: active } = await supabaseAdmin
       .from("memberships")
       .select("id")
@@ -322,7 +323,7 @@ export async function createRazorpaySubscription(
       .eq("author_id", tier.author_id)
       .eq("status", "active")
       .limit(1)
-    if (active?.length) throw new Error("You're already a member of this author.")
+    if (active?.length) throw new UserError("You're already a member of this author.")
 
     const sub = (await rzFetch("/subscriptions", {
       method: "POST",
@@ -350,7 +351,7 @@ export async function createRazorpaySubscription(
     })
     if (error) {
       console.error("[payments] insert subscription failed", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
 
     return { subscriptionId: sub.id, keyId: process.env.RAZORPAY_KEY_ID! }

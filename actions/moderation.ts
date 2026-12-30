@@ -2,6 +2,7 @@
 
 import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { applyStrike, clearRestriction } from "@/lib/restrictions"
+import { UserError } from "@/lib/user-error"
 
 // Asserts the caller has the 'admin' role. Returns a service-role client + caller id.
 // Identity comes from the cookie-aware client (the verified session); the role
@@ -11,7 +12,7 @@ export async function requireAdmin() {
   const auth = await createClient()
   const { data: authData } = await auth.auth.getUser()
   const userId = authData?.user?.id
-  if (!userId) throw new Error("Unauthorized")
+  if (!userId) throw new UserError("Unauthorized")
 
   const supabaseAdmin = await createServiceRoleClient()
   const { data, error } = await supabaseAdmin
@@ -19,7 +20,7 @@ export async function requireAdmin() {
     .select("role")
     .eq("user_id", userId)
   if (error || !(data ?? []).some((r: { role: string }) => r.role === "admin")) {
-    throw new Error("Unauthorized")
+    throw new UserError("Unauthorized")
   }
   return { supabaseAdmin, userId }
 }
@@ -34,7 +35,7 @@ export async function listReports(status?: string) {
     .order("created_at", { ascending: false })
   if (error) {
     console.error("[server] Failed to list reports:", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
 
   // Join reported pieces + author handles (admin client, two lookups + a map).
@@ -263,7 +264,7 @@ export async function listAppeals(): Promise<PendingAppeal[]> {
     .order("created_at", { ascending: true })
   if (error) {
     console.error("[server] listAppeals failed:", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
 
   const ids = [...new Set((appeals ?? []).map((a: { user_id: string }) => a.user_id))]
@@ -291,7 +292,7 @@ export async function listAppeals(): Promise<PendingAppeal[]> {
 export async function resolveAppeal(args: { data: { id: string; decision: "lift" | "deny" } }) {
   const { supabaseAdmin, userId } = await requireAdmin()
   const { id, decision } = args.data
-  if (decision !== "lift" && decision !== "deny") throw new Error("Invalid decision")
+  if (decision !== "lift" && decision !== "deny") throw new UserError("Invalid decision")
 
   const { data: appeal } = await supabaseAdmin
     .from("restriction_appeals")
@@ -304,7 +305,7 @@ export async function resolveAppeal(args: { data: { id: string; decision: "lift"
     .eq("status", "pending")
     .select("user_id")
     .maybeSingle()
-  if (!appeal) throw new Error("Appeal not found or already resolved.")
+  if (!appeal) throw new UserError("Appeal not found or already resolved.")
 
   if (decision === "lift") {
     await clearRestriction(supabaseAdmin, (appeal as { user_id: string }).user_id, userId)

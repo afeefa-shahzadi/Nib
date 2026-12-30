@@ -15,6 +15,7 @@ import {
   restoreFromCounterNotice,
 } from "@/actions/dmca"
 import { formatRelativeTime } from "@/lib/utils"
+import { errorText } from "@/lib/user-error"
 
 const NOTICE_STATUSES = ["received", "actioned", "rejected"] as const
 
@@ -59,7 +60,7 @@ export function DmcaQueue({
         if (res.success) toast.success(ok)
         else toast.error(res.error || "Action failed")
       } catch (e) {
-        toast.error((e as Error).message)
+        toast.error(errorText(e))
       } finally {
         setBusy(null)
         router.refresh()

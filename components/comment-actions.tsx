@@ -5,6 +5,7 @@ import { ConfirmDialog } from "./confirm-dialog"
 import { toggleCommentVote, togglePinComment, deleteComment } from "@/actions/comments"
 import { toast } from "sonner"
 import { ReportButton } from "./report-button"
+import { errorText } from "@/lib/user-error"
 
 export type CommentData = {
   id: string
@@ -64,7 +65,7 @@ export function CommentActions({
     try {
       await toggleCommentVote(comment.id, next as 0 | 1 | -1)
     } catch (e: Error | unknown) {
-      toast.error((e as Error).message || "Couldn't save your vote.")
+      toast.error(errorText(e, "Couldn't save your vote."))
       setUserVote(prev)
       setUpvotes(before.up)
       setDownvotes(before.down)
@@ -76,7 +77,7 @@ export function CommentActions({
       await deleteComment(comment.id)
       onDeleted()
     } catch (e: Error | unknown) {
-      toast.error((e as Error).message || "Failed to delete")
+      toast.error(errorText(e, "Failed to delete"))
     }
   }
 
@@ -87,7 +88,7 @@ export function CommentActions({
       await togglePinComment(comment.id, next)
       onRefresh()
     } catch (e: Error | unknown) {
-      toast.error((e as Error).message || "Failed to pin")
+      toast.error(errorText(e, "Failed to pin"))
       setIsPinned(!next)
     }
   }

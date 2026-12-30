@@ -81,6 +81,7 @@ import dynamic from "next/dynamic"
 
 // Conditional UI: fetch on first use, not with the reader shell.
 import { debateBlock } from "@/lib/debate-block"
+import { errorText } from "@/lib/user-error"
 const DebateRoom = dynamic(() => import("@/components/debate-room").then((m) => m.DebateRoom), { ssr: false })
 const AnnotationDialog = dynamic(() => import("@/components/reader/annotation-dialog").then((m) => m.AnnotationDialog), { ssr: false })
 const SubscribeModal = dynamic(() => import("@/components/reader/subscribe-modal").then((m) => m.SubscribeModal), { ssr: false })
@@ -149,7 +150,7 @@ export function ReaderClient({
         router.refresh()
       }
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     }
   }
   const [showFollowDialog, setShowFollowDialog] = useState(false)

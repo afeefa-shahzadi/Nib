@@ -26,6 +26,7 @@ import { useState, type ReactNode } from "react"
 import { AuthorStats, AuthorActivity } from "@/lib/types/content"
 import { formatCompactNumber } from "@/lib/utils"
 import { useMyPlan } from "@/hooks/use-my-plan"
+import { errorText } from "@/lib/user-error"
 
 function rupees(paise: number) {
   return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
@@ -80,7 +81,7 @@ export function AuthorDashboardClient({
       const p = await createPiece({ data: { title: "Untitled piece" } })
       router.push("/studio/drafts/" + p.id)
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
       setIsCreating(false)
     }
   }

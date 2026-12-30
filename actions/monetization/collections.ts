@@ -3,6 +3,7 @@
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { excludeNsfw } from "@/lib/nsfw"
 import { ActionContext } from "@/lib/types/actions"
+import { UserError } from "@/lib/user-error"
 
 // ============== ANNOTATION UPVOTES ==============
 export async function upvoteAnnotation(args: { data?: any } = {}) {
@@ -21,14 +22,14 @@ export async function upvoteAnnotation(args: { data?: any } = {}) {
     data: { annotationId: string }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
 
     const { error } = await supabaseAdmin
       .from("annotation_upvotes")
       .insert({ annotation_id: data.annotationId, user_id: context.userId })
     if (error && !error.message.includes("duplicate")) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
 
     // Award the annotation's author 10 points — only on a genuinely new upvote
@@ -138,7 +139,7 @@ export async function createCollection(args: { data?: any } = {}) {
     }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     const { data: row, error } = await supabaseAdmin
       .from("collections")
       .insert({
@@ -157,7 +158,7 @@ export async function createCollection(args: { data?: any } = {}) {
       .single()
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { id: row.id }
   }
@@ -194,7 +195,7 @@ export async function addToCollection(args: { data?: any } = {}) {
       .eq("id", data.collectionId)
       .single()
     if (!c || c.curator_id !== context.userId)
-      throw new Error("Not your collection")
+      throw new UserError("Not your collection")
     // collection_items has no user write policy (curator is checked above);
     // the cookie-bound client is denied, so write with the service role.
     const svc = supabaseAdmin
@@ -204,7 +205,7 @@ export async function addToCollection(args: { data?: any } = {}) {
     })
     if (error && !error.message.includes("duplicate")) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { success: true }
   }
@@ -236,7 +237,7 @@ export async function removeFromCollection(args: { data?: any } = {}) {
       .eq("id", data.collectionId)
       .single()
     if (!c || c.curator_id !== context.userId)
-      throw new Error("Not your collection")
+      throw new UserError("Not your collection")
     await supabaseAdmin
       .from("collection_items")
       .delete()
@@ -319,7 +320,7 @@ export async function getCollection(args: { data?: any } = {}) {
     // Private collections (incl. the personal "Saved" list) are viewable by
     // their curator — every link to one used to 404 for its own owner.
     if (!col || (!col.is_public && col.curator_id !== viewerId))
-      throw new Error("Not found")
+      throw new UserError("Not found")
     const { data: items } = await supabaseAdmin
       .from("collection_items")
       // collection_items has no `position` column — ordering by it made the
@@ -423,8 +424,8 @@ async function ownCuratedCollection(id: string) {
     .select("id, curator_id, is_personal")
     .eq("id", id)
     .maybeSingle()
-  if (!c || !_auth?.user?.id || c.curator_id !== _auth.user.id) throw new Error("Not your collection")
-  if (c.is_personal) throw new Error("Your Saved list can't be changed here")
+  if (!c || !_auth?.user?.id || c.curator_id !== _auth.user.id) throw new UserError("Not your collection")
+  if (c.is_personal) throw new UserError("Your Saved list can't be changed here")
   return supabaseAdmin
 }
 
@@ -439,17 +440,17 @@ export async function updateCollection(args: { data?: any } = {}) {
   }
   const db = await ownCuratedCollection(d.id)
   const title = (d.title ?? "").trim()
-  if (title.length < 2 || title.length > 120) throw new Error("Give the collection a title of 2 to 120 characters")
+  if (title.length < 2 || title.length > 120) throw new UserError("Give the collection a title of 2 to 120 characters")
   const patch: Record<string, unknown> = { title, description: (d.description ?? "").trim() || null }
   if (d.collection_type !== undefined) {
-    if (!COLLECTION_TYPES.includes(d.collection_type)) throw new Error("Unknown collection type")
+    if (!COLLECTION_TYPES.includes(d.collection_type)) throw new UserError("Unknown collection type")
     patch.collection_type = d.collection_type
   }
   if (d.is_public !== undefined) patch.is_public = !!d.is_public
   const { error } = await db.from("collections").update(patch).eq("id", d.id)
   if (error) {
     console.error("[server]", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
   return { ok: true }
 }
@@ -462,7 +463,7 @@ export async function deleteCollection(args: { data?: any } = {}) {
   const { error } = await db.from("collections").delete().eq("id", id)
   if (error) {
     console.error("[server]", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
   return { ok: true }
 }

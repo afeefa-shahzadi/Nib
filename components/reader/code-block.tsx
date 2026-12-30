@@ -10,6 +10,7 @@ import { CodePreview, isWebBlock } from "@/components/code-preview"
 import { Play, Loader2, FileCode2, X, Copy, Check, Eye, RotateCcw, Info } from "lucide-react"
 import Editor from "react-simple-code-editor"
 import { useAuth } from "@/hooks/use-auth"
+import { errorText } from "@/lib/user-error"
 
 export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: boolean }) {
   const fallbackText = getText(block.content)
@@ -62,7 +63,7 @@ export function CodeBlock({ block, isPreview }: { block: Block; isPreview?: bool
         setOutputTab("console")
       }
     } catch (e: any) {
-      setOutput({ stdout: "", stderr: e instanceof Error ? e.message : "Execution error" })
+      setOutput({ stdout: "", stderr: errorText(e, "Execution error") })
       setOutputTab("console")
     }
   }

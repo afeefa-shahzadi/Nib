@@ -23,6 +23,7 @@ import { formatRelativeTime } from "@/lib/utils"
 import { COMMENTS_PAGE } from "@/lib/comments"
 
 import { CommentActions, type CommentData } from "./comment-actions"
+import { errorText } from "@/lib/user-error"
 
 // The editor gives HTML ("<p></p>" when empty); check for real text.
 const hasText = (html: string) => !!html.replace(/<[^>]*>|&nbsp;/g, "").trim()
@@ -80,7 +81,7 @@ export function CommentsSheet({
       setComments((cur) => cur.map((x) => (x.id === id ? { ...x, body: saved, edited_at: new Date().toISOString() } : x)))
       setEditingId(null)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't save your edit.")
+      toast.error(errorText(e, "Couldn't save your edit."))
     } finally {
       setSavingEdit(false)
     }
@@ -198,7 +199,7 @@ export function CommentsSheet({
       const refreshed = await listComments({ data: { piece_id: pieceId } }) as any as CommentData[]
       setComments(withFirstPage(refreshed))
     } catch (e: any) {
-      toast.error(e instanceof Error ? e.message : "Error posting comment")
+      toast.error(errorText(e, "Error posting comment"))
     } finally {
       setPosting(false)
     }

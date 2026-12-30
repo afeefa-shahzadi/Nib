@@ -4,6 +4,7 @@ import { moderationMessage } from "@/lib/restrictions"
 import { createAdminClient, createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { clearHeld, holdEdits } from "@/lib/content/pending-edits"
+import { UserError } from "@/lib/user-error"
 
 export async function saveBlocks(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
@@ -41,10 +42,10 @@ export async function saveBlocks(args: { data?: any } = {}) {
       .maybeSingle()
     if (pErr) {
       console.error("[server]", pErr)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     if (!piece || piece.author_id !== context.userId)
-      throw new Error("Not authorized")
+      throw new UserError("Not authorized")
 
     // 1. Determine payload IDs
     const payloadIds = data.blocks.map((b) => b.id).filter(Boolean) as string[]
@@ -62,7 +63,7 @@ export async function saveBlocks(args: { data?: any } = {}) {
             b.content_object_id !== data.content_object_id
         )
       )
-        throw new Error("Not authorized")
+        throw new UserError("Not authorized")
     }
 
     // Readers see the live blocks, so edits to a published piece wait for Update.
@@ -80,13 +81,13 @@ export async function saveBlocks(args: { data?: any } = {}) {
         .delete()
         .eq("content_object_id", data.content_object_id)
         .not("id", "in", `(${payloadIds.join(",")})`)
-      if (delErr) throw new Error(moderationMessage(delErr) ?? "Failed to prune removed blocks")
+      if (delErr) throw new UserError(moderationMessage(delErr) ?? "Failed to prune removed blocks")
     } else {
       const { error: delErr } = await context.supabase
         .from("blocks")
         .delete()
         .eq("content_object_id", data.content_object_id)
-      if (delErr) throw new Error(moderationMessage(delErr) ?? "Failed to prune removed blocks")
+      if (delErr) throw new UserError(moderationMessage(delErr) ?? "Failed to prune removed blocks")
     }
 
     if (data.blocks.length === 0) {
@@ -130,7 +131,7 @@ export async function saveBlocks(args: { data?: any } = {}) {
           .upsert(existingRows)
         if (upErr) {
           console.error("[server]", upErr)
-          throw new Error("Failed to save block content")
+          throw new UserError("Failed to save block content")
         }
       }
       if (newRows.length > 0) {
@@ -139,7 +140,7 @@ export async function saveBlocks(args: { data?: any } = {}) {
           .insert(newRows)
         if (insErr) {
           console.error("[server]", insErr)
-          throw new Error("Failed to save block content")
+          throw new UserError("Failed to save block content")
         }
       }
     }
@@ -160,7 +161,7 @@ export async function saveBlocks(args: { data?: any } = {}) {
       
       if (orderErr) {
         console.error("[server] Order update error", orderErr)
-        throw new Error("Failed to sync block ordering")
+        throw new UserError("Failed to sync block ordering")
       }
     }
 

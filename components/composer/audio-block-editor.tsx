@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase/client"
+import { errorText } from "@/lib/user-error"
 
 interface Props {
   audioUrl?: string
@@ -70,7 +71,7 @@ export function AudioBlockEditor({
       onChange({ audioUrl: pub.publicUrl })
       toast.success(isVid ? "Video uploaded" : "Audio uploaded")
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setUploading(false)
     }

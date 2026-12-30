@@ -9,6 +9,7 @@ import { alertOps } from "@/lib/alerts"
 import { checkRateLimit } from "@/lib/rate-limit.server"
 import { splitSale } from "@/lib/revenue-split"
 import { SupabaseClient } from "@supabase/supabase-js"
+import { UserError } from "@/lib/user-error"
 
 const RZ_BASE = "https://api.razorpay.com/v1"
 // ₹400 minimum so Razorpay payout fees don't eat small balances
@@ -20,7 +21,7 @@ const HOLD_MS = 7 * 24 * 3600_000
 function rzAuth() {
   const id = process.env.RAZORPAY_KEY_ID
   const secret = process.env.RAZORPAY_KEY_SECRET
-  if (!id || !secret) throw new Error("Razorpay not configured")
+  if (!id || !secret) throw new Error("Razorpay not configured") // internal: stays masked in production
   return "Basic " + Buffer.from(`${id}:${secret}`).toString("base64")
 }
 async function rz(path: string, init: RequestInit = {}) {
@@ -37,7 +38,7 @@ async function rz(path: string, init: RequestInit = {}) {
     const msg =
       (body as { error?: { description?: string } })?.error?.description ??
       `Razorpay ${res.status}`
-    throw new Error(msg)
+    throw new Error(msg) // internal: stays masked in production
   }
   return body
 }
@@ -101,7 +102,7 @@ export async function togglePieceMonetization(args: { data?: unknown } = {}) {
       .eq("id", data.contentObjectId)
       .single()
     if (!piece || piece.author_id !== context.userId)
-      throw new Error("Not your piece")
+      throw new UserError("Not your piece")
     const updates: Record<string, boolean> = {}
     if (data.tips_enabled !== undefined)
       updates.tips_enabled = data.tips_enabled
@@ -173,7 +174,7 @@ export async function addCreatorSponsorship(args: { data?: unknown } = {}) {
       .single()
 
     if (pieceError || piece?.author_id !== context.userId) {
-      throw new Error("Unauthorized to add sponsorship to this piece")
+      throw new UserError("Unauthorized to add sponsorship to this piece")
     }
 
     // Insert or update active sponsorship (if one already exists, we could just overwrite or create a new one. Let's just insert.)
@@ -189,7 +190,7 @@ export async function addCreatorSponsorship(args: { data?: unknown } = {}) {
 
     if (error) {
       console.error("[server]", error)
-      throw new Error("Failed to save sponsorship")
+      throw new UserError("Failed to save sponsorship")
     }
 
     return { ok: true }
@@ -230,7 +231,7 @@ export async function removeCreatorSponsorship(args: { data?: unknown } = {}) {
       .single()
 
     if (pieceError || piece?.author_id !== context.userId) {
-      throw new Error("Unauthorized to remove sponsorship from this piece")
+      throw new UserError("Unauthorized to remove sponsorship from this piece")
     }
 
     const { error } = await (await createAdminClient())
@@ -241,7 +242,7 @@ export async function removeCreatorSponsorship(args: { data?: unknown } = {}) {
 
     if (error) {
       console.error("[server]", error)
-      throw new Error("Failed to remove sponsorship")
+      throw new UserError("Failed to remove sponsorship")
     }
 
     return { ok: true }
@@ -275,9 +276,9 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
     }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Must be logged in to sponsor")
+    if (!context.userId) throw new UserError("Must be logged in to sponsor")
     if (!Number.isInteger(data.amountPaise) || data.amountPaise < 100000)
-      throw new Error("Minimum sponsorship is ₹1,000")
+      throw new UserError("Minimum sponsorship is ₹1,000")
     const supabaseAdmin = await createAdminClient()
     // Sponsoring your own piece would wash money into your own earnings.
     const { data: piece } = await supabaseAdmin
@@ -286,7 +287,7 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
       .eq("id", data.contentObjectId)
       .maybeSingle()
     if (piece?.author_id === context.userId)
-      throw new Error("You can't sponsor your own piece.")
+      throw new UserError("You can't sponsor your own piece.")
     await assertMonetizable(supabaseAdmin, data.contentObjectId)
 
     // rz() already returns parsed JSON and throws on API error.
@@ -311,7 +312,7 @@ export async function createSponsorshipOrder(args: { data?: unknown } = {}) {
     })
     if (error) {
       console.error("[sponsorship]", error)
-      throw new Error("Could not create sponsorship order")
+      throw new UserError("Could not create sponsorship order")
     }
 
     return {
@@ -404,7 +405,7 @@ export async function activateSponsorship(svc: SupabaseClient, orderId: string, 
         })
       }
     } else if (error) {
-      throw new Error("Activation failed")
+      throw new UserError("Activation failed")
     }
 
   return { success: true, endsAt: ends.toISOString() }
@@ -436,10 +437,10 @@ export async function verifySponsorshipPayment(args: { data?: unknown } = {}) {
     const a = Buffer.from(expected)
     const b = Buffer.from(data.razorpay_signature)
     if (a.length !== b.length || !timingSafeEqual(a, b))
-      throw new Error("Invalid signature")
+      throw new UserError("Invalid signature")
 
     const res = await activateSponsorship(supabaseAdmin, data.razorpay_order_id, data.razorpay_payment_id)
-    if (!res) throw new Error("Sponsorship not found")
+    if (!res) throw new UserError("Sponsorship not found")
     return res
   }
   return await __handler({
@@ -527,9 +528,9 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     const rl = await checkRateLimit("payout_request", context.userId, 20, 3600)
-    if (!rl.ok) throw new Error("Too many payout attempts. Please wait.")
+    if (!rl.ok) throw new UserError("Too many payout attempts. Please wait.")
     // Reputation gate: a restricted creator can't withdraw while penalized.
     // restricted_until is service-role-only (a user client reads null and the
     // gate opens); supabaseAdmin is the service role.
@@ -540,9 +541,9 @@ export async function requestPayout(args: { data?: unknown } = {}) {
       !Number.isInteger(data.amountPaise) ||
       data.amountPaise < MIN_PAYOUT_PAISE
     )
-      throw new Error(`Minimum payout is ₹${MIN_PAYOUT_PAISE / 100}`)
+      throw new UserError(`Minimum payout is ₹${MIN_PAYOUT_PAISE / 100}`)
     if (data.amountPaise > availablePaise)
-      throw new Error(`Only ₹${(availablePaise / 100).toFixed(0)} available`)
+      throw new UserError(`Only ₹${(availablePaise / 100).toFixed(0)} available`)
     // Where to send the money. A structured payout method (bank/UPI) drives
     // automated RazorpayX disbursement; the free-text destination remains for
     // the manual/legacy path. The derived destination string is what the admin
@@ -558,9 +559,9 @@ export async function requestPayout(args: { data?: unknown } = {}) {
         .eq("id", data.payout_method_id)
         .maybeSingle()
       if (!method || method.user_id !== context.userId)
-        throw new Error("Payout method not found.")
+        throw new UserError("Payout method not found.")
       if (!method.pan)
-        throw new Error(
+        throw new UserError(
           "Add your PAN to this payout method before withdrawing."
         )
       payoutMethodId = method.id
@@ -570,12 +571,12 @@ export async function requestPayout(args: { data?: unknown } = {}) {
           : `${method.account_name} (${method.ifsc})`
     }
     if (!destination)
-      throw new Error("Add a UPI ID or bank account to receive the payout.")
+      throw new UserError("Add a UPI ID or bank account to receive the payout.")
     // One open payout at a time. This app-level check is racy on its own; the
     // partial unique index (migration 20260717000000) is what actually prevents
     // two concurrent requests from both draining the same balance.
     if (hasOpenRequest)
-      throw new Error(
+      throw new UserError(
         "You already have a pending payout. Wait for it to settle."
       )
     const { error } = await supabaseAdmin.from("payout_requests").insert({
@@ -587,11 +588,11 @@ export async function requestPayout(args: { data?: unknown } = {}) {
     })
     if (error) {
       if (error.code === "23505")
-        throw new Error(
+        throw new UserError(
           "You already have a pending payout. Wait for it to settle."
         )
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { success: true }
   }
@@ -1074,9 +1075,9 @@ export async function redeemStudioFromEarnings() {
   }
 
   const __handler = async ({ context }: { context: ActionContext }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     const rl = await checkRateLimit("studio_redeem", context.userId, 10, 3600)
-    if (!rl.ok) throw new Error("Too many attempts. Please wait.")
+    if (!rl.ok) throw new UserError("Too many attempts. Please wait.")
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")
@@ -1084,7 +1085,7 @@ export async function redeemStudioFromEarnings() {
       .eq("id", context.userId)
       .maybeSingle()
     if (profile?.plan === "org") {
-      throw new Error("Org members already have Studio access.")
+      throw new UserError("Org members already have Studio access.")
     }
 
     // Fast pre-check for a clear message; the real guard is the recompute below.
@@ -1093,7 +1094,7 @@ export async function redeemStudioFromEarnings() {
       context.userId
     )
     if (availablePaise < STUDIO_MONTH_PAISE) {
-      throw new Error(
+      throw new UserError(
         `You need ₹${STUDIO_MONTH_PAISE / 100} in available earnings to pay for a month of Studio.`
       )
     }
@@ -1117,7 +1118,7 @@ export async function redeemStudioFromEarnings() {
       .single()
     if (debitErr || !debit) {
       console.error("[studio-credit] debit failed", debitErr)
-      throw new Error("Could not apply earnings. Please try again.")
+      throw new UserError("Could not apply earnings. Please try again.")
     }
     const after = await computeWithdrawableBalancePaise(
       supabaseAdmin,
@@ -1133,7 +1134,7 @@ export async function redeemStudioFromEarnings() {
           id: debit.id,
           err: rbErr,
         })
-      throw new Error("Balance changed, please try again.")
+      throw new UserError("Balance changed, please try again.")
     }
 
     // 2. Extend the credit window by 30 days, stacking on any unused credit.

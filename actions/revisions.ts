@@ -2,6 +2,7 @@
 "use server"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
+import { UserError } from "@/lib/user-error"
 
 export async function listRevisionsForPiece(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
@@ -25,14 +26,14 @@ export async function listRevisionsForPiece(args: { data?: any } = {}) {
       .eq("id", data.content_object_id)
       .maybeSingle()
     if (!piece || piece.author_id !== context.userId)
-      throw new Error("Not authorized")
+      throw new UserError("Not authorized")
     const { data: rows, error } = await context.supabase
       .from("block_revisions")
       .select("id, block_id, type, content, semantic_role, created_at")
       .eq("content_object_id", data.content_object_id)
       .order("created_at", { ascending: false })
       .limit(100)
-    if (error) throw new Error("Request failed")
+    if (error) throw new UserError("Request failed")
     return rows ?? []
   }
   return await __handler({
@@ -62,21 +63,21 @@ export async function restoreBlockRevision(args: { data?: any } = {}) {
       .select("block_id, type, content, semantic_role, content_object_id")
       .eq("id", data.revision_id)
       .maybeSingle()
-    if (e1 || !rev) throw new Error("Revision not found")
+    if (e1 || !rev) throw new UserError("Revision not found")
     const { data: piece } = await context.supabase
       .from("content_objects")
       .select("author_id")
       .eq("id", rev.content_object_id)
       .maybeSingle()
     if (!piece || piece.author_id !== context.userId)
-      throw new Error("Not authorized")
+      throw new UserError("Not authorized")
     const { error: e2 } = await context.supabase
       .from("blocks")
       .update({ content: rev.content, semantic_role: rev.semantic_role })
       .eq("id", rev.block_id)
     if (e2) {
       console.error("[server]", e2)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }

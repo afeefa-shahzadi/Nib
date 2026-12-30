@@ -31,6 +31,7 @@ import {
 import { formatCompactNumber } from "@/lib/utils"
 import { PayoutMethods, PayoutMethodPicker } from "./payout-methods"
 import type { MaskedPayoutMethod } from "@/actions/monetization/payout-methods"
+import { errorText } from "@/lib/user-error"
 
 type Data = Awaited<ReturnType<typeof getMyEarnings>>
 
@@ -121,7 +122,7 @@ export default function EarningsPage() {
       )
       reload()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }
@@ -146,7 +147,7 @@ export default function EarningsPage() {
       toast.success(`Studio paid from earnings, active until ${d}.`)
       reload()
     } catch (e) {
-      toast.error((e as Error).message)
+      toast.error(errorText(e))
     } finally {
       setRedeeming(false)
     }

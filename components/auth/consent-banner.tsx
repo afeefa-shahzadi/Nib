@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { getMyConsentStatus, resendParentalConsent } from "@/actions/parental-consent"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase/client"
+import { errorText } from "@/lib/user-error"
 
 // Shown to signed-in 13–17-year-olds until a parent approves their account.
 // `initialPending` comes from a server layout; without it, self-fetch.
@@ -35,7 +36,7 @@ export function ConsentBanner({ initialPending }: { initialPending?: boolean } =
               await resendParentalConsent()
               toast.success("Sent. Ask your parent to check their inbox.")
             } catch (e) {
-              toast.error((e as Error).message)
+              toast.error(errorText(e))
             } finally {
               setBusy(false)
             }

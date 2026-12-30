@@ -7,6 +7,7 @@ import { enforceMentionPolicy } from "@/lib/mentions.server"
 import { SupabaseClient } from "@supabase/supabase-js"
 import { notifyActivity } from "@/lib/activity-notifications"
 import { checkRateLimit } from "@/lib/rate-limit.server"
+import { UserError } from "@/lib/user-error"
 
 const MAX_REPLY = 10_000
 const STANCES = ["for", "against", "comment", "question"]
@@ -96,7 +97,7 @@ export async function listRoomsForPiece(args: { data?: any } = {}) {
       .order("created_at", { ascending: false })
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     const accessible = []
     for (const room of rooms ?? []) {
@@ -121,7 +122,7 @@ export async function listMessages(args: { data?: any } = {}) {
       .eq("id", data.room_id)
       .maybeSingle()
     if (!room || !(await canAccessRoom(client, room as RoomAccess, userId)))
-      throw new Error("Not authorized")
+      throw new UserError("Not authorized")
     const { data: msgs, error } = await client
       .from("debate_messages")
       .select("id, user_id, stance, body, created_at, block_id")
@@ -130,7 +131,7 @@ export async function listMessages(args: { data?: any } = {}) {
       .limit(500)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     const userIds = Array.from(
       new Set((msgs ?? []).map((m: { user_id: string }) => m.user_id))
@@ -192,13 +193,13 @@ export async function createRoom(args: { data?: any } = {}) {
     }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     await assertCanPost(context.userId)
     if (data.access_mode === "tier" && !data.required_tier_id) {
-      throw new Error("required_tier_id is needed for tier-restricted rooms")
+      throw new UserError("required_tier_id is needed for tier-restricted rooms")
     }
     if (data.access_mode === "org" && !data.org_id) {
-      throw new Error("org_id is required for org rooms")
+      throw new UserError("org_id is required for org rooms")
     }
     // Only the piece's author may open a room on it. The admin client bypasses
     // RLS, so ownership must be checked in code (the "per RLS" comment did not
@@ -209,7 +210,7 @@ export async function createRoom(args: { data?: any } = {}) {
       .eq("id", data.content_object_id)
       .maybeSingle()
     if (!piece || piece.author_id !== context.userId) {
-      throw new Error("Not authorized")
+      throw new UserError("Not authorized")
     }
     if (data.access_mode === "org") {
       const { data: m } = await context.supabase
@@ -218,7 +219,7 @@ export async function createRoom(args: { data?: any } = {}) {
         .eq("org_id", data.org_id!)
         .eq("user_id", context.userId)
         .maybeSingle()
-      if (!m) throw new Error("Not a member of that organization")
+      if (!m) throw new UserError("Not a member of that organization")
     }
     if (data.access_mode === "tier") {
       const { data: t } = await context.supabase
@@ -226,7 +227,7 @@ export async function createRoom(args: { data?: any } = {}) {
         .select("author_id")
         .eq("id", data.required_tier_id!)
         .maybeSingle()
-      if (!t || t.author_id !== context.userId) throw new Error("Tier not found")
+      if (!t || t.author_id !== context.userId) throw new UserError("Tier not found")
     }
     const { data: room, error } = await context.supabase
       .from("debate_rooms")
@@ -246,7 +247,7 @@ export async function createRoom(args: { data?: any } = {}) {
       .single()
     if (error || !room) {
       console.error("[server]", error)
-      throw new Error("Failed to create room")
+      throw new UserError("Failed to create room")
     }
 
     if (data.access_mode === "invite" && data.invite_user_ids?.length) {
@@ -259,7 +260,7 @@ export async function createRoom(args: { data?: any } = {}) {
         .insert(rows)
       if (invErr) {
         console.error("[server]", invErr)
-        throw new Error("Request failed. Please try again.")
+        throw new UserError("Request failed. Please try again.")
       }
     }
     return { ok: true, id: room.id }
@@ -302,7 +303,7 @@ export async function deleteRoom(args: { data?: any } = {}) {
       .eq("created_by", context.userId!)
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return { ok: true }
   }
@@ -329,7 +330,7 @@ export async function postMessage(args: { data?: any } = {}) {
     data: { room_id: string; stance: string; body: string; block_id?: string | null }
     context: ActionContext
   }) => {
-    if (!context.userId) throw new Error("Unauthorized")
+    if (!context.userId) throw new UserError("Unauthorized")
     await assertCanPost(context.userId)
     // Gate posting on room access. Admin client bypasses RLS, so the same
     // access rules used for reading must be enforced here before an insert.
@@ -342,19 +343,19 @@ export async function postMessage(args: { data?: any } = {}) {
       !room ||
       !(await canAccessRoom(context.supabase, room as RoomAccess, context.userId))
     ) {
-      throw new Error("Not authorized")
+      throw new UserError("Not authorized")
     }
-    if (!STANCES.includes(data.stance)) throw new Error("Pick a stance for your reply.")
+    if (!STANCES.includes(data.stance)) throw new UserError("Pick a stance for your reply.")
     const text = String(data.body ?? "").trim()
-    if (!text) throw new Error("Write a reply first.")
-    if (text.length > MAX_REPLY) throw new Error("Keep your reply under 10,000 characters.")
+    if (!text) throw new UserError("Write a reply first.")
+    if (text.length > MAX_REPLY) throw new UserError("Keep your reply under 10,000 characters.")
     if (!(await checkRateLimit("debate_message", context.userId, 20, 600)).ok)
-      throw new Error("You're replying too fast. Try again in a few minutes.")
+      throw new UserError("You're replying too fast. Try again in a few minutes.")
     const blockId = data.block_id || null
     if (blockId) {
       const free = await freeBlocks(context.supabase, (room as { content_object_id: string }).content_object_id)
       if (!free.some((b) => b.id === blockId))
-        throw new Error("That paragraph isn't part of this piece")
+        throw new UserError("That paragraph isn't part of this piece")
     }
     const body = await enforceMentionPolicy(context.supabase, text, context.userId!)
     const { error } = await context.supabase.from("debate_messages").insert({
@@ -366,7 +367,7 @@ export async function postMessage(args: { data?: any } = {}) {
     })
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     await notifyActivity(context.supabase, {
       actorId: context.userId,
@@ -402,7 +403,7 @@ async function freeBlocks(supabase: SupabaseClient, contentObjectId: string) {
 
 async function accessibleRoom(supabase: SupabaseClient, roomId: string, userId: string | null) {
   const { data: room } = await supabase.from("debate_rooms").select(ROOM_ACCESS_COLS).eq("id", roomId).maybeSingle()
-  if (!room || !(await canAccessRoom(supabase, room as RoomAccess, userId))) throw new Error("Not authorized")
+  if (!room || !(await canAccessRoom(supabase, room as RoomAccess, userId))) throw new UserError("Not authorized")
   return room as RoomAccess & { content_object_id: string; summary: string | null }
 }
 
@@ -425,7 +426,7 @@ export async function listMyRooms() {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const userId = _auth?.user?.id
-  if (!userId) throw new Error("Unauthorized")
+  if (!userId) throw new UserError("Unauthorized")
   const [{ data: pieces }, { data: me }] = await Promise.all([
     supabaseAdmin.from("content_objects").select("id, title, slug, status").eq("author_id", userId),
     supabaseAdmin.from("profiles").select("handle").eq("id", userId).maybeSingle(),
@@ -440,7 +441,7 @@ export async function listMyRooms() {
     .order("created_at", { ascending: false })
   if (error) {
     console.error("[server]", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
   const roomIds = (rooms ?? []).map((r: { id: string }) => r.id)
   // ponytail: pulls one row per reply; switch to a grouped view if rooms get thousands of replies
@@ -470,26 +471,26 @@ export async function updateRoom(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const userId = _auth?.user?.id
-  if (!userId) throw new Error("Unauthorized")
+  if (!userId) throw new UserError("Unauthorized")
   const { id, title, prompt } = (args?.data ?? {}) as { id: string; title: string; prompt?: string | null }
   const { data: room } = await supabaseAdmin
     .from("debate_rooms")
     .select("id, created_by")
     .eq("id", id)
     .maybeSingle()
-  if (!room || room.created_by !== userId) throw new Error("Not authorized")
+  if (!room || room.created_by !== userId) throw new UserError("Not authorized")
   const t = (title ?? "").trim()
-  if (!t) throw new Error("Give the room a title")
-  if (t.length > 200) throw new Error("Keep the title under 200 characters")
+  if (!t) throw new UserError("Give the room a title")
+  if (t.length > 200) throw new UserError("Keep the title under 200 characters")
   const pr = (prompt ?? "").trim()
-  if (pr.length > 1000) throw new Error("Keep the prompt under 1,000 characters")
+  if (pr.length > 1000) throw new UserError("Keep the prompt under 1,000 characters")
   const { error } = await supabaseAdmin
     .from("debate_rooms")
     .update({ title: t, prompt: pr || null })
     .eq("id", id)
   if (error) {
     console.error("[server]", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
   return { ok: true }
 }
@@ -499,16 +500,16 @@ export async function setRoomSummary(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: _auth } = await (await createClient()).auth.getUser()
   const userId = _auth?.user?.id
-  if (!userId) throw new Error("Unauthorized")
+  if (!userId) throw new UserError("Unauthorized")
   const { room_id, summary } = (args?.data ?? {}) as { room_id: string; summary: string }
   const room = await accessibleRoom(supabaseAdmin, room_id, userId)
-  if (room.created_by !== userId) throw new Error("Not authorized")
+  if (room.created_by !== userId) throw new UserError("Not authorized")
   const text = (summary ?? "").trim()
-  if (text.length > 2000) throw new Error("Keep the summary under 2,000 characters")
+  if (text.length > 2000) throw new UserError("Keep the summary under 2,000 characters")
   const { error } = await supabaseAdmin.from("debate_rooms").update({ summary: text || null }).eq("id", room_id)
   if (error) {
     console.error("[server]", error)
-    throw new Error("Request failed. Please try again.")
+    throw new UserError("Request failed. Please try again.")
   }
   return { summary: text || null }
 }
@@ -554,7 +555,7 @@ export async function searchInvitableUsers(args: { data?: any } = {}) {
     const { data: profiles, error } = await q
     if (error) {
       console.error("[server]", error)
-      throw new Error("Request failed. Please try again.")
+      throw new UserError("Request failed. Please try again.")
     }
     return profiles ?? []
   }
@@ -667,7 +668,7 @@ export async function getAuthorGraph(args: { data?: any } = {}) {
 export async function getMyAuthorGraph() {
   const { data: _auth } = await (await createClient()).auth.getUser()
   if (!_auth?.user?.id) {
-    throw new Error("Unauthorized")
+    throw new UserError("Unauthorized")
   }
   return authorGraph(_auth.user.id, true)
 }

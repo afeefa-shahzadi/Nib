@@ -16,6 +16,7 @@ import {
 } from "@/lib/ai-limits"
 import { decryptSecret } from "@/lib/crypto"
 import { ollamaAvailable, OLLAMA_LOCAL_ONLY } from "@/lib/ai-providers"
+import { UserError } from "@/lib/user-error"
 
 const DEFAULT_MODEL = "ministral-8b-latest"
 // Readers can't fix the site's own key or bill, so they never hear about it.
@@ -46,20 +47,20 @@ async function callAI(
   }
 ) {
   const provider = options?.provider || "mistral"
-  if (provider === "ollama" && !ollamaAvailable()) throw new Error(OLLAMA_LOCAL_ONLY)
+  if (provider === "ollama" && !ollamaAvailable()) throw new UserError(OLLAMA_LOCAL_ONLY)
   const modelName = options?.model || ""
   const key = options?.apiKey || process.env.MISTRAL_API_KEY
 
   if (!key && provider !== "ollama") {
     console.error("[server] AI is not configured: no platform key")
-    throw new Error(AI_UNAVAILABLE)
+    throw new UserError(AI_UNAVAILABLE)
   }
 
   // Per-request input ceiling: reject an oversized prompt before it ever hits
   // the model, so one giant paste can't run up a single huge bill.
   const inputChars = messages.reduce((n, m) => n + (m.content?.length ?? 0), 0)
   if (inputChars > AI_MAX_INPUT_CHARS)
-    throw new Error("That's too much text for one AI request. Trim it and try again.")
+    throw new UserError("That's too much text for one AI request. Trim it and try again.")
 
   let aiModel
 
@@ -113,7 +114,7 @@ async function callAI(
       maxOutputTokens: AI_MAX_OUTPUT_TOKENS,
     })
 
-    if (typeof text !== "string") throw new Error("AI returned no content")
+    if (typeof text !== "string") throw new UserError("AI returned no content")
     return { text: text.trim(), tokens: usage.totalTokens }
   } catch (error) {
     // After its retries give up the AI SDK throws a RetryError; the provider's
@@ -122,18 +123,18 @@ async function callAI(
     const e = ((error as { lastError?: unknown })?.lastError ?? error) as Record<string, unknown>
     const status = e?.statusCode || e?.status
     if (status === 429) {
-      throw new Error("AI rate limit hit. Try again in a minute.")
+      throw new UserError("AI rate limit hit. Try again in a minute.")
     }
     if (status === 401 || status === 402 || status === 403) {
       console.error(`[server] AI provider refused the ${options?.apiKey ? "user's" : "platform"} key (${status})`)
-      throw new Error(
+      throw new UserError(
         options?.apiKey
           ? "Your AI provider refused the request. Check your API key and credit with them."
           : AI_UNAVAILABLE
       )
     }
     console.error("[server] AI request failed", error)
-    throw new Error("The AI service didn't respond. Please try again in a moment.")
+    throw new UserError("The AI service didn't respond. Please try again in a moment.")
   }
 }
 
@@ -170,7 +171,7 @@ async function modeVariant(_args: { data?: any } = {}) {
   const {
     data: { user },
   } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Unauthorized")
+  if (!user) throw new UserError("Unauthorized")
 
   const profile = await getByokProfile(user.id)
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
@@ -180,7 +181,7 @@ async function modeVariant(_args: { data?: any } = {}) {
 
   if (!apiKey && provider !== "ollama") {
     if (aiLimit <= 0)
-      throw new Error(
+      throw new UserError(
         "Platform AI is currently off. Add your API key in Settings to continue."
       )
     const preCheck = await checkRateLimit(
@@ -191,7 +192,7 @@ async function modeVariant(_args: { data?: any } = {}) {
       0
     )
     if (!preCheck.ok)
-      throw new Error(
+      throw new UserError(
         "Daily AI limit reached. Add your API key in Settings for more."
       )
   }
@@ -206,7 +207,7 @@ async function modeVariant(_args: { data?: any } = {}) {
       source: string
     }
   }) => {
-    if (!MODE_INSTRUCTION[data.mode]) throw new Error("Unknown reading mode")
+    if (!MODE_INSTRUCTION[data.mode]) throw new UserError("Unknown reading mode")
     const { text, tokens } = await callAI(
       [
         {
@@ -280,7 +281,7 @@ export async function suggestPieceMeta(_args: { data?: any } = {}) {
   const {
     data: { user },
   } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Unauthorized")
+  if (!user) throw new UserError("Unauthorized")
 
   const profile = await getByokProfile(user.id)
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
@@ -290,7 +291,7 @@ export async function suggestPieceMeta(_args: { data?: any } = {}) {
 
   if (!apiKey && provider !== "ollama") {
     if (aiLimit <= 0)
-      throw new Error(
+      throw new UserError(
         "Platform AI is currently off. Add your API key in Settings to continue."
       )
     const preCheck = await checkRateLimit(
@@ -301,7 +302,7 @@ export async function suggestPieceMeta(_args: { data?: any } = {}) {
       0
     )
     if (!preCheck.ok)
-      throw new Error(
+      throw new UserError(
         "Daily AI limit reached. Add your API key in Settings for more."
       )
   }
@@ -370,7 +371,7 @@ export async function suggestCounterThesis(_args: { data?: any } = {}) {
   const {
     data: { user },
   } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Unauthorized")
+  if (!user) throw new UserError("Unauthorized")
 
   const profile = await getByokProfile(user.id)
   const apiKey = profile?.byok_api_key ? decryptSecret(profile.byok_api_key) : null
@@ -380,7 +381,7 @@ export async function suggestCounterThesis(_args: { data?: any } = {}) {
 
   if (!apiKey && provider !== "ollama") {
     if (aiLimit <= 0)
-      throw new Error(
+      throw new UserError(
         "Platform AI is currently off. Add your API key in Settings to continue."
       )
     const preCheck = await checkRateLimit(
@@ -391,7 +392,7 @@ export async function suggestCounterThesis(_args: { data?: any } = {}) {
       0
     )
     if (!preCheck.ok)
-      throw new Error(
+      throw new UserError(
         "Daily AI limit reached. Add your API key in Settings for more."
       )
   }
@@ -443,7 +444,7 @@ export async function suggestCounterThesis(_args: { data?: any } = {}) {
 export async function calculateGraphCentrality(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: { user } } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Unauthorized")
+  if (!user) throw new UserError("Unauthorized")
 
   const __handler = async ({ data }: { data: { pieceId: string, blocksText: string } }) => {
     const { data: piece } = await supabaseAdmin
@@ -451,7 +452,7 @@ export async function calculateGraphCentrality(_args: { data?: any } = {}) {
       .select("author_id")
       .eq("id", data.pieceId)
       .maybeSingle()
-    if (!piece || piece.author_id !== user.id) throw new Error("Unauthorized")
+    if (!piece || piece.author_id !== user.id) throw new UserError("Unauthorized")
 
     const { data: blocks } = await supabaseAdmin
       .from("blocks")
@@ -478,7 +479,7 @@ export async function calculateGraphCentrality(_args: { data?: any } = {}) {
 export async function suggestAutoLinks(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: { user } } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Unauthorized")
+  if (!user) throw new UserError("Unauthorized")
 
   const __handler = async ({ data }: { data: { pieceId: string, blocksText: string } }) => {
     const { text } = await callAI([
@@ -538,7 +539,7 @@ export async function suggestAutoLinks(_args: { data?: any } = {}) {
 export async function suggestBundleCuration(_args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
   const { data: { user } } = await (await createClient()).auth.getUser()
-  if (!user) throw new Error("Unauthorized")
+  if (!user) throw new UserError("Unauthorized")
 
   const __handler = async ({ data }: { data: { topic: string } }) => {
     const { data: pieces } = await supabaseAdmin

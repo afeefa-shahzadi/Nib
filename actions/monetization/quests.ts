@@ -4,6 +4,7 @@ import { createAdminClient, createServiceRoleClient, createClient } from "@/lib/
 import { ActionContext } from "@/lib/types/actions"
 import { getTier, tierChanged, streakRestoreCost } from "@/lib/tier"
 import { utcDay, streakStep, isStaleDailyQuest } from "@/lib/streak"
+import { UserError } from "@/lib/user-error"
 
 // Grace window: 47 hours (same-day + next day, like Snapchat)
 const RESTORE_WINDOW_HOURS = 47
@@ -429,7 +430,7 @@ export async function claimReward(itemId: string, type: "quest" | "achievement")
   // Identity from the cookie client; insight_points/user_stats/profiles writes
   // are RLS-denied to `authenticated`, so reads/writes use the service role.
   const supabaseAdmin = await createServiceRoleClient()
-  if (!_auth?.user) throw new Error("Unauthorized")
+  if (!_auth?.user) throw new UserError("Unauthorized")
 
   // Check if already claimed
   const { data: existing } = await supabaseAdmin
@@ -449,7 +450,7 @@ export async function claimReward(itemId: string, type: "quest" | "achievement")
     .eq("id", itemId)
     .single()
 
-  if (!item) throw new Error("Item not found")
+  if (!item) throw new UserError("Item not found")
 
   // Daily quests are one row per date; yesterday's must not be claimable today
   // (the daily_read check only looks at today's reads).
@@ -477,7 +478,7 @@ export async function claimReward(itemId: string, type: "quest" | "achievement")
     p_xp: item.reward_xp || 0,
     p_credits: item.reward_credits || 0,
   })
-  if (awardErr) throw new Error("Award failed")
+  if (awardErr) throw new UserError("Award failed")
   const row = Array.isArray(awarded) ? awarded[0] : awarded
   const currentLevel = row?.old_level ?? 1
   const newLevel = row?.new_level ?? currentLevel
