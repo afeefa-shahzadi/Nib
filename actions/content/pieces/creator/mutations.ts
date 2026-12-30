@@ -10,7 +10,9 @@ import { ActionContext } from "@/lib/types/actions"
 import { revalidatePath, updateTag } from "next/cache"
 import { CO_COLS, slugify, publishSlug, ensureUserWorkspace } from "../../helpers"
 import { assertNotRestricted, moderationMessage } from "@/lib/restrictions"
-import { inlineMarkdownToHtml, stripInlineMarkdown } from "@/lib/import/inline-markdown"
+import { markdownToBlocks } from "@/lib/import/markdown-to-blocks"
+import { rehostImages } from "@/lib/import/rehost-images"
+import { createDraftWithBlocks } from "@/lib/import/create-draft"
 import { UserError } from "@/lib/user-error"
 
 // ---------- CREATOR: create a new draft ----------
@@ -95,118 +97,11 @@ export async function importMarkdown(args: { data?: any } = {}) {
     data: { title: string; markdown: string }
     context: ActionContext
   }) => {
-    const base = slugify(data.title) || "imported"
-    const slug = `${base}-${Math.random().toString(36).slice(2, 7)}`
-    const workspace_id = await ensureUserWorkspace(
-      context.supabase,
-      context.userId!
-    )
-
-    const { data: piece, error } = await context.supabase
-      .from("content_objects")
-      .insert({
-        workspace_id,
-        author_id: context.userId,
-        title: data.title,
-        slug,
-      })
-      .select(CO_COLS)
-      .single()
-    if (error || !piece) {
-      console.error("[server]", error)
-      throw new UserError("Could not create draft.")
-    }
-
-    const lines = data.markdown.replace(/\r\n/g, "\n").split("\n")
-    type Row = { type: string; content: Record<string, unknown> }
-    const rows: Row[] = []
-    let buf: string[] = []
-    let inCode = false
-    let codeLang = ""
-    const textContent = (t: string) => {
-      const html = inlineMarkdownToHtml(t)
-      return html ? { text: stripInlineMarkdown(t), html } : { text: t }
-    }
-    const flushPara = () => {
-      const text = buf.join("\n").trim()
-      buf = []
-      if (!text) return
-      // Scene break (---, ***, ___): no divider block exists, so keep it as a
-      // plain "* * *" paragraph instead of a literal row of dashes.
-      if (/^(-{3,}|\*{3,}|_{3,})$/.test(text)) {
-        rows.push({ type: "paragraph", content: { text: "* * *" } })
-        return
-      }
-      const h = /^(#{1,6})\s+(.*)$/.exec(text)
-      if (h) {
-        rows.push({
-          type: "heading",
-          // Editor supports only H2/H3 (the title is the H1): clamp # -> 2, #### and deeper -> 3.
-          content: { text: h[2], level: Math.min(3, Math.max(2, h[1].length)) },
-        })
-        return
-      }
-      if (text.startsWith("> ")) {
-        rows.push({
-          type: "quote",
-          content: textContent(text.replace(/^>\s?/gm, "")),
-        })
-        return
-      }
-      rows.push({ type: "paragraph", content: textContent(text) })
-    }
-    for (const raw of lines) {
-      if (raw.startsWith("```")) {
-        if (inCode) {
-          rows.push({
-            type: "code",
-            content: { text: buf.join("\n"), lang: codeLang },
-          })
-          buf = []
-          inCode = false
-          codeLang = ""
-        } else {
-          flushPara()
-          inCode = true
-          codeLang = raw.slice(3).trim()
-        }
-        continue
-      }
-      if (inCode) {
-        buf.push(raw)
-        continue
-      }
-      if (raw.trim() === "") {
-        flushPara()
-        continue
-      }
-      buf.push(raw)
-    }
-    if (inCode)
-      rows.push({
-        type: "code",
-        content: { text: buf.join("\n"), lang: codeLang },
-      })
-    else flushPara()
-
-    if (rows.length === 0)
-      rows.push({ type: "paragraph", content: { text: "" } })
-
-    const insertRows = rows.slice(0, 500).map((r, idx) => ({
-      content_object_id: piece.id,
-      order: idx,
-      type: r.type,
-      content: r.content,
-    }))
-
-    const { error: bErr } = await context.supabase
-      .from("blocks")
-      .insert(insertRows)
-    if (bErr) {
-      console.error("[server]", bErr)
-      throw new UserError("Imported draft created, but blocks failed to save.")
-    }
-    return piece
+    // Checked before anything is fetched on the caller's behalf.
+    if (!context.userId) throw new UserError("Sign in to import.")
+    const rows = markdownToBlocks(data.markdown).slice(0, 500)
+    await rehostImages(rows, context.userId, await createServiceRoleClient())
+    return await createDraftWithBlocks(context.supabase, context.userId, data.title, rows)
   }
   return await __handler({
     data: args?.data as { title: string; markdown: string },

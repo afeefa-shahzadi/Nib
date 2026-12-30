@@ -9,6 +9,7 @@ import { getProfileCard } from "@/actions/social"
 import { FollowButton } from "@/components/follow-button"
 import { ProfileCard } from "@/lib/types/content"
 import { formatCompactNumber } from "@/lib/utils"
+import { canOptimize } from "@/lib/image-host"
 
 /**
  * Listens for hover on any `a[href^="/u/"]` inside `containerRef`
@@ -111,7 +112,7 @@ export function MentionHoverPortal({
         <div className="size-10 shrink-0 overflow-hidden rounded-full bg-muted">
           {card.avatar_url ? (
             <Image
-              src={card.avatar_url}
+              src={card.avatar_url} unoptimized={!canOptimize(card.avatar_url)}
               alt=""
               width={40}
               height={40}

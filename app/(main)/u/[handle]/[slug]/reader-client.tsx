@@ -136,14 +136,19 @@ export function ReaderClient({
 }) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  // Signing in brings them back to this piece.
+  const signIn = (to?: string) => {
+    if (to) toast.info(`Sign in to ${to}.`)
+    router.push(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+  }
   const [subscribeOpen, setSubscribeOpen] = useState(false)
   const subscribe = () => {
-    if (!authed) return router.push("/login")
+    if (!authed) return signIn()
     setSubscribeOpen(true)
   }
   // Buying opens this piece only; ?via= credits the collection's curator.
   const buy = async () => {
-    if (!authed) return router.push("/login")
+    if (!authed) return signIn()
     try {
       if (await buyPiece(piece.id, searchParams.get("via") ?? undefined)) {
         toast.success("Unlocked. Thanks for supporting the author.")
@@ -459,7 +464,7 @@ export function ReaderClient({
         pieceTitle={piece.title}
         onAnnotate={(text) => {
           if (!authed) {
-            router.push("/login")
+            signIn("add a note")
             return
           }
           setSelectedText(text)
@@ -471,7 +476,7 @@ export function ReaderClient({
         }}
         onComment={(text, rect) => {
           if (!authed) {
-            router.push("/login")
+            signIn("comment")
             return
           }
           // Temporarily add it to inlineComments so it gets highlighted
@@ -489,15 +494,16 @@ export function ReaderClient({
         }}
         onHighlight={async (text) => {
           if (!authed) {
-            router.push("/login")
+            signIn("highlight")
             return
           }
           setOptimisticHighlights((prev) => [
             ...prev.filter(h => h.id !== "temp-new-highlight"),
             { id: "temp-new-highlight", piece_id: piece.id, text_content: text, created_at: new Date().toISOString() }
           ])
-          const res = await createHighlight(piece.id, text)
+          const res = await createHighlight(piece.id, text).catch(() => ({ success: false, error: "Couldn't save your highlight. Try again." }))
           if (res.success) {
+            toast.success("Highlighted")
             router.refresh()
           } else {
             toast.error(res.error || "Failed to highlight")
@@ -521,7 +527,7 @@ export function ReaderClient({
       />
 
       {/* One clap state for the bar and the aside Applause card. */}
-      <ClapProvider pieceId={piece.id} authed={authed} guestTotal={guestClapTotal} onSignInRequired={() => router.push("/login")}>
+      <ClapProvider pieceId={piece.id} authed={authed} guestTotal={guestClapTotal} onSignInRequired={() => signIn()}>
       <main className="container-wide grid flex-1 items-start gap-12 py-12 lg:grid-cols-[minmax(0,42rem)_minmax(18rem,1fr)] lg:gap-16 xl:gap-24">
         <article ref={articleRef} className="w-full max-w-[42rem] min-w-0">
           <SponsoredBanner contentObjectId={piece.id} />
@@ -638,7 +644,7 @@ export function ReaderClient({
                   authed={authed}
                   isAuthor={viewerId === piece.author_id}
                   tipRef={tipRef}
-                  onSignInRequired={() => router.push("/login")}
+                  onSignInRequired={() => signIn()}
                   onJoin={subscribe}
             sourcesCount={sourceCount}
             onShowSources={() => setSourcesOpen(true)}
@@ -856,7 +862,7 @@ export function ReaderClient({
             authed={authed}
             isAuthor={viewerId === piece.author_id}
             tipRef={tipRef}
-            onSignInRequired={() => router.push("/login")}
+            onSignInRequired={() => signIn()}
                   onJoin={subscribe}
             sourcesCount={sourceCount}
             onShowSources={() => setSourcesOpen(true)}
@@ -876,7 +882,7 @@ export function ReaderClient({
             authed={authed}
             isAuthor={viewerId === piece.author_id}
             tipRef={tipRef}
-            onSignInRequired={() => router.push("/login")}
+            onSignInRequired={() => signIn()}
                   onJoin={subscribe}
             sourcesCount={sourceCount}
             onShowSources={() => setSourcesOpen(true)}

@@ -81,12 +81,26 @@ function walk($: cheerio.CheerioAPI, el: DomNode, rows: ImportedBlock[]) {
   if (!tag) return
   const node = $(el as unknown as El)
 
+  // Text blocks can't show pictures, so images inside one follow it as blocks of their own.
+  const takeImages = (): ImportedBlock[] => {
+    const found: ImportedBlock[] = []
+    node.find("img").each((_, img) => {
+      const src = imgSrc($, img as unknown as DomNode)
+      if (src) found.push({ type: "image", content: { imageUrl: src, alt: $(img).attr("alt") || "" } })
+      const link = $(img).parent("a")
+      $(img).remove()
+      if (link.length && !link.text().trim() && !link.children().length) link.remove()
+    })
+    return found
+  }
+
   const pushRich = (type: string, outer = false) => {
+    const images = takeImages()
     const text = node.text().replace(/ /g, " ").trim()
     const inner = outer ? $.html(node) : node.html() ?? ""
     const htmlStr = inner.trim()
-    if (!text && !htmlStr) return
-    rows.push({ type, content: { text, html: htmlStr } })
+    if (text || (htmlStr && !images.length)) rows.push({ type, content: { text, html: htmlStr } })
+    rows.push(...images)
   }
 
   switch (tag) {
@@ -127,6 +141,33 @@ function walk($: cheerio.CheerioAPI, el: DomNode, rows: ImportedBlock[]) {
       // reader's prose renderer shows it as a list.
       pushRich("paragraph", true)
       return
+    case "table": {
+      // No table block: one list line per row, each cell labelled by its column, so nothing is lost.
+      const images = takeImages()
+      const all = node.find("tr").toArray()
+      const head = node.find("tr").first().find("th").toArray().map((c) => $(c).text().trim())
+      const isHead = head.length > 1 && !node.find("tr").first().find("td").length
+      const lines = (isHead ? all.slice(1) : all).map((tr) => {
+        const cells = $(tr).children("td, th").toArray()
+        const line = (get: (c: (typeof cells)[number]) => string, label: (s: string) => string) =>
+          cells
+            .map((c, i) => ({ v: get(c).trim(), h: isHead && i > 0 ? head[i] : "" }))
+            .filter((x) => x.v)
+            .map((x) => (x.h ? `${label(x.h)}: ${x.v}` : x.v))
+            .join(" · ")
+        return {
+          text: line((c) => $(c).text(), (s) => s),
+          html: line((c) => $(c).html() ?? "", (s) => $("<i>").text(s).html() ?? ""),
+        }
+      }).filter((l) => l.text)
+      if (lines.length)
+        rows.push({
+          type: "paragraph",
+          content: { text: lines.map((l) => l.text).join("\n"), html: `<ul>${lines.map((l) => `<li>${l.html}</li>`).join("")}</ul>` },
+        })
+      rows.push(...images)
+      return
+    }
     case "p":
       pushRich("paragraph")
       return
@@ -161,6 +202,8 @@ function walk($: cheerio.CheerioAPI, el: DomNode, rows: ImportedBlock[]) {
       return
     }
     case "hr":
+      // No divider block exists, so keep the scene break as a plain "* * *".
+      rows.push({ type: "paragraph", content: { text: "* * *" } })
       return
     default:
       if (CONTAINER_TAGS.has(tag)) {
