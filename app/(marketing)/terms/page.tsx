@@ -13,7 +13,7 @@ export default function Page() {
   return (
     <LegalPage
       title="Terms of service"
-      updated="October 30, 2026"
+      updated="December 30, 2026"
       intro="The rules for using Nib: what you can do, what we will do, and how we share responsibility."
       sections={SECTIONS}
     />

@@ -189,11 +189,11 @@ export function getFAQ(code: CurrencyCode = "INR") {
   },
   {
     q: "What about GST and invoices?",
-    a: "Razorpay handles GST collection where applicable and issues monthly itemized invoices you can hand to your accountant.",
+    a: "Settings → Purchases lists every payment to a writer, with its Razorpay payment ID for your records. If you need a GST invoice, email us that ID.",
   },
   {
     q: "Are there limits on AI features?",
-    a: "Free users share a daily allowance of 50,000 tokens. However, you can bring your own API keys (BYOK) for providers like OpenAI, Anthropic, Google, OpenRouter, or Mistral to bypass platform limits entirely.",
+    a: "Free users share a daily allowance of 20,000 tokens. However, you can bring your own API keys (BYOK) for providers like OpenAI, Anthropic, Google, OpenRouter, or Mistral to bypass platform limits entirely.",
   },
 ]
 }
