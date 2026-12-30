@@ -5,8 +5,11 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { enforceMentionPolicy } from "@/lib/mentions.server"
 import { SupabaseClient } from "@supabase/supabase-js"
-import { isLaunchFree } from "@/lib/plan"
 import { notifyActivity } from "@/lib/activity-notifications"
+import { checkRateLimit } from "@/lib/rate-limit.server"
+
+const MAX_REPLY = 10_000
+const STANCES = ["for", "against", "comment", "question"]
 
 type RoomAccess = {
   id: string
@@ -25,7 +28,9 @@ async function canAccessRoom(
 ): Promise<boolean> {
   if (room.is_public || room.access_mode === "public") return true
   if (!userId) return false
-  if (room.created_by === userId) return true
+  // Org rooms follow membership even for whoever opened them, so leaving the
+  // organization ends their access.
+  if (room.created_by === userId && room.access_mode !== "org") return true
   if (room.access_mode === "invite") {
     const { data } = await supabase
       .from("debate_room_invites")
@@ -45,7 +50,6 @@ async function canAccessRoom(
     return !!data
   }
   if (room.access_mode === "tier" && room.required_tier_id) {
-    if (isLaunchFree()) return true
     const { data } = await supabase
       .from("memberships")
       .select("id")
@@ -57,7 +61,6 @@ async function canAccessRoom(
   }
   if (room.access_mode === "members" && room.created_by) {
     // Rooms are only opened by the piece's author, so created_by is the author.
-    if (isLaunchFree()) return true
     const { data } = await supabase
       .from("memberships")
       .select("id")
@@ -341,13 +344,19 @@ export async function postMessage(args: { data?: any } = {}) {
     ) {
       throw new Error("Not authorized")
     }
+    if (!STANCES.includes(data.stance)) throw new Error("Pick a stance for your reply.")
+    const text = String(data.body ?? "").trim()
+    if (!text) throw new Error("Write a reply first.")
+    if (text.length > MAX_REPLY) throw new Error("Keep your reply under 10,000 characters.")
+    if (!(await checkRateLimit("debate_message", context.userId, 20, 600)).ok)
+      throw new Error("You're replying too fast. Try again in a few minutes.")
     const blockId = data.block_id || null
     if (blockId) {
       const free = await freeBlocks(context.supabase, (room as { content_object_id: string }).content_object_id)
       if (!free.some((b) => b.id === blockId))
         throw new Error("That paragraph isn't part of this piece")
     }
-    const body = await enforceMentionPolicy(context.supabase, data.body, context.userId!)
+    const body = await enforceMentionPolicy(context.supabase, text, context.userId!)
     const { error } = await context.supabase.from("debate_messages").insert({
       room_id: data.room_id,
       user_id: context.userId,

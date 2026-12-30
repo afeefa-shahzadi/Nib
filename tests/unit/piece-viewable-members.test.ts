@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // A members-only piece opens for the author's members and stays closed to
 // everyone else. The database value is "members_only".
 import { test, before, mock } from "node:test"
@@ -31,9 +30,12 @@ test("an active member can open a members-only piece", async () => {
   assert.equal(await h.isPieceViewable(piece, "u1"), true)
 })
 
-test("during the free launch anyone can open a members-only piece", async () => {
+test("the free launch opens paid blocks, not members-only pieces", async () => {
   delete process.env.LAUNCH_FREE
-  assert.equal(await h.isPieceViewable(piece, null), true)
+  member = false
+  assert.equal(await h.isPieceViewable(piece, null), false)
+  assert.equal(await h.isPieceViewable(piece, "u1"), false)
+  assert.equal(await h.viewerHasAuthorAccess(null, "a1"), true)
 })
 
 test("the author can open their members-only piece", async () => {

@@ -125,7 +125,7 @@ export async function createOrg(args: { data?: any } = {}) {
     data,
     context,
   }: {
-    data: { name: string; seats?: number }
+    data: { name: string }
     context: ActionContext
   }) => {
     if (!context.userId) throw new Error("Unauthorized")
@@ -134,7 +134,9 @@ export async function createOrg(args: { data?: any } = {}) {
       throw new Error("This feature requires the Organizations plan.")
     }
 
-    const base = slugify(data.name)
+    const name = String(data.name ?? "").trim()
+    if (!name || name.length > 80) throw new Error("Enter an organization name under 80 characters.")
+    const base = slugify(name)
     let slug = base
     for (let i = 1; i < 30; i++) {
       const { data: existing } = await supabaseAdmin
@@ -150,11 +152,11 @@ export async function createOrg(args: { data?: any } = {}) {
     const { data: row, error } = await serviceClient
       .from("organizations")
       .insert({
-        name: data.name,
+        name,
         slug,
         plan: "org",
         owner_id: context.userId!,
-        seats: data.seats ?? 3,
+        seats: 3, // more seats come only from a verified payment
       })
       .select("id, slug, name, plan, seats")
       .single()
@@ -175,7 +177,7 @@ export async function createOrg(args: { data?: any } = {}) {
     return row
   }
   return await __handler({
-    data: args?.data as { name: string; seats?: number },
+    data: args?.data as { name: string },
     context,
   })
 }

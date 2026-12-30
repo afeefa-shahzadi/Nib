@@ -69,7 +69,10 @@ export default async function ReaderPage({
           <h1 className="font-display text-3xl text-foreground">{res.title}</h1>
           {res.summary && <p className="text-muted-foreground">{res.summary}</p>}
           <p className="text-sm text-muted-foreground">
-            {who} shares this piece with their members. Join to read it and everything else they keep for members.
+            {who} shares this piece with their members.{" "}
+            {isLaunchFree()
+              ? "Memberships open after the free launch. Join the waitlist to hear when they do."
+              : "Join to read it and everything else they keep for members."}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             {res.handle && (

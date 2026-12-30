@@ -1,12 +1,11 @@
-import { BookOpen, PenLine, Building2 } from "lucide-react"
+import { BookOpen, PenLine } from "lucide-react"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
-export type AccountRole = "reader" | "creator" | "organization"
+export type AccountRole = "reader" | "creator"
 
 const ROLES: { value: AccountRole; label: string; Icon: typeof BookOpen }[] = [
   { value: "reader", label: "Reader", Icon: BookOpen },
   { value: "creator", label: "Author", Icon: PenLine },
-  { value: "organization", label: "Organization", Icon: Building2 },
 ]
 
 // One row of choices at the top of the form, instead of a whole screen before it.
@@ -28,7 +27,7 @@ export function RolePicker({
         value={value}
         onValueChange={(v) => v && onChange(v as AccountRole)}
         aria-labelledby="role-label"
-        className="mt-2 grid w-full grid-cols-3 gap-2"
+        className="mt-2 grid w-full grid-cols-2 gap-2"
       >
         {roles.map(({ value: v, label: l, Icon }) => (
           <ToggleGroupItem

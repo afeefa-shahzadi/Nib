@@ -10,9 +10,15 @@ export function isPrivateAddress(ip: string): boolean {
   if (v === 6) {
     const lower = ip.toLowerCase()
     if (lower === "::1" || lower === "::") return true
-    if (lower.startsWith("fe80") || lower.startsWith("fc") || lower.startsWith("fd")) return true
+    if (/^fe[89ab]/.test(lower) || lower.startsWith("fc") || lower.startsWith("fd")) return true
     const mapped = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
     if (mapped) return isPrivateV4(mapped[1])
+    // The same address in hex, which is how URL parsing writes it (::ffff:7f00:1).
+    const hex = lower.match(/^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/)
+    if (hex) {
+      const [hi, lo] = [parseInt(hex[1], 16), parseInt(hex[2], 16)]
+      return isPrivateV4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)
+    }
     return false
   }
   return true // not a parseable IP → refuse

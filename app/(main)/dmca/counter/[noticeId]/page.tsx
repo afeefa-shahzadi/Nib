@@ -9,7 +9,7 @@ export default async function CounterNoticePage({
 }) {
   const { noticeId } = await params
   const { data } = await (await createClient()).auth.getUser()
-  if (!data?.user) redirect(`/login?next=/dmca/counter/${noticeId}`)
+  if (!data?.user) redirect(`/login?redirect=/dmca/counter/${noticeId}`)
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-8 p-6 md:p-8">

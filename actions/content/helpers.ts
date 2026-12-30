@@ -19,7 +19,7 @@ export async function tryGetViewerId(): Promise<string | null> {
 }
 
 // A piece is viewable when it is published and public, or the viewer wrote it.
-// Published members-only pieces count for members (open to all during launch).
+// Published members-only pieces open for the author's members only, launch or not.
 // Admin-client reads bypass RLS, so every reader-facing path checks this.
 export async function isPieceViewable(
   piece: { status: string | null; visibility: string | null; author_id: string } | null,
@@ -31,7 +31,7 @@ export async function isPieceViewable(
   if (piece.visibility === "public") return true
   return (
     piece.visibility === "members_only" &&
-    (await viewerHasAuthorAccess(viewerId ?? null, piece.author_id))
+    (await viewerHoldsAccess(viewerId ?? null, piece.author_id))
   )
 }
 
@@ -69,15 +69,23 @@ export function gateBranches<T extends { visibility: string; purpose: string | n
   )
 }
 
-// Does viewer have access to monetization-gated blocks? An active membership
-// opens every piece by the author; a paid piece purchase opens only that piece,
-// and a paid bundle opens the pieces in it.
+// Paid blocks are open to everyone during the free launch.
 export async function viewerHasAuthorAccess(
   viewerId: string | null,
   authorId: string,
   contentObjectId?: string
 ): Promise<boolean> {
-  if (isLaunchFree()) return true
+  return isLaunchFree() || viewerHoldsAccess(viewerId, authorId, contentObjectId)
+}
+
+// Has the viewer actually joined or bought? An active membership
+// opens every piece by the author; a paid piece purchase opens only that piece,
+// and a paid bundle opens the pieces in it.
+export async function viewerHoldsAccess(
+  viewerId: string | null,
+  authorId: string,
+  contentObjectId?: string
+): Promise<boolean> {
   if (!viewerId) return false
   if (viewerId === authorId) return true
   const admin = await createAdminClient()

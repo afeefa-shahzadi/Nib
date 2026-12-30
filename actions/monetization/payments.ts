@@ -177,7 +177,7 @@ export async function addCreatorSponsorship(args: { data?: unknown } = {}) {
     }
 
     // Insert or update active sponsorship (if one already exists, we could just overwrite or create a new one. Let's just insert.)
-    const { error } = await context.supabase.from("sponsorships").insert({
+    const { error } = await (await createAdminClient()).from("sponsorships").insert({
       content_object_id: data.contentObjectId,
       sponsor_name: data.sponsorName,
       sponsor_url: data.sponsorUrl || null,
@@ -233,7 +233,7 @@ export async function removeCreatorSponsorship(args: { data?: unknown } = {}) {
       throw new Error("Unauthorized to remove sponsorship from this piece")
     }
 
-    const { error } = await context.supabase
+    const { error } = await (await createAdminClient())
       .from("sponsorships")
       .delete()
       .eq("id", data.sponsorshipId)

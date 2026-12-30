@@ -97,9 +97,10 @@ export async function applyStrike(
     contentObjectId?: string | null
     reportId?: string | null
     reason?: string | null
+    what?: "piece" | "response"
   }
 ): Promise<{ strikes: number; until: string | null }> {
-  const { authorId, moderatorId, contentObjectId, reportId, reason } = opts
+  const { authorId, moderatorId, contentObjectId, reportId, reason, what = "piece" } = opts
 
   const { data: prof } = await admin
     .from("profiles")
@@ -134,13 +135,13 @@ export async function applyStrike(
       const [subject, html] = until
         ? [
             "Your Nib account has been restricted",
-            `<h1>Your account is restricted</h1><p>A piece was removed for a policy violation. Publishing and payouts are paused${
+            `<h1>Your account is restricted</h1><p>A ${what} was removed for a policy violation. Publishing and payouts are paused${
               until === "infinity" ? "" : ` until <strong>${new Date(until).toDateString()}</strong>`
             }.</p><p>If you think this was a mistake, you can appeal from your Studio. We review every appeal.</p>${nibButton("Open Studio to appeal", studio, "warning")}`,
           ]
         : [
-            "A piece was removed — warning",
-            `<h1>A piece was removed</h1><p>One of your pieces was removed for a policy violation.</p><div class="nib-note">Warning <strong>${next} of ${WARN_LIMIT}</strong>. Repeated violations lead to a publishing restriction.</div><p style="margin-top:16px">You can revise the piece and publish it again.</p>${nibButton("Go to Studio", studio)}`,
+            `A ${what} was removed — warning`,
+            `<h1>A ${what} was removed</h1><p>One of your ${what}s was removed for a policy violation.</p><div class="nib-note">Warning <strong>${next} of ${WARN_LIMIT}</strong>. Repeated violations lead to a publishing restriction.</div><p style="margin-top:16px">You can revise the piece and publish it again.</p>${nibButton("Go to Studio", studio)}`,
           ]
       await sendEmail(email, subject, html, undefined, {
         eyebrow: until ? "Account restricted" : "Policy warning",
@@ -170,4 +171,10 @@ export async function clearRestriction(
     action: "restriction_lifted",
     reason: "restriction lifted",
   })
+}
+
+// The database refuses writes to a removed piece (42501, private.enforce_moderation).
+// Returns its plain wording for the author, or null for any other error.
+export function moderationMessage(error: { code?: string; message?: string } | null): string | null {
+  return error?.code === "42501" && /moderation|Publishing is paused/.test(error.message ?? "") ? error.message! : null
 }

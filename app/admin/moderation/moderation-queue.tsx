@@ -6,7 +6,8 @@ import Link from "next/link"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { dismissReport, takedownContent, restoreContent } from "@/actions/moderation"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { dismissReport, takedownContent, restoreContent, removeReportedComment } from "@/actions/moderation"
 import { formatRelativeTime } from "@/lib/utils"
 
 export type ModerationReport = {
@@ -18,6 +19,7 @@ export type ModerationReport = {
   created_at: string
   target_type: string | null
   target_id: string | null
+  comment: string | null
   piece: {
     title: string
     slug: string | null
@@ -84,6 +86,11 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {r.reason} · {formatRelativeTime(r.created_at)}
               </p>
+              {r.target_type === "comment" && (
+                <p className="mt-2 border-l-2 border-border pl-3 text-sm break-words">
+                  {r.comment ?? "This response was already deleted."}
+                </p>
+              )}
             </div>
             <Badge variant="outline">{r.target_type ?? "piece"}</Badge>
             {r.piece && r.piece.status !== "published" && (
@@ -98,14 +105,31 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
               >
                 Dismiss
               </Button>
-              {r.content_object_id &&
+              {r.target_type === "comment" ? (
+                <ConfirmDialog
+                  destructive
+                  title="Remove this response?"
+                  description="The response is deleted and its writer gets a strike. The piece stays up. This can't be undone."
+                  confirmLabel="Remove response"
+                  onConfirm={() =>
+                    run(r.id, () => removeReportedComment({ reportId: r.id }), "Response removed")
+                  }
+                  trigger={
+                    <Button size="sm" variant="destructive" disabled={busy}>
+                      Remove response
+                    </Button>
+                  }
+                />
+              ) : (
+                r.content_object_id &&
                 (r.piece?.status === "published" ? (
                   <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() =>
+                    <ConfirmDialog
+                      destructive
+                      title="Archive this piece?"
+                      description="Readers can no longer open it, its author can't republish it, and the author gets a strike. You can restore it later."
+                      confirmLabel="Archive piece"
+                      onConfirm={() =>
                         run(
                           r.id,
                           () =>
@@ -117,14 +141,18 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
                           "Content archived"
                         )
                       }
-                    >
-                      Archive
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      disabled={busy}
-                      onClick={() =>
+                      trigger={
+                        <Button size="sm" variant="outline" disabled={busy}>
+                          Archive
+                        </Button>
+                      }
+                    />
+                    <ConfirmDialog
+                      destructive
+                      title="Delete this piece?"
+                      description="It is removed from Nib, its author can't republish it, and the author gets a strike."
+                      confirmLabel="Delete piece"
+                      onConfirm={() =>
                         run(
                           r.id,
                           () =>
@@ -136,9 +164,12 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
                           "Content deleted"
                         )
                       }
-                    >
-                      Delete
-                    </Button>
+                      trigger={
+                        <Button size="sm" variant="destructive" disabled={busy}>
+                          Delete
+                        </Button>
+                      }
+                    />
                   </>
                 ) : (
                   <Button
@@ -155,7 +186,8 @@ export function ModerationQueue({ reports }: { reports: ModerationReport[] }) {
                   >
                     Restore
                   </Button>
-                ))}
+                ))
+              )}
             </div>
           </div>
         )

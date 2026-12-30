@@ -64,14 +64,30 @@ export function getStr(c: Record<string, unknown>, k: string): string | null {
   return typeof v === "string" && v.trim() ? v : null
 }
 
+// Text styling only. Anything that positions or sizes (fixed, inset-0, z-50)
+// would let a comment cover the page with a fake prompt.
+const SAFE_CLASS =
+  /^(?:(?:hover|focus|first|last|dark|sm|md):)*(?:text|font|bg|rounded|border|underline|decoration|cursor|transition|italic|leading|tracking|p[xytblr]?|m[tb]|max-w-full|hairline|highlight-marker|inline-comment-marker|language)(?:-[\w/.]+)*$/
+
+const keepSafeClasses = (_node: unknown, data: { attrName: string; attrValue: string }) => {
+  if (data.attrName === "class")
+    data.attrValue = data.attrValue.split(/\s+/).filter((c) => SAFE_CLASS.test(c)).join(" ")
+}
+
 // Robust HTML sanitizer using DOMPurify (battle-tested against XSS bypasses).
 export function sanitize(html: string): string {
-  return DOMPurify.sanitize(html, {
-    USE_PROFILES: { html: true },
-    FORBID_TAGS: ["style", "iframe", "form", "object", "embed", "link", "meta"],
-    FORBID_ATTR: ["style", "srcdoc", "formaction"],
-    ADD_ATTR: ["data-comment-id", "data-highlight-id", "class", "target"],
-  })
+  // Added per call: DOMPurify is shared, and diagrams need their own classes.
+  DOMPurify.addHook("uponSanitizeAttribute", keepSafeClasses)
+  try {
+    return DOMPurify.sanitize(html, {
+      USE_PROFILES: { html: true },
+      FORBID_TAGS: ["style", "iframe", "form", "object", "embed", "link", "meta"],
+      FORBID_ATTR: ["style", "srcdoc", "formaction"],
+      ADD_ATTR: ["data-comment-id", "data-highlight-id", "class", "target"],
+    })
+  } finally {
+    DOMPurify.removeHook("uponSanitizeAttribute")
+  }
 }
 
 // Only allow http(s)/mailto hrefs from user/DB content. React renders `javascript:`

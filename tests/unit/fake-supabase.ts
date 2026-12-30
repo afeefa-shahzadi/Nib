@@ -126,6 +126,7 @@ export function makeFakeClient(
     stub.maybeSingle = () => {
       if (state.op === "update")
         calls.push({ table, op: "update", vals: state.payload, filters: state.filters })
+      if (state.op === "delete") calls.push({ table, op: "delete", filters: state.filters })
       return origMaybe()
     }
     return stub

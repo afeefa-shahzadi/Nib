@@ -75,9 +75,9 @@ function roomsFake(userId: string | null, hasMembership: boolean) {
 }
 const list = () => debate.listRoomsForPiece({ data: { content_object_id: "c1" } })
 
-test("members debate room: signed-in user sees it under launch, anon never", async () => {
+test("members debate room: closed to non-members under launch too", async () => {
   currentFake = roomsFake("u1", false)
-  assert.deepEqual(((await list()) as any[]).map((r) => r.id), ["m1"])
+  assert.deepEqual(await list(), [])
   currentFake = roomsFake(null, false)
   assert.deepEqual(await list(), [])
 })

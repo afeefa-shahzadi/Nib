@@ -226,3 +226,36 @@ test("submitAppeal: rejects an empty reason", async () => {
     /explanation/
   )
 })
+
+// ---------- reports about a response ----------
+const commentReport = { target_type: "comment", target_id: "c1", content_object_id: "p1" }
+const reportFake = (report: any, piece: any = {}) =>
+  makeFakeClient(({ table, op }: ResolveCtx): any => {
+    if (table === "user_roles") return { data: [{ role: "admin" }] }
+    if (table === "content_reports" && op === "select") return { data: report }
+    if (table === "piece_responses") return { data: { user_id: "commenter", body: "rude" } }
+    if (table === "content_objects") return { data: piece }
+    return { data: null, error: null }
+  }, "admin1")
+
+test("a report about a response can't take down the piece", async () => {
+  currentFake = reportFake(commentReport)
+  const r = await moderation.takedownContent({ reportId: "r1", contentObjectId: "p1", action: "deleted" } as any)
+  assert.equal(r.success, false)
+  assert.ok(!currentFake.calls.some((c) => c.table === "content_objects"))
+})
+
+test("removing a reported response leaves the piece alone and strikes its writer", async () => {
+  currentFake = reportFake(commentReport)
+  assert.equal((await moderation.removeReportedComment({ reportId: "r1" })).success, true)
+  assert.ok(currentFake.calls.some((c) => c.table === "piece_responses" && c.op === "delete"))
+  assert.ok(!currentFake.calls.some((c) => c.table === "content_objects"))
+  assert.ok(JSON.stringify(currentFake.calls).includes("commenter"))
+})
+
+test("a copyright hold can't be lifted from the reports queue", async () => {
+  currentFake = reportFake(null, { moderation_hold: "dmca" })
+  const r = await moderation.restoreContent({ contentObjectId: "p1" } as any)
+  assert.equal(r.success, false)
+  assert.ok(!currentFake.calls.some((c) => c.table === "content_objects" && c.op === "update"))
+})

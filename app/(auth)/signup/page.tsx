@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input"
 import { DatePicker } from "@/components/ui/date-picker"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { RolePicker, type AccountRole } from "@/components/auth/role-step"
 import { AuthShell, FieldError } from "@/components/auth/auth-shell"
 import { PasswordInput } from "@/components/auth/password-input"
@@ -28,21 +27,7 @@ const COPY: Record<AccountRole, { title: string; intro: string; points: string[]
     intro: "Free to write and publish. Every feature is free during launch.",
     points: ["Pieces that adapt to each reader", "Keep 93–100% of what readers pay", "Export everything, any time"],
   },
-  organization: {
-    title: "Create your organization",
-    intro: "A shared workspace for schools, newsrooms, labs and teams.",
-    points: ["One workspace, many writers", "Members-only pieces and debates", "Roles for owners, admins and members"],
-  },
 }
-
-const ORG_TYPES = [
-  ["educational_institution", "School, college or university"],
-  ["business", "Business"],
-  ["non_profit", "Non-profit"],
-  ["government", "Government"],
-  ["standard", "Standard"],
-  ["other", "Other"],
-] as const
 
 // Nobody younger than the minimum age can be picked at all.
 const latestDob = () => {
@@ -64,8 +49,6 @@ function SignupPageContent() {
   const [picked, setPicked] = useState(!!roleParam && roleParam in COPY)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [orgType, setOrgType] = useState("educational_institution")
-  const [otherOrgType, setOtherOrgType] = useState("")
   const [dob, setDob] = useState("")
   const [parentEmail, setParentEmail] = useState("")
   const [agreed, setAgreed] = useState(false)
@@ -104,10 +87,6 @@ function SignupPageContent() {
     // date_of_birth and parent_email flow into the profile via the handle_new_user trigger.
     const meta: Record<string, string> = { display_name: base, handle, role, date_of_birth: dob }
     if (minor) meta.parent_email = parentEmail.trim()
-    if (role === "organization") {
-      meta.org_name = base
-      meta.org_type = orgType === "other" ? otherOrgType : orgType
-    }
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -192,31 +171,6 @@ function SignupPageContent() {
               <span className="h-px flex-1 bg-border" />
             </div>
           </>
-        )}
-
-        {role === "organization" && (
-          <div className="space-y-2">
-            <Label htmlFor="orgType">Organization type</Label>
-            <Select value={orgType} onValueChange={setOrgType}>
-              <SelectTrigger id="orgType" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ORG_TYPES.map(([v, l]) => (
-                  <SelectItem key={v} value={v}>{l}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {orgType === "other" && (
-              <Input
-                aria-label="Type of organization"
-                required
-                value={otherOrgType}
-                onChange={(e) => setOtherOrgType(e.target.value)}
-                placeholder="Research lab"
-              />
-            )}
-          </div>
         )}
 
         <div className="space-y-2">
