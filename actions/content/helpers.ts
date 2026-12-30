@@ -180,6 +180,15 @@ export function slugify(s: string) {
     .slice(0, 80)
 }
 
+/**
+ * The address a piece gets the first time it goes live. Drafts are named before they have a title, so
+ * the slug made then says "untitled". Keeps its random ending. Never call it for a piece that has been
+ * live: people hold links to that address.
+ */
+export function publishSlug(slug: string, title: string) {
+  return `${slugify(title).replace(/-$/, "") || "piece"}-${slug.split("-").pop()}`
+}
+
 export async function ensureUserWorkspace(
   supabase: SupabaseClient,
   userId: string

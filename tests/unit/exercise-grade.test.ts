@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { gradeExercise } from "@/lib/exercise-grade"
+import { gradeExercise, matchChoices, matchCorrect } from "@/lib/exercise-grade"
 
 const mc = [{ text: "A" }, { text: "B", isCorrect: true }, { text: " " }]
 
@@ -27,4 +27,19 @@ test("matching ignores case and spaces", () => {
   const m = [{ text: "1", pairText: "One" }, { text: "2", pairText: "Two" }]
   assert.equal(gradeExercise("matching", m, { 0: " one", 1: "TWO" }), "correct")
   assert.equal(gradeExercise("matching", m, { 0: "one", 1: "three" }), "wrong")
+})
+
+test("matching: readers get every right-hand answer once, in an order that gives nothing away", () => {
+  const rows = [
+    { id: "a", text: "1/2", pairText: "one half" },
+    { id: "b", text: "1/4", pairText: "a quarter" },
+    { id: "c", text: "2/4", pairText: " One half " },
+    { id: "d", text: " ", pairText: "hidden row" },
+    { id: "e", text: "?", pairText: "" },
+  ]
+  assert.deepEqual(matchChoices(rows), ["a quarter", "one half"])
+  // Picking from the list grades as correct, including for the row that shares an answer.
+  assert.equal(gradeExercise("matching", rows, { a: "one half", b: "a quarter", c: "one half" }), "correct")
+  assert.equal(matchCorrect(rows[0], "a quarter"), false)
+  assert.equal(matchCorrect(rows[2], "one half"), true)
 })
