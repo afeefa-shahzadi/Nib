@@ -26,6 +26,11 @@ export function payoutNetPaise(grossPaise: number): number {
   return Math.max(0, grossPaise - tdsOnPayoutPaise(grossPaise) - PAYOUT_FEE_PAISE)
 }
 
+// Exact rupees for money someone has to send or file: ₹489.10, not ₹489.
+export function formatPaiseExact(paise: number): string {
+  return `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`
+}
+
 // GST contained in a platform fee, treating the fee as GST-INCLUSIVE (the fee
 // we already take contains the tax, we don't bill extra on top). fee=118 -> 18.
 export function gstFromInclusiveFeePaise(feePaise: number): number {

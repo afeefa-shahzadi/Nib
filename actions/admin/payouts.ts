@@ -19,6 +19,7 @@ import {
   gstFromInclusiveFeePaise,
   indianFyQuarter,
   fyQuarterBounds,
+  formatPaiseExact,
 } from "@/lib/tax"
 import { UserError } from "@/lib/user-error"
 
@@ -53,6 +54,9 @@ export type PendingPayout = {
   status: string
   created_at: string | null
   handle: string | null
+  /** Worked out here, because the bank fee can be set on the server only. */
+  net_paise: number
+  tds_paise: number
 }
 
 // Open payouts (requested / processing) for the admin to pay out-of-band.
@@ -83,11 +87,13 @@ export async function listPendingPayouts(): Promise<PendingPayout[]> {
 
   return (rows ?? []).map((r) => ({
     ...r,
+    net_paise: payoutNetPaise(r.amount_paise ?? 0),
+    tds_paise: tdsOnPayoutPaise(r.amount_paise ?? 0),
     handle: r.user_id ? (handleById.get(r.user_id) ?? null) : null,
   }))
 }
 
-const inr = (p: number) => `₹${(p / 100).toLocaleString("en-IN")}`
+const inr = formatPaiseExact
 
 // Best-effort creator notification. Never block or fail settlement on email.
 async function notifyPayout(

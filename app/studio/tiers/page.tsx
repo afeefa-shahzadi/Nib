@@ -272,6 +272,8 @@ function TierDialog({
                     className="mt-1 text-sm text-muted-foreground"
                   >
                     ₹0 makes a free tier.
+                    {!!existing?.price_cents &&
+                      " A new price applies to new members. Current members keep paying the old one."}
                   </p>
                 )}
               </div>

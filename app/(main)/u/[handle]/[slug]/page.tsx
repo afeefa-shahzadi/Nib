@@ -9,7 +9,6 @@ import { recordRead } from "@/lib/reading-history.server"
 import { listRoomsForPiece } from "@/actions/debate"
 import { isSaved } from "@/actions/content"
 import { cachedRelatedPieces, cachedActiveBoosts, cachedClapStats, pieceBySlug } from "@/lib/public-cache"
-import { getMyAccess } from "@/actions/payments"
 import { tryGetViewerId } from "@/actions/content/helpers"
 import { getMyProfile } from "@/actions/content"
 import { getMyHighlights } from "@/actions/highlights"
@@ -137,7 +136,7 @@ export default async function ReaderPage({
   const isFree = !res.blocks.some((b: Record<string, unknown>) => b.monetization_eligible === true)
   const shouldFetchBoosts = isFree && !res.piece.sponsorship_enabled
 
-  const [rooms, related, boosts, accessData, savedData, profileData, highlights, allComments, clapStats] = await Promise.all([
+  const [rooms, related, boosts, savedData, profileData, highlights, allComments, clapStats] = await Promise.all([
     listRoomsForPiece({ data: { content_object_id: res.piece.id } }).catch(
       () => []
     ),
@@ -145,9 +144,6 @@ export default async function ReaderPage({
     shouldFetchBoosts
       ? cachedActiveBoosts().catch(() => [])
       : Promise.resolve([]),
-    viewerId
-      ? getMyAccess().catch(() => ({ purchases: [], subscriptions: [] }))
-      : Promise.resolve({ purchases: [], subscriptions: [] }),
     viewerId
       ? isSaved({ data: { content_object_id: res.piece.id } }).catch(() => ({
           saved: false,
@@ -174,18 +170,6 @@ export default async function ReaderPage({
   }
 
   const launchFree = isLaunchFree()
-  let hasAccess = launchFree || res.viewerHasAccess
-  if (viewerId && accessData) {
-    const ownsViaSub = (accessData.subscriptions as Record<string, unknown>[]).some(
-      (s) => s.author_id === res.piece.author_id
-    )
-    const ownsViaPurchase = (accessData.purchases as Record<string, unknown>[]).some(
-      (p) =>
-        p.author_id === res.piece.author_id &&
-        (p.content_object_id === res.piece.id || p.kind === "bundle")
-    )
-    hasAccess = hasAccess || ownsViaSub || ownsViaPurchase
-  }
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -235,7 +219,7 @@ export default async function ReaderPage({
           author={res.author}
           prev={res.prev}
           next={res.next}
-          viewerHasAccess={hasAccess}
+          viewerHasAccess={res.viewerHasAccess}
           launchFree={launchFree}
           isAdult={isAdult}
           hasDob={hasDob}

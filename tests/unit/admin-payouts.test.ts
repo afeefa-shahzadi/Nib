@@ -118,3 +118,17 @@ test("settlePayout: an already-settled row (no open match) is rejected", async (
     /already settled/
   )
 })
+
+test("the payout queue says exactly what to send, to the paisa", async () => {
+  const { formatPaiseExact } = await import("@/lib/tax")
+  currentFake = makeFakeClient(({ table }: ResolveCtx): any => {
+    if (table === "user_roles") return { data: [{ role: "admin" }] }
+    if (table === "payout_requests") return { data: [{ id: "p1", user_id: null, amount_paise: 50_000, status: "requested" }] }
+    return { data: [] }
+  })
+  const [p] = await admin.listPendingPayouts()
+  assert.deepEqual([p.net_paise, p.tds_paise], [48_910, 500])
+  assert.equal(formatPaiseExact(p.net_paise), "₹489.10")
+  assert.equal(formatPaiseExact(50_000), "₹500")
+  assert.equal(formatPaiseExact(12_345_678), "₹1,23,456.78")
+})
