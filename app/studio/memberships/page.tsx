@@ -53,7 +53,10 @@ export default function MembershipsPage() {
     <div className="mx-auto w-full max-w-350 px-4 py-6 sm:px-6 md:px-8 md:py-8">
       <h1 className="font-display text-3xl text-foreground">Memberships</h1>
       <p className="mt-1 mb-6 text-sm text-muted-foreground">
-        Writers you support. {active} active.
+        Writers you support. {active} active.{" "}
+        <Link href="/studio/settings#purchases" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">
+          See your payments
+        </Link>
       </p>
 
       {q.isError ? (

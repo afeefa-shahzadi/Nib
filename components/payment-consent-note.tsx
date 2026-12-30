@@ -10,7 +10,11 @@ export function PaymentConsentNote({ className = "" }: { className?: string }) {
     <p className={`text-xs text-muted-foreground ${className}`}>
       By continuing you agree to our{" "}
       <Link href="/terms" target="_blank" className="underline hover:text-foreground">
-        Terms, including the refund policy
+        Terms
+      </Link>{" "}
+      and{" "}
+      <Link href="/terms#refunds-and-cancellations" target="_blank" className="underline hover:text-foreground">
+        refund policy
       </Link>
       . Payments are processed by Razorpay.
     </p>

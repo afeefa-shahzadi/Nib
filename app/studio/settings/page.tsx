@@ -42,6 +42,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PasswordInput } from "@/components/auth/password-input"
 import { AvatarDialog } from "@/components/settings/avatar-dialog"
 import { LinksEditor } from "@/components/settings/links-editor"
+import { PurchasesSection } from "@/components/settings/purchases-section"
 import { useMyPlan } from "@/hooks/use-my-plan"
 import { AccessibilitySettings } from "@/components/accessibility-settings"
 import { cn } from "@/lib/utils"
@@ -124,6 +125,7 @@ export default function SettingsPage() {
           {section === "reading" && <ReadingSection />}
           {section === "writing" && <WritingSection />}
           {section === "plan" && <PlanSection />}
+          {section === "purchases" && <PurchasesSection />}
           {section === "data" && <DataSection />}
           {section === "accessibility" && (
             <Section title="Accessibility">
