@@ -192,7 +192,7 @@ export const BUNDLE_TYPES = [
 
 export const PRIVACY_POINTS = [
   "Your follower list (ID, display name, handle, follow date) is exportable as CSV. Email addresses are not included — your readers' inbox belongs to them.",
-  "Free on every plan: Studio → Settings → Privacy and data → Download your data gives you a .zip with data.json (profile, pieces, blocks, branches, comments, debate replies, highlights, saves, claps, follows, comment votes, poll answers, collections) and one Markdown file per piece.",
+  "Free on every plan: Studio → Settings → Privacy and data → Download your data gives you a .zip with data.json and one Markdown file per piece. The JSON holds your account and profile, everything you've written, your reading activity (comments, highlights, saves, claps, follows, votes, collections), purchases and memberships, earnings and payouts, and moderation records about you. Bank details stay masked, and your AI key is never included.",
   "No third-party trackers. No retargeting pixels. No sold audience data.",
   "Deleting your account (Studio → Settings) removes your pieces, bundles, membership tiers, and your login.",
 ]
