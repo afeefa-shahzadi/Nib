@@ -1039,8 +1039,8 @@ function DataSection() {
           <Link href="/studio/collections">Manage collections</Link>
         </Button>
       </Row>
-      <Row title="Download your data" help={<>Your profile, pieces, blocks and branches as a JSON file.{studioTag}</>}>
-        <Button type="button" variant="outline" className="min-h-11" disabled={!hasStudio} onClick={() => window.open("/api/export", "_blank")}>
+      <Row title="Download your data" help="Your profile and everything you've written: a zip with one JSON file and a Markdown file per piece. Free on every plan.">
+        <Button type="button" variant="outline" className="min-h-11" onClick={() => window.open("/api/export", "_blank")}>
           Download
         </Button>
       </Row>

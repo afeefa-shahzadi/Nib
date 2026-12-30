@@ -1,6 +1,18 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { hasStudioAccess } from "@/lib/plan"
+import { fetchAll } from "@/lib/export/fetch-all"
+
+const readFollows = (supabase: Awaited<ReturnType<typeof createClient>>, authorId: string) =>
+  fetchAll<{ created_at: string; follower: unknown }>((from, to) =>
+    supabase
+      .from("follows")
+      .select("created_at, follower:profiles!follower_id(id, display_name, handle)")
+      .eq("author_id", authorId)
+      .order("created_at", { ascending: false })
+      .order("follower_id")
+      .range(from, to)
+  )
 
 export async function GET() {
   const supabase = await createClient()
@@ -45,20 +57,12 @@ export async function GET() {
   }
 
   // Fetch followers/subscribers
-  const { data: follows, error } = await supabase
-    .from("follows")
-    .select(
-      "created_at, follower:profiles!follower_id(id, display_name, handle)"
-    )
-    .eq("author_id", profileId)
-    .order("created_at", { ascending: false })
-
-  if (error) {
+  let follows: Awaited<ReturnType<typeof readFollows>>
+  try {
+    follows = await readFollows(supabase, profileId)
+  } catch (error) {
     console.error("Error fetching subscribers:", error)
-    return NextResponse.json(
-      { error: "Internal Server Error" },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
   }
 
   // Construct CSV
