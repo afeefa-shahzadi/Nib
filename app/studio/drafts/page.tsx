@@ -510,6 +510,9 @@ export default function DraftsPage() {
                   >
                     {STATUS_LABEL[piece.status] ?? piece.status}
                   </Badge>
+                  {piece.unpublished && piece.status === "published" && (
+                    <Badge variant="outline" className="shrink-0 font-normal">Unpublished changes</Badge>
+                  )}
                 </span>
                 <span className="mt-0.5 block truncate text-sm text-muted-foreground">
                   {meta(piece)}

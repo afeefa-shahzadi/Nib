@@ -39,6 +39,9 @@ interface ComposerHeaderProps {
   onShowMinimap: () => void
   onSave: () => void
   onPublish: () => void | Promise<void>
+  /** Published piece: make the waiting edits live. */
+  onUpdate: () => void | Promise<void>
+  hasUnpublished: boolean
   onDelete: () => Promise<void>
   titleText: string
   pieceId: string
@@ -74,6 +77,8 @@ export function ComposerHeader({
   onShowMinimap,
   onSave,
   onPublish,
+  onUpdate,
+  hasUnpublished,
   onDelete,
   titleText,
   pieceId,
@@ -87,10 +92,12 @@ export function ComposerHeader({
   const router = useRouter()
   const [sending, setSending] = useState(false)
   const [publishing, setPublishing] = useState(false)
-  const runPublish = async () => {
+  const [unpublishOpen, setUnpublishOpen] = useState(false)
+  const live = status === "published"
+  const run = async (action: () => void | Promise<void>) => {
     setPublishing(true)
     try {
-      await onPublish()
+      await action()
     } finally {
       setPublishing(false)
     }
@@ -201,23 +208,35 @@ export function ComposerHeader({
         </Button>
         <ConfirmDialog
           trigger={
-            <Button className="min-h-11" title="Cmd/Ctrl + Enter" disabled={publishing} aria-busy={publishing}>
+            <Button
+              className="min-h-11"
+              variant={live && !hasUnpublished ? "outline" : "default"}
+              title="Cmd/Ctrl + Enter"
+              disabled={publishing}
+              aria-busy={publishing}
+            >
               {publishing && <Loader2 className="mr-1 size-4 animate-spin" aria-hidden />}
-              {publishing
-                ? status === "published" ? "Unpublishing…" : "Publishing…"
-                : status === "published" ? "Unpublish" : "Publish"}
+              {live ? "Update" : publishing ? "Publishing…" : "Publish"}
             </Button>
           }
-          title={status === "published" ? "Unpublish this piece?" : "Publish this piece?"}
+          title={live ? "Update the published piece?" : "Publish this piece?"}
           description={
-            status === "published"
-              ? "Readers will no longer be able to open it. You can publish it again any time."
+            live
+              ? "Readers will see your changes straight away. The current version is kept in History."
               : "It will appear on your profile and in the feed straight away."
           }
-          confirmLabel={status === "published" ? "Unpublish" : "Publish"}
-          onConfirm={runPublish}
+          confirmLabel={live ? "Update" : "Publish"}
+          onConfirm={() => run(live ? onUpdate : onPublish)}
           open={publishConfirmOpen}
           onOpenChange={setPublishConfirmOpen}
+        />
+        <ConfirmDialog
+          title="Unpublish this piece?"
+          description="Readers will no longer be able to open it. Your latest changes stay in the draft, and you can publish it again any time."
+          confirmLabel="Unpublish"
+          onConfirm={() => run(onPublish)}
+          open={unpublishOpen}
+          onOpenChange={setUnpublishOpen}
         />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -233,6 +252,11 @@ export function ComposerHeader({
                 }
               >
                 Open reader page
+              </DropdownMenuItem>
+            )}
+            {live && (
+              <DropdownMenuItem onSelect={() => setUnpublishOpen(true)} disabled={publishing}>
+                Unpublish
               </DropdownMenuItem>
             )}
             <ConfirmDialog

@@ -184,6 +184,9 @@ export function makeBlock(
   }
   return {
     uid: newUid(),
+    // Its own id from the start: without one every save replaced the row, and
+    // comments and poll votes attached to it were lost.
+    id: crypto.randomUUID(),
     kind,
     content: base,
     semanticRole: semantic,

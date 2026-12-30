@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server"
 import { moderationMessage } from "@/lib/restrictions"
-import { createAdminClient, createClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
-import { notifyPieceMentions } from "@/lib/activity-notifications"
+import { clearHeld, holdEdits } from "@/lib/content/pending-edits"
 
 export async function saveBlocks(args: { data?: any } = {}) {
   const supabaseAdmin = await createAdminClient()
@@ -65,6 +65,14 @@ export async function saveBlocks(args: { data?: any } = {}) {
         throw new Error("Not authorized")
     }
 
+    // Readers see the live blocks, so edits to a published piece wait for Update.
+    if (piece.status === "published") {
+      await holdEdits(await createServiceRoleClient(), piece.id, {
+        blocks: data.blocks.map(({ is_dirty: _sent, ...b }) => b),
+      })
+      return { ok: true, held: true }
+    }
+
     // 2. Delete blocks that were removed by the client
     if (payloadIds.length > 0) {
       const { error: delErr } = await context.supabase
@@ -81,8 +89,10 @@ export async function saveBlocks(args: { data?: any } = {}) {
       if (delErr) throw new Error(moderationMessage(delErr) ?? "Failed to prune removed blocks")
     }
 
-    if (data.blocks.length === 0) return { ok: true }
-    const published = piece.status === "published"
+    if (data.blocks.length === 0) {
+      await clearHeld(await createServiceRoleClient(), piece.id, "blocks")
+      return { ok: true }
+    }
 
     const blocksWithOrder = data.blocks.map((b, idx: number) => ({
       ...b,
@@ -154,8 +164,8 @@ export async function saveBlocks(args: { data?: any } = {}) {
       }
     }
 
-    // Editing a published piece: newly added @mentions notify (once per person per piece).
-    if (published) await notifyPieceMentions(context.supabase, data.content_object_id)
+    // The composer opened with any waiting edits in it, so this includes them.
+    await clearHeld(await createServiceRoleClient(), piece.id, "blocks")
     return { ok: true }
   }
   return await __handler({

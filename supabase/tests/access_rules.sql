@@ -17,6 +17,7 @@ FROM ids, LATERAL (VALUES (pub,'published','public'),(priv,'published','private'
 INSERT INTO public.blocks (content_object_id, type, content, "order", monetization_eligible)
 SELECT pid, 'paragraph'::public.block_type, body::jsonb, ord, paid
 FROM ids, LATERAL (VALUES (pub,'{"text":"open"}',0,false),(pub,'{"text":"paid"}',1,true),(held,'{"text":"evidence"}',0,false)) x(pid, body, ord, paid);
+INSERT INTO public.piece_pending_edits (piece_id, blocks) SELECT pub, '[{"type":"paragraph","content":{"text":"unfinished"}}]' FROM ids;
 INSERT INTO public.debate_rooms (id, content_object_id, title, is_public, access_mode, created_by)
 SELECT room, pub, 'invite', false, 'invite', author FROM ids UNION ALL SELECT open_room, pub, 'open', true, 'public', author FROM ids;
 INSERT INTO public.debate_messages (room_id, user_id, stance, body)
@@ -53,6 +54,8 @@ SELECT 'guest: public piece readable', EXISTS (SELECT 1 FROM public.content_obje
 SELECT 'guest: paid block hidden, open block readable', (SELECT array_agg(content->>'text') FROM public.blocks, ids WHERE content_object_id = pub) = ARRAY['open'] UNION ALL
 SELECT 'guest: responses on private piece hidden', NOT EXISTS (SELECT 1 FROM public.piece_responses, ids WHERE piece_id = priv) UNION ALL
 SELECT 'guest: responses on public piece readable', EXISTS (SELECT 1 FROM public.piece_responses, ids WHERE piece_id = pub) UNION ALL
+SELECT 'guest: unpublished edits hidden', NOT has_table_privilege('public.piece_pending_edits', 'SELECT') UNION ALL
+SELECT 'guest: cannot apply edits', NOT has_function_privilege('public.apply_piece_update(uuid)', 'EXECUTE') UNION ALL
 SELECT 'guest: sponsor payment ids hidden', NOT has_column_privilege('public.sponsorships', 'razorpay_payment_id', 'SELECT') UNION ALL
 SELECT 'guest: sponsor card readable', has_column_privilege('public.sponsorships', 'sponsor_name', 'SELECT');
 
@@ -66,10 +69,14 @@ INSERT INTO result SELECT 'stranger: ' || name, pg_temp.refused(q) FROM ids, LAT
   ('cannot clap on a draft', format('INSERT INTO public.piece_claps (piece_id,user_id,count) VALUES (%L,%L,1)', draft, stranger)),
   ('cannot save a draft', format('INSERT INTO public.saves (content_object_id,user_id) VALUES (%L,%L)', draft, stranger))
 ) t(name, q);
+INSERT INTO result SELECT 'stranger: unpublished edits hidden', NOT EXISTS (SELECT 1 FROM public.piece_pending_edits);
 
 SELECT set_config('request.jwt.claims', json_build_object('role','authenticated','sub',author)::text, true) FROM ids;
 INSERT INTO result SELECT 'author: ' || name, ok FROM ids, LATERAL (VALUES
   ('sees own invite room', EXISTS (SELECT 1 FROM public.debate_messages WHERE room_id = room)),
+  ('reads own unpublished edits', EXISTS (SELECT 1 FROM public.piece_pending_edits WHERE piece_id = pub)),
+  ('writes them only through the app', pg_temp.refused(format('UPDATE public.piece_pending_edits SET blocks = NULL WHERE piece_id = %L', pub))),
+  ('applies them only through the app', NOT has_function_privilege('public.apply_piece_update(uuid)', 'EXECUTE')),
   ('sees own saves', EXISTS (SELECT 1 FROM public.saves WHERE user_id = author)),
   ('sees own paid block', (SELECT count(*) FROM public.blocks WHERE content_object_id = pub) = 2),
   ('can edit own piece', NOT pg_temp.refused(format('UPDATE public.content_objects SET title = ''New'' WHERE id = %L', pub))),
@@ -82,6 +89,23 @@ UPDATE public.profiles SET restricted_until = now() + interval '7 days' WHERE id
 SET LOCAL ROLE authenticated;
 INSERT INTO result SELECT 'restricted author: cannot publish', pg_temp.refused(format('UPDATE public.content_objects SET status = ''published'' WHERE id = %L', draft)) FROM ids;
 RESET ROLE;
+
+-- Update: keeps block ids, swaps text and details together, saves the old version, leaves nothing waiting.
+CREATE TEMP TABLE kept AS SELECT id FROM public.blocks, ids WHERE content_object_id = pub AND "order" = 0;
+UPDATE public.piece_pending_edits SET meta = '{"title":"Updated","tags":["x","y"],"summary":null}', blocks = jsonb_build_array(
+  jsonb_build_object('type','heading','content',jsonb_build_object('text','new')),
+  jsonb_build_object('id',(SELECT id FROM kept),'type','paragraph','content',jsonb_build_object('text','edited')))
+WHERE piece_id = (SELECT pub FROM ids);
+SET LOCAL ROLE service_role;
+SELECT public.apply_piece_update((SELECT id FROM public.content_objects WHERE title = 'New' AND slug = id::text)) \gset applied_
+RESET ROLE;
+INSERT INTO result SELECT 'update: ' || name, ok FROM ids, LATERAL (VALUES
+  ('text live in order', (SELECT array_agg(content->>'text' ORDER BY "order") FROM public.blocks WHERE content_object_id = pub) = ARRAY['new','edited']),
+  ('block keeps its id', (SELECT content->>'text' FROM public.blocks WHERE id = (SELECT id FROM kept)) = 'edited'),
+  ('details live', EXISTS (SELECT 1 FROM public.content_objects WHERE id = pub AND title = 'Updated' AND tags = ARRAY['x','y'])),
+  ('old version kept', EXISTS (SELECT 1 FROM public.piece_versions WHERE piece_id = pub AND jsonb_array_length(blocks_snapshot) = 2 AND blocks_snapshot->0->'content'->>'text' = 'open')),
+  ('nothing left waiting', NOT EXISTS (SELECT 1 FROM public.piece_pending_edits WHERE piece_id = pub))
+) t(name, ok);
 
 SELECT CASE WHEN ok THEN 'pass ' ELSE 'FAIL ' END || name FROM result ORDER BY ok, name;
 DO $$ BEGIN
