@@ -58,7 +58,7 @@ export async function listActiveBoosts() {
         content_objects (
           title,
           slug,
-          profiles (
+          profiles!content_objects_author_id_profiles_id_fk (
             handle,
             display_name
           )

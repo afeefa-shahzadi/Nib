@@ -25,7 +25,7 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
   const { data: piece } = await supabase
     .from("content_objects")
     .select(
-      "title, summary, slug, status, author_id, profiles(display_name, handle, avatar_url)"
+      "title, summary, slug, status, visibility, author_id, profiles!content_objects_author_id_profiles_id_fk(display_name, handle, avatar_url)"
     )
     .eq("id", pieceId)
     .single()
@@ -84,6 +84,13 @@ export async function dispatchNewsletter(_args: { data?: any } = {}) {
     return {
       success: false,
       error: "Publish the piece before sending it as a newsletter.",
+    }
+  }
+
+  if (piece.visibility === "private") {
+    return {
+      success: false,
+      error: "This piece is private, so readers couldn't open the link. Change who can read it first.",
     }
   }
 
