@@ -3,20 +3,23 @@ import { excludeNsfw } from "@/lib/nsfw"
 
 export const dynamic = "force-dynamic"
 
+const cdata = (s: string) => `<![CDATA[${s.replace(/]]>/g, "]]]]><![CDATA[>")}]]>`
+
 export async function GET() {
   const supabase = await createAdminClient()
 
-  const { data: pieces } = await excludeNsfw(
+  const { data: pieces, error } = await excludeNsfw(
     supabase
       .from("content_objects")
       .select(
-        "title, summary, slug, published_at, profiles!inner(handle, display_name)"
+        "title, summary, slug, published_at, profiles!content_objects_author_id_profiles_id_fk!inner(handle, display_name)"
       )
       .eq("status", "published")
       .eq("visibility", "public")
       .order("published_at", { ascending: false })
       .limit(50)
   )
+  if (error) throw new Error(`feed: ${error.message}`)
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
 
@@ -31,12 +34,12 @@ export async function GET() {
     .filter(({ prof }: { prof?: Prof }) => Boolean(prof?.handle))
     .map(({ piece, prof }: { piece: { title: string, slug: string, published_at: string | null, summary: string | null }, prof?: Prof }) => `
     <item>
-      <title><![CDATA[${piece.title}]]></title>
+      <title>${cdata(piece.title)}</title>
       <link>${baseUrl}/u/${prof?.handle}/${piece.slug}</link>
       <guid>${baseUrl}/u/${prof?.handle}/${piece.slug}</guid>
       <pubDate>${piece.published_at ? new Date(piece.published_at).toUTCString() : new Date().toUTCString()}</pubDate>
-      <description><![CDATA[${piece.summary || ""}]]></description>
-      <author>${prof?.display_name}</author>
+      <description>${cdata(piece.summary || "")}</description>
+      <author>${cdata(prof?.display_name ?? "")}</author>
     </item>
   `
     )

@@ -8,13 +8,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createAdminClient()
 
   // Get all published pieces
-  const { data: pieces } = await excludeNsfw(
+  const { data: pieces, error } = await excludeNsfw(
     supabase
       .from("content_objects")
-      .select("slug, published_at, profiles!inner(handle)")
+      .select("slug, published_at, profiles!content_objects_author_id_profiles_id_fk!inner(handle)")
       .eq("status", "published")
       .eq("visibility", "public")
+      .order("published_at", { ascending: false })
   )
+  // An empty sitemap tells search engines the pieces are gone; an error makes them retry.
+  if (error) throw new Error(`sitemap: ${error.message}`)
 
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "")
 

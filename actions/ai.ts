@@ -507,7 +507,7 @@ export async function suggestAutoLinks(_args: { data?: any } = {}) {
         for (const b of blocks) {
           // Exclude blocks from the current piece
           if (b.content_object_id !== data.pieceId) {
-            const { data: piece } = await supabaseAdmin.from("content_objects").select("slug, profiles(handle)").eq("id", b.content_object_id).eq("status", "published").eq("visibility", "public").maybeSingle()
+            const { data: piece } = await supabaseAdmin.from("content_objects").select("slug, profiles!content_objects_author_id_profiles_id_fk(handle)").eq("id", b.content_object_id).eq("status", "published").eq("visibility", "public").maybeSingle()
             if (piece) {
               const prof = Array.isArray(piece.profiles) ? piece.profiles[0] : piece.profiles
               results.push({
