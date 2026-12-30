@@ -902,14 +902,15 @@ export function MyceliumComposer({ pieceId }: Props) {
     })
     if (!ok) return
     setHasUnpublished(false)
+    // A first publish gives the piece its real address, so read it back before linking to it.
+    const live = (await q.refetch()).data?.piece.slug ?? slug
     if (status === "published") toast.success("Unpublished")
     else
       toast.success("Published", {
         action: currentUser.handle
-          ? { label: "View piece", onClick: () => window.open(`/u/${currentUser.handle}/${slug}`, "_blank") }
+          ? { label: "View piece", onClick: () => window.open(`/u/${currentUser.handle}/${live}`, "_blank") }
           : undefined,
       })
-    await q.refetch()
   }, [flushBlocks, flushMeta, priceBlocks, status, q, currentUser.handle, slug])
 
   const publishUpdate = useCallback(async () => {

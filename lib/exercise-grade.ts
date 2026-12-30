@@ -6,6 +6,15 @@ const norm = (s: unknown) => String(s ?? "").trim().toLowerCase()
 /** Options a reader can actually see (blank ones are skipped); answers key on `id || index` in this list. */
 export const validOptions = (options: ExerciseOption[]) => options.filter((o) => o.text && o.text.trim() !== "")
 
+/** Matching: the right-hand answers to pick from, once each, A to Z so the order gives nothing away. */
+export function matchChoices(options: ExerciseOption[]): string[] {
+  const seen = new Map<string, string>()
+  for (const o of validOptions(options)) if (norm(o.pairText) && !seen.has(norm(o.pairText))) seen.set(norm(o.pairText), o.pairText!.trim())
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+}
+
+export const matchCorrect = (o: ExerciseOption, answer: unknown) => norm(answer) === norm(o.pairText)
+
 /**
  * Grade an answer for the types that have a key. null = nothing to grade against
  * (short answer, poll, or the author marked no correct option).
@@ -26,7 +35,7 @@ export function gradeExercise(
   }
   if (type === "matching") {
     if (!opts.some((o) => o.pairText) || typeof answer !== "object") return null
-    return opts.every((o, i) => !o.pairText || norm(answer[o.id || i]) === norm(o.pairText)) ? "correct" : "wrong"
+    return opts.every((o, i) => !norm(o.pairText) || matchCorrect(o, answer[o.id || i])) ? "correct" : "wrong"
   }
   return null
 }

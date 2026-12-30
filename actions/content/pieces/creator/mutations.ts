@@ -8,7 +8,7 @@ import { HELD_FIELDS, applyPending, clearHeld, holdEdits } from "@/lib/content/p
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { ActionContext } from "@/lib/types/actions"
 import { revalidatePath, updateTag } from "next/cache"
-import { CO_COLS, slugify, ensureUserWorkspace } from "../../helpers"
+import { CO_COLS, slugify, publishSlug, ensureUserWorkspace } from "../../helpers"
 import { assertNotRestricted, moderationMessage } from "@/lib/restrictions"
 import { inlineMarkdownToHtml, stripInlineMarkdown } from "@/lib/import/inline-markdown"
 import { UserError } from "@/lib/user-error"
@@ -352,7 +352,7 @@ export async function updatePiece(args: { data?: any } = {}) {
       const { data: currentPiece } = await context.supabase
         .from("content_objects")
         .select(
-          "status, visibility, title, summary, slug, author:profiles!content_objects_author_id_profiles_id_fk(display_name, handle)"
+          "status, visibility, title, summary, slug, published_at, author:profiles!content_objects_author_id_profiles_id_fk(display_name, handle)"
         )
         .eq("id", data.id)
         .single()
@@ -366,11 +366,10 @@ export async function updatePiece(args: { data?: any } = {}) {
         if (patch.visibility === undefined && currentPiece.visibility === "private") {
           patch.visibility = "public"
         }
-        pieceDetails = currentPiece as any as {
-          title: string
-          summary: string | null
-          slug: string
-        }
+        const title = data.title ?? currentPiece.title
+        const slug = currentPiece.published_at ? currentPiece.slug : publishSlug(currentPiece.slug, title)
+        patch.slug = slug
+        pieceDetails = { title, summary: data.summary ?? currentPiece.summary, slug }
         authorDetails = (
           Array.isArray(currentPiece.author)
             ? currentPiece.author[0]

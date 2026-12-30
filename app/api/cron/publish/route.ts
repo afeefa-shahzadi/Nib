@@ -3,6 +3,7 @@ import { notifyPieceMentions } from "@/lib/activity-notifications"
 import { NextResponse } from "next/server"
 import { revalidateTag } from "next/cache"
 import { createAdminClient } from "@/lib/supabase/server"
+import { publishSlug } from "@/actions/content/helpers"
 import { sendPublishEmail } from "@/lib/email"
 
 // Route needs to be dynamic to run queries
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
     const { data: readyPieces, error: fetchError } = await supabaseAdmin
       .from("content_objects")
       .select(
-        "id, title, summary, slug, author_id, author:profiles!content_objects_author_id_profiles_id_fk(display_name, handle)"
+        "id, title, summary, slug, published_at, author_id, author:profiles!content_objects_author_id_profiles_id_fk(display_name, handle)"
       )
       .eq("status", "scheduled")
       .lte("scheduled_for", new Date().toISOString())
@@ -87,11 +88,14 @@ export async function GET(request: Request) {
         continue
       }
 
+      const slug = piece.published_at ? piece.slug : publishSlug(piece.slug, piece.title)
+
       // Update piece status to published
       const { error: updateError } = await supabaseAdmin
         .from("content_objects")
         .update({
           status: "published",
+          slug,
           published_at: new Date().toISOString(),
           // keep scheduled_for intact for historical purposes or set to null
         })
@@ -136,7 +140,7 @@ export async function GET(request: Request) {
               authorId: piece.author_id,
               pieceTitle: piece.title,
               pieceSummary: piece.summary || "",
-              pieceSlug: piece.slug,
+              pieceSlug: slug,
               recipientEmails,
             })
           }

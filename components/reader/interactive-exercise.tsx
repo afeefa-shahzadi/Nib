@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react"
 import { Check, Edit2, Info, X } from "lucide-react"
-import { gradeExercise } from "@/lib/exercise-grade"
+import { gradeExercise, matchChoices, matchCorrect, validOptions as visibleOptions } from "@/lib/exercise-grade"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "sonner"
 import { castPollVote, getPollResults } from "@/actions/polls"
 import { errorText } from "@/lib/user-error"
@@ -213,34 +213,44 @@ export function InteractiveExercise({
     }
 
     if (exerciseType === "matching") {
-      const validOptions = options.filter(
-        (opt) => opt.text && opt.text.trim() !== ""
-      )
+      const choices = matchChoices(options)
+      const picks = userAnswer as Record<string, boolean | string>
       return (
-        <div className="space-y-3">
-          {validOptions.map((opt, i) => (
-            <div
-              key={opt.id || i}
-              className="flex flex-col gap-3 sm:flex-row sm:items-center"
-            >
-              <div className="flex-1 rounded-md border border-border bg-muted/30 px-4 py-2 text-sm">
-                {opt.text}
+        <div className="space-y-4">
+          {visibleOptions(options).map((opt, i) => {
+            // Answers typed before there was a list still count when they say the same thing.
+            const pick = choices.find((c) => matchCorrect({ pairText: c }, picks[opt.id || i])) ?? ""
+            const mark = isCommitted && opt.pairText?.trim() ? (matchCorrect(opt, pick) ? "right" : "wrong") : null
+            return (
+              <div key={opt.id || i} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+                <div className="flex min-h-11 flex-1 items-center rounded-md border border-border bg-muted/30 px-4 py-2 text-sm">
+                  {opt.text}
+                </div>
+                <div className="flex flex-1 items-center gap-2">
+                  <Select
+                    value={pick}
+                    onValueChange={(v) => setUserAnswer({ ...picks, [opt.id || i]: v })}
+                    disabled={isCommitted}
+                  >
+                    <SelectTrigger
+                      aria-label={`Match for ${opt.text}`}
+                      className={`h-auto min-h-11 flex-1 [&>span]:whitespace-normal! ${mark ? `${MARK_CLASS[mark]} disabled:opacity-100` : ""}`}
+                    >
+                      <SelectValue placeholder="Choose a match" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {choices.map((c) => (
+                        <SelectItem key={c} value={c} className="min-h-11">
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <MarkIcon mark={mark} />
+                </div>
               </div>
-              <Input
-                value={((userAnswer as Record<string, boolean | string>)[opt.id || i] as string) || ""}
-                onChange={(e) =>
-                  !isCommitted &&
-                  setUserAnswer({
-                    ...(userAnswer as Record<string, boolean | string>),
-                    [opt.id || i]: e.target.value,
-                  })
-                }
-                placeholder="Match with..."
-                disabled={isCommitted}
-                className="flex-1"
-              />
-            </div>
-          ))}
+            )
+          })}
         </div>
       )
     }
@@ -250,6 +260,14 @@ export function InteractiveExercise({
 
   const isAnswerEmpty = () => {
     if (typeof userAnswer === "string") return !userAnswer.trim()
+    // Matching: every row needs a pick, or checking would only give the answers away.
+    if (exerciseType === "matching") {
+      const choices = matchChoices(options)
+      const picks = userAnswer as Record<string, boolean | string>
+      return visibleOptions(options).some(
+        (o, i) => o.pairText?.trim() && !choices.some((c) => matchCorrect({ pairText: c }, picks[o.id || i]))
+      )
+    }
     if (typeof userAnswer === "object" && userAnswer !== null)
       return (
         Object.keys(userAnswer).length === 0 ||
@@ -300,7 +318,7 @@ export function InteractiveExercise({
             {graded && (
               <p className={`flex items-center gap-2 text-sm font-medium ${graded === "correct" ? "text-success" : "text-destructive"}`}>
                 {graded === "correct" ? <Check className="size-4" /> : <X className="size-4" />}
-                {graded === "correct" ? "Correct" : "Not quite. The right answer is marked."}
+                {graded === "correct" ? "Correct" : exerciseType === "matching" ? "Not quite. The right matches are below." : "Not quite. The right answer is marked."}
               </p>
             )}
             <div className="flex items-center gap-3">
